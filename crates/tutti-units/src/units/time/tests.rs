@@ -403,3 +403,102 @@ fn timecode_frames_compose_as_a_count() {
         TimecodeFrames::ZERO
     );
 }
+
+/// **A one-pole smoother built from `one_pole_coeff` reaches `1 − e⁻¹`
+/// of a unit step after `τ` seconds**, stepped per sample at `rate` and
+/// per block through `one_pole_coeff_over`.
+#[test]
+fn one_pole_step_response_reaches_one_minus_inverse_e_after_tau() {
+    let want = 1.0 - (-1.0f64).exp();
+    for (tau, rate) in [(0.01, 48_000.0), (0.5, 44_100.0), (2.0, 96_000.0)] {
+        let c = Seconds(tau).one_pole_coeff(SampleRate::of(rate));
+        let n = Seconds(tau).to_samples(SampleRate::of(rate)).get();
+        let mut y = 0.0f64;
+        for _ in 0..n {
+            y += c * (1.0 - y);
+        }
+        assert!((y - want).abs() < 1e-4, "τ {tau} at {rate}: {y}");
+    }
+    // Stepped once per 10 ms block, τ = 100 ms: ten steps.
+    let c = Seconds(0.1).one_pole_coeff_over(Seconds(0.01));
+    let mut y = 0.0f64;
+    for _ in 0..10 {
+        y += c * (1.0 - y);
+    }
+    assert!((y - want).abs() < 1e-5, "per block: {y}");
+}
+
+/// **A zero, negative or NaN time constant is instant (1); an infinite
+/// one holds (0); a step form's empty step moves nothing.** And a long
+/// time constant keeps a coefficient above zero.
+///
+/// Also carries the deleted `tutti-nodes` `a_zero_smoothing_time_is_instant`
+/// (a zero smoothing time is instant, never frozen).
+#[test]
+fn one_pole_zero_time_is_instant_and_bad_input_is_defined() {
+    let sr = SampleRate::SR_48K;
+    for tau in [0.0, -0.0, -1.0, f64::NAN, f64::NEG_INFINITY] {
+        assert_eq!(Seconds(tau).one_pole_coeff(sr), 1.0, "τ {tau}");
+        assert_eq!(Seconds(tau).one_pole_coeff_over(Seconds(0.01)), 1.0);
+        assert_eq!(Seconds(tau).one_pole_coeff_over(Seconds(0.0)), 1.0);
+    }
+    assert_eq!(Seconds(f64::INFINITY).one_pole_coeff(sr), 0.0);
+    for step in [0.0, -0.01, f64::NAN] {
+        assert_eq!(Seconds(0.1).one_pole_coeff_over(Seconds(step)), 0.0);
+    }
+    // 1000 s at 48 kHz: about 2.08e-8, not cancelled to 0.
+    let long = Seconds(1_000.0).one_pole_coeff(sr);
+    assert!((long * 48e6 - 1.0).abs() < 1e-6, "{long}");
+    // Every finite positive input lands in [0, 1].
+    for tau in [1e-9, 1e-3, 1.0, 1e6] {
+        let c = Seconds(tau).one_pole_coeff(sr);
+        assert!((0.0..=1.0).contains(&c), "τ {tau}: {c}");
+    }
+}
+
+/// `one_pole_coeff` is the closed form `1 - exp(-1 / (tau * rate))` to `1e-15` relative and
+/// `one_pole_coeff_over` is `1 - exp(-step / tau)` to `1e-12` relative, both in `f64`; narrowed
+/// once they are the closed form's `f32`.
+#[test]
+fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
+    for (tau, rate) in [
+        (0.01_f64, 48_000.0_f64),
+        (0.1, 44_100.0),
+        (1_000.0, 96_000.0),
+        (1e-5, 8_000.0),
+    ] {
+        let closed = 1.0 - (-1.0 / (tau * rate)).exp();
+        let c = Seconds(tau).one_pole_coeff(SampleRate::of(rate));
+        assert!(
+            ((c - closed) / closed).abs() <= 1e-15,
+            "τ {tau}: {c} vs {closed}"
+        );
+        assert_eq!(c as f32, closed as f32);
+        let step = 1.0 / rate;
+        let closed_over = 1.0 - (-step / tau).exp();
+        let over = Seconds(tau).one_pole_coeff_over(Seconds(step));
+        assert!(
+            ((over - closed_over) / closed_over).abs() <= 1e-12,
+            "over, τ {tau}"
+        );
+        assert_eq!(over as f32, closed_over as f32);
+    }
+}
+
+/// **The leave of a one-pole is `exp(-1 / (τ rate))`, held to the exponential's digits**: a time
+/// constant of a twentieth of a frame leaves `exp(-20) = 2.06e-9` of the gap, and instant and
+/// holding times are 0 and 1.
+#[test]
+fn one_pole_leave_is_the_exponential_and_is_not_cancelled() {
+    let sr = SampleRate::SR_48K;
+    let tau = Seconds(0.05 / 48_000.0);
+    assert_eq!(tau.one_pole_leave(sr), (-20.0f64).exp());
+    for t in [0.0, -1.0, f64::NAN, f64::NEG_INFINITY] {
+        assert_eq!(Seconds(t).one_pole_leave(sr), 0.0, "τ {t}");
+    }
+    assert_eq!(Seconds(f64::INFINITY).one_pole_leave(sr), 1.0);
+    for t in [1e-6, 1e-3, 0.1, 10.0] {
+        let (c, r) = (Seconds(t).one_pole_coeff(sr), Seconds(t).one_pole_leave(sr));
+        assert!((c + r - 1.0).abs() < 1e-15, "τ {t}: {c} + {r}");
+    }
+}
