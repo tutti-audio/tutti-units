@@ -5,7 +5,7 @@
 use tutti_music::{
     BarCount, BarNumber, BarPosition, BeatsPerBar, Chord, Key, MeterChange, MeterMap, Mode, Note,
     NoteDuration, NoteModifier, NoteValue, PitchClass, PitchClassSet, PitchClassSetIter, Scale,
-    SmpteFrameRate, SmpteTimecode, TimeSignature, TryFromBeatsPerBarError, TryFromNoteValueError,
+    SmpteFrameRate, SmpteTimecode, TimeSignature,
 };
 use tutti_units::OutOfRange;
 
@@ -33,8 +33,8 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<SmpteFrameRate>();
     assert_send_sync::<SmpteTimecode>();
     assert_send_sync::<TimeSignature>();
-    assert_send_sync::<TryFromBeatsPerBarError>();
-    assert_send_sync::<TryFromNoteValueError>();
+    assert_send_sync::<OutOfRange<BeatsPerBar>>();
+    assert_send_sync::<OutOfRange<NoteValue>>();
     assert_send_sync::<OutOfRange<PitchClassSet>>();
 }
 

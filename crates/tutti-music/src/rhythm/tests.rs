@@ -1,5 +1,6 @@
 use super::*;
 use crate::TimeSignature;
+use tutti_units::OutOfRange;
 
 fn note(value: NoteValue, modifier: NoteModifier) -> NoteDuration {
     match modifier {
@@ -98,10 +99,11 @@ fn the_modifiers_scale_every_value_by_two_thirds_and_three_halves() {
     }
 }
 
-/// `MAX_BEATS_PER_BAR` is 64, the figure the wire form and `clamped` share.
+/// `BeatsPerBar::MAX` is 64, the figure the wire form and `clamped` share.
 #[test]
 fn the_beats_per_bar_ceiling_is_64() {
-    assert_eq!(MAX_BEATS_PER_BAR, 64);
+    assert_eq!(BeatsPerBar::MAX.get(), 64);
+    assert_eq!(BeatsPerBar::MIN.get(), 1);
     assert_eq!(BeatsPerBar::new(64).unwrap().get(), 64);
     assert_eq!(BeatsPerBar::clamped(65).get(), 64);
     assert_eq!(BeatsPerBar::new(65), None);
@@ -113,7 +115,7 @@ fn saturation_is_named_and_new_refuses() {
     // Zero beats per bar would make bar_length zero and every bar_at divide
     // by it.
     assert_eq!(BeatsPerBar::clamped(0).get(), 1);
-    assert_eq!(BeatsPerBar::clamped(999).get(), MAX_BEATS_PER_BAR);
+    assert_eq!(BeatsPerBar::clamped(999).get(), BeatsPerBar::MAX.get());
     assert_eq!(BeatsPerBar::new(0), None);
     assert_eq!(BeatsPerBar::new(999), None);
     for refused in [0, 3, 5, 6, 7, 9, 63, 65, 128, 999] {
@@ -125,7 +127,7 @@ fn saturation_is_named_and_new_refuses() {
     let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
     assert_eq!(seven_eight.beats_per_bar(), BeatsPerBar::new(7).unwrap());
     assert_eq!(seven_eight.note_value(), NoteValue::EIGHTH);
-    assert_eq!(BeatsPerBar::clamped(u32::MAX).get(), MAX_BEATS_PER_BAR);
+    assert_eq!(BeatsPerBar::clamped(u32::MAX).get(), BeatsPerBar::MAX.get());
     assert_eq!(BeatsPerBar::clamped(0).get(), 1);
 }
 
@@ -162,13 +164,16 @@ fn smf_exponent_round_trips() {
 fn abi_conversions_check_foreign_input() {
     // A bare `as u16` on an i32 at the CLAP boundary turns -1 into 65535.
     assert!(u32::try_from(-1i32).is_err());
-    assert_eq!(BeatsPerBar::try_from(0u32), Err(TryFromBeatsPerBarError(0)));
+    assert_eq!(
+        BeatsPerBar::try_from(0u32),
+        Err(OutOfRange::<BeatsPerBar>(0))
+    );
     assert_eq!(
         BeatsPerBar::try_from(i32::MAX as u32),
-        Err(TryFromBeatsPerBarError(i32::MAX as u32))
+        Err(OutOfRange::<BeatsPerBar>(i32::MAX as u32))
     );
-    assert_eq!(NoteValue::try_from(0u32), Err(TryFromNoteValueError(0)));
-    assert_eq!(NoteValue::try_from(6u32), Err(TryFromNoteValueError(6)));
+    assert_eq!(NoteValue::try_from(0u32), Err(OutOfRange::<NoteValue>(0)));
+    assert_eq!(NoteValue::try_from(6u32), Err(OutOfRange::<NoteValue>(6)));
     // And the widths the plugin ABIs want: CLAP takes u16, VST2 and VST3 i32.
     assert_eq!(u16::from(BeatsPerBar::new(7).unwrap()), 7u16);
     assert_eq!(i32::from(NoteValue::EIGHTH), 8i32);
