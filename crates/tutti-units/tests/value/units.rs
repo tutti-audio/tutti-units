@@ -124,7 +124,11 @@ mod unit_raw {
     /// Only a bearing is a position on a circle.
     #[test]
     fn only_azimuth_is_circular() {
-        assert!(Azimuth::CIRCULAR);
-        assert!(!Hz::CIRCULAR && !Db::CIRCULAR && !Normalized::CIRCULAR && !Pan::CIRCULAR);
+        fn circular<U: Unit>() -> bool {
+            U::CIRCULAR
+        }
+        assert!(circular::<Azimuth>());
+        assert!(!circular::<Hz>() && !circular::<Db>());
+        assert!(!circular::<Normalized>() && !circular::<Pan>());
     }
 }
