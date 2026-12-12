@@ -5,7 +5,8 @@ use crate::{Hz, Unit};
 /// Pitch offset in semitones. 12 semitones = 1 octave.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct Semitones(f64);
 
 impl Semitones {
@@ -43,9 +44,8 @@ impl Semitones {
 /// Pitch offset in cents. 100 cents = 1 semitone.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(
-    Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde, Atomic
-)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Atomic)]
 pub struct Cents(f64);
 
 impl Cents {
@@ -104,7 +104,8 @@ impl Cents {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct CentsSpan(f64);
 
 // NOT `Additive` and NOT `Scalable`: a difference or a negative factor leaves
@@ -143,7 +144,8 @@ impl CentsSpan {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromFrequencyRatioError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromFrequencyRatioError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FrequencyRatio(f64);
 
 // Deliberately absent, and the omissions are load-bearing:

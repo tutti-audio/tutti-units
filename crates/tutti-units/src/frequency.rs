@@ -5,7 +5,8 @@ use crate::{Radians, Samples, Seconds, Unit};
 /// Frequency in Hertz. Used for filter cutoffs, LFO rates, EQ centers.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Atomic)]
 pub struct Hz(f64);
 
 impl Hz {
@@ -63,7 +64,8 @@ impl Hz {
 /// IPC, WIT), not for arithmetic the type deliberately omits.
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct SampleRate(f64);
 
 impl SampleRate {

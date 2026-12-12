@@ -18,7 +18,8 @@ use crate::{Azimuth, Bipolar};
 /// different quantities that happen to share a range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Pan(f64);
 // NOT `Scalable`: half of a pan position is not a pan position — the
 // same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
@@ -43,7 +44,8 @@ impl Pan {
 /// between them.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Balance(f64);
 // NOT `Scalable` / `Additive`: a position on a segment, as `Pan` is; half a
 // balance is not a balance, and two do not sum.
@@ -83,7 +85,8 @@ impl Balance {
 /// signal multiplications where it does not belong.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0), Atomic)]
 pub struct StereoWidth(f64);
 
 impl StereoWidth {
@@ -99,7 +102,8 @@ impl StereoWidth {
 /// such. Sharing `Mix`'s range is not sharing its meaning.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Spread(f64);
 
 impl Spread {
@@ -133,7 +137,8 @@ impl Spread {
 /// [`WET`](Self::WET), the default.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
 pub struct Mix(f64);
 // NOT `Scalable` / `Additive`: see the type doc. Two blends
 // summing to 1.4 is off the end of the crossfade.

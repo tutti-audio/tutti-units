@@ -31,7 +31,8 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct SampleSpan(f64);
 
 // NOT `Sub`, `Neg`, `Mul<f64>`, `Div<f64>`: each can leave the range. The
@@ -150,7 +151,8 @@ impl core::ops::Div for SampleSpan {
 /// the fractional part must survive sample-accurate arithmetic.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Scalable, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Default, Ordered, Bounded, Additive, Scalable, Atomic)]
 pub struct SamplePosition(f64);
 // Self-closed rather than paired with a duration type: `Samples`
 // is the frame-count vocabulary but is `usize`-backed, and

@@ -236,7 +236,7 @@ fn a_unit_derive_refuses_what_it_cannot_write_naming_the_type() {
         (quote!(#ok struct T(u8, u8);), "exactly one raw field"),
         (quote!(#ok struct T<A>(A);), "generic"),
         (quote!(#ok struct T(pub u8);), "private"),
-        (quote!(#ok #ok struct T(u8);), "written once"),
+        (quote!(#ok #ok struct T(u8);), "`range(..)` is given once"),
         (
             quote!(
                 #[unit(range(what = "w", valid = |raw| raw < 4))]
@@ -394,26 +394,31 @@ fn an_affine_position_does_not_add_to_a_position() {
     );
 }
 
-/// A float unit's serde refuses NaN by name, and is written only behind the `serde` feature.
+/// A float unit's serde refuses NaN by name, and is written whenever it is named: the deriving
+/// crate gates it with `cfg_attr`, so the impls carry no `cfg` of their own.
 #[test]
-fn a_float_serde_is_gated_and_refuses_nan_naming_the_type() {
+fn a_float_serde_refuses_nan_naming_the_type_and_carries_no_cfg() {
     let out = unit_out(quote! {
         #[unit(Serde)]
         struct Tone(f64);
     });
     assert!(out.contains("a Tone is never NaN"), "{out}");
-    assert_eq!(out.matches("cfg (feature = \"serde\")").count(), 4, "{out}");
+    assert!(!out.contains("cfg"), "{out}");
+    assert!(
+        out.contains("Serialize for Tone") && out.contains("Deserialize < 'de > for Tone"),
+        "{out}"
+    );
 }
 
-/// A range-checked type's serde is gated by the `serde` feature and reads back through its
-/// `TryFrom<Raw>`, so a refused raw is a serde error.
+/// A range-checked type's serde carries no `cfg` and reads back through its `TryFrom<Raw>`, so a
+/// refused raw is a serde error.
 #[test]
-fn a_ranged_serde_is_gated_and_reads_through_try_from() {
+fn a_ranged_serde_reads_through_try_from_and_carries_no_cfg() {
     let out = unit_out(quote! {
         #[unit(range(error = E, bits = 3), Serde)]
         struct T(u8);
     });
-    assert_eq!(out.matches("cfg (feature = \"serde\")").count(), 4, "{out}");
+    assert!(!out.contains("cfg"), "{out}");
     assert!(
         out.contains("try_from (raw) . map_err (:: serde :: de :: Error :: custom)"),
         "{out}"
@@ -544,10 +549,10 @@ fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
         (
             quote!(
                 #[unit(Ordered)]
-                #[unit(Bounded)]
+                #[unit(Ordered)]
                 struct T(f64);
             ),
-            "written once",
+            "listed once",
         ),
         (
             quote!(

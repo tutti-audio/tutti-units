@@ -12,7 +12,8 @@ use crate::{Radians, Seconds, Unit};
 /// wrongly). Displacements are [`ArcDegrees`].
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Signed, Circular, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Default, Signed, Circular, Atomic)]
 pub struct Azimuth(f64);
 // `Neg` is meaningful — mirroring a bearing across the front axis, which is how
 // a left/right flip is expressed. Everything else is a named method:
@@ -87,7 +88,8 @@ impl From<Azimuth> for Radians {
 /// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading level.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
 pub struct Elevation(f64);
 // NOT `Additive`: `Elevation + Elevation` is a position sum with no
 // origin, and it would also bypass the pole clamp. `Elevation::clamped(elevation.get() + arc.get())` is the addition.
@@ -145,7 +147,8 @@ impl Direction {
 /// rotation scales.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct ArcDegrees(f64);
 // Deliberately NOT `Affine(ArcDegrees)`, though the pair looks
 // exactly like `Beat`/`BeatDuration` and the ability would expand cleanly. The
@@ -190,7 +193,8 @@ pub struct ArcDegrees(f64);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct Metres(f64);
 
 // Deliberately absent, and the omissions are load-bearing:
@@ -278,7 +282,8 @@ impl core::ops::Div<Speed> for Metres {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct Speed(f64);
 
 impl Speed {

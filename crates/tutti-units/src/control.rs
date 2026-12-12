@@ -24,7 +24,8 @@ use crate::{Quantity, Unit};
 /// is bipolar, and there is no such thing as negative velocity.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Ordered, Bounded, Atomic)]
 pub struct Velocity(f64);
 // NOT `Scalable`: `velocity * 0.5` reads as "half as loud", which is
 // exactly the amplitude confusion this type exists to prevent — the mapping
@@ -88,7 +89,8 @@ impl Velocity {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Bipolar(f64);
 
 // NOT `Additive` and NOT `Scalable`: a sum or a scaled amount can leave
@@ -123,7 +125,8 @@ impl Bipolar {}
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromNormalizedError, min = 0.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromNormalizedError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Normalized(f64);
 
 impl Normalized {

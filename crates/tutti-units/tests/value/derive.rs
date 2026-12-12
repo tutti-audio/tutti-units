@@ -71,12 +71,14 @@ mod ranged_derive {
 
     /// A count of `1..=8`.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-    #[unit(range(error = CountOutOfRange, what = "within 1..=8", valid = |k| k >= 1 && k <= 8), Serde)]
+    #[cfg_attr(feature = "serde", unit(Serde))]
+    #[unit(range(error = CountOutOfRange, what = "within 1..=8", valid = |k| k >= 1 && k <= 8))]
     struct Count(u8);
 
     /// A tilt in `-1..=1`, neutral `0`.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-    #[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0), Serde)]
+    #[cfg_attr(feature = "serde", unit(Serde))]
+    #[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0))]
     struct Tilt(f64);
 
     /// A level in `0..=4`, neutral `1`.

@@ -21,13 +21,20 @@ use quote::quote;
 /// struct lists the derives it has beside `Unit`: `Clone`, `Copy`, `Debug` and `PartialEq` (a
 /// derive cannot add derives to the struct it is written on, and the list keeps the struct honest
 /// about what it is), and for an integer raw also `Default`, `Eq`, `PartialOrd`, `Ord` and `Hash`
-/// and, under a `serde` feature, `serde(transparent)`. A struct, a union, an enum with named
+/// and `serde(transparent)` behind the type's own `serde` gate. A struct, a union, an enum with named
 /// fields, a generic type, a public field, a repeated or unknown attribute item and an ability
 /// that does not fit the raw are compile errors that name the type and the reason.
 ///
 /// # The attribute
 ///
-/// One attribute, `#[unit(item, ..)]`, written once. Its items are abilities and `range(..)`.
+/// `#[unit(item, ..)]`, whose items are abilities and `range(..)`. A type may carry several
+/// `#[unit(..)]` attributes: they merge, and an ability or a `range(..)` repeated across them is
+/// refused as it is within one. That is how a crate gates an ability behind a feature of its own:
+///
+/// ```text
+/// #[cfg_attr(feature = "serde", unit(Serde))]
+/// #[unit(Ordered, Bounded, Atomic)]
+/// ```
 ///
 /// ```text
 /// #[unit(Ordered, Bounded, Affine(Dur), Serde, Atomic)]          // a quantity over f64
@@ -55,12 +62,14 @@ use quote::quote;
 /// | `Ratio` | `Div<Self> -> f64` |
 /// | `Modular` | `Rem` |
 /// | `Affine(Dur)` | `pos - pos -> Dur`, `pos ± Dur` and the assigns, no `pos + pos`; `Dur`'s field must be visible where the type is written |
-/// | `Serde` | `Serialize` and `Deserialize` as the raw float, refusing NaN both ways and keeping an infinity, behind the deriving crate's `serde` feature (a range-checked type's is described below) |
+/// | `Serde` | `Serialize` and `Deserialize` as the raw float, refusing NaN both ways and keeping an infinity, always written when named: the impls carry no `cfg`, so a crate with a `serde` feature names it through `cfg_attr` (a range-checked type's is described below) |
 /// | `Atomic` | `tutti_rt_atomic_cell::AtomicWord`: the raw's bits, so a value round-trips bit for bit |
 /// | `Circular` | `Unit::CIRCULAR` is true: the value is a position on a circle (a bearing), so a move between two takes the shorter way round |
 ///
-/// `Serde` and `Atomic` name `serde` and `tutti-rt-atomic-cell`, so only a crate that depends on
-/// them lists them.
+/// `Serde` names `serde` and `Atomic` names `tutti-rt-atomic-cell`: the deriving crate has them
+/// among its dependencies. The derive writes no `cfg` for either, so a crate that offers serde as
+/// a feature lists `Serde` through `cfg_attr`, as above; `Atomic` needs `tutti-rt-atomic-cell` in
+/// the deriving crate's dependencies whatever its features are.
 ///
 /// ## A count over an integer
 ///
@@ -88,8 +97,7 @@ use quote::quote;
 /// refused-raw error (`Err(pub Raw)`, with its `Display` and `Error` impls, so the calling crate
 /// needs only `tutti-units`), and [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html) over an `f64` raw. No other ability is written
 /// beside it but `Atomic`, which decodes a word through `new`, so a word outside the range reads
-/// `None`, and `Serde`, which writes the raw and reads it back through `TryFrom<Raw>`, behind
-/// the deriving crate's `serde` feature: a document cannot hold a refused raw, and loading one
+/// `None`, and `Serde`, which writes the raw and reads it back through `TryFrom<Raw>`: a document cannot hold a refused raw, and loading one
 /// fails with the error's text. Test every type at its edges: a raw inside the range
 /// builds, and one outside it, NaN and the infinities included, is refused.
 ///

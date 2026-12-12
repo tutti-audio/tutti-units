@@ -7,7 +7,8 @@ use crate::{SampleRate, Seconds, Unit};
 /// Amplitude in decibels. Used for thresholds, gains, makeup, ceilings.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Db(f64);
 // dB is logarithmic, so cascaded gain stages ADD — unlike `Beat + Beat`, this
 // is meaningful. `Neg` inverts a gain (cut <-> boost).
@@ -74,7 +75,8 @@ impl Db {
 /// zero — [`SILENT`](Self::SILENT).
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Scalable, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Ordered, Bounded, Scalable, Atomic)]
 pub struct Amplitude(f64);
 // NOT `Additive`: cascading two gain stages MULTIPLIES them. Summing
 // amplitudes is what mixing two signals does, and that is the signals' job,
@@ -134,7 +136,8 @@ impl Amplitude {
 /// weight. A delay's bounded feedback amount is [`Feedback`](crate::Feedback), not a `Gain`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Additive, Signed, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Gain(f64);
 // NOT `Scalable`: `Amplitude * f64` scales the amplitude, so a `Gain * f64`
 // that applied it to a sample would read differently for the same `x * 0.5`.

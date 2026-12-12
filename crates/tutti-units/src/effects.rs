@@ -11,7 +11,8 @@ use crate::{Radians, Unit};
 /// into the filter's damping term.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Scalable, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Ordered, Bounded, Scalable, Atomic)]
 pub struct Q(f64);
 // NOT `Additive`: two Q values do not sum into a third.
 
@@ -46,7 +47,8 @@ impl Q {
 /// self-oscillation with no check.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Resonance(f64);
 
 impl Resonance {
@@ -62,7 +64,8 @@ impl Resonance {
 /// `sample * drive`, which is meaningless for a curve selector.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Ordered, Bounded, Atomic)]
 pub struct Drive(f64);
 // NOT `Scalable`: "twice the drive" is not twice anything — the curve's
 // response is nonlinear by construction.
@@ -84,7 +87,8 @@ impl Drive {
 /// [`stable_pair`](Self::stable_pair)).
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0), Atomic)]
 pub struct Feedback(f64);
 
 impl Feedback {
@@ -120,7 +124,8 @@ impl Feedback {
 /// ratio: dB of output per dB of input past the threshold, on either side of it).
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Ordered, Bounded, Atomic)]
 pub struct CompressionRatio(f64);
 // NOT `Additive`: 4:1 plus 4:1 is not 8:1.
 // NOT `Scalable`: doubling a ratio is not doubling anything audible —
@@ -155,7 +160,8 @@ impl CompressionRatio {
 /// is whole and this moves continuously.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0), Atomic)]
 pub struct HoldFactor(f64);
 // NOT `Additive`: two holds do not sum into a third.
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
@@ -178,7 +184,8 @@ pub struct HoldFactor(f64);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromModulationIndexError, min = 0.0, max = f64::MAX, neutral = 0.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromModulationIndexError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct ModulationIndex(f64);
 
 impl ModulationIndex {
@@ -212,7 +219,8 @@ impl ModulationIndex {
 /// not a factor on a signal.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0), Serde, Atomic)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0), Atomic)]
 pub struct BitDepth(f64);
 // NOT `Additive`: two word lengths do not sum into a third; the bits a quantizer
 // keeps are chosen, not accumulated.

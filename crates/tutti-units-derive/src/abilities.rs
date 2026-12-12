@@ -31,7 +31,7 @@ pub(crate) enum Ability {
     Counted,
     /// A count's saturating `+`, `+=` and `Sum`.
     Saturating,
-    /// `Serialize` and `Deserialize` behind the `serde` feature: a float's refusing NaN, a
+    /// `Serialize` and `Deserialize`, written with no `cfg`: a float's refusing NaN, a
     /// range-checked type's as its raw, read back through `TryFrom<Raw>`.
     Serde,
     /// `AtomicWord` of a float and `Count` of a count, from `tutti-rt-atomic-cell`.
@@ -391,8 +391,6 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
     quote! {
         /// Writes the raw float, refusing NaN, so a state that saves also loads. An
         /// infinity is written, as the algebra keeps it.
-        #[cfg(feature = "serde")]
-        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
         impl ::serde::Serialize for #ty {
             fn serialize<S: ::serde::Serializer>(
                 &self,
@@ -408,8 +406,6 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
 
         /// Reads the raw float, refusing NaN: a stored quantity is a number. An
         /// infinity is kept, as the algebra keeps it.
-        #[cfg(feature = "serde")]
-        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 deserializer: D,
@@ -430,8 +426,6 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
 fn serde_ranged(target: Target) -> TokenStream2 {
     let Target { ty, raw, .. } = target;
     quote! {
-        #[cfg(feature = "serde")]
-        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
         impl ::serde::Serialize for #ty {
             fn serialize<S: ::serde::Serializer>(
                 &self,
@@ -441,8 +435,6 @@ fn serde_ranged(target: Target) -> TokenStream2 {
             }
         }
 
-        #[cfg(feature = "serde")]
-        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 deserializer: D,

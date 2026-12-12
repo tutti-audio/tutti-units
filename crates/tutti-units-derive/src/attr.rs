@@ -15,17 +15,19 @@ pub(crate) struct Spec {
 
 pub(crate) fn parse(input: &DeriveInput) -> syn::Result<Spec> {
     let ty = &input.ident;
-    let mut attrs = input.attrs.iter().filter(|a| a.path().is_ident("unit"));
     let mut spec = Spec {
         abilities: Vec::new(),
         range: None,
     };
-    let Some(attr) = attrs.next() else {
-        return Ok(spec);
-    };
-    if let Some(again) = attrs.next() {
-        return Err(refusal(again, ty, "`#[unit(..)]` is written once"));
+    for attr in input.attrs.iter().filter(|a| a.path().is_ident("unit")) {
+        parse_attribute(attr, ty, &mut spec)?;
     }
+    Ok(spec)
+}
+
+/// One `#[unit(..)]`, merged into `spec`: a type may carry several (one behind a
+/// `cfg_attr`), and an ability or `range(..)` repeated across them is refused.
+fn parse_attribute(attr: &syn::Attribute, ty: &Ident, spec: &mut Spec) -> syn::Result<()> {
     attr.parse_nested_meta(|meta| {
         let Some(name) = meta.path.get_ident().map(Ident::to_string) else {
             return Err(refusal(meta.path.span(), ty, "expected an ability name or `range(..)`"));
@@ -60,6 +62,5 @@ pub(crate) fn parse(input: &DeriveInput) -> syn::Result<Spec> {
         }
         spec.abilities.push((ability, meta.path.span()));
         Ok(())
-    })?;
-    Ok(spec)
+    })
 }
