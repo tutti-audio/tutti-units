@@ -10,7 +10,7 @@ use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 /// Bar 0 and below are legal and describe pre-roll: a count-in sits at negative beats.
 ///
 /// CLAP's `bar_number` is **0-based** ("bar at song pos 0 has the number 0", `events.h`), so a
-/// host converts at that edge with [`index`](Self::index).
+/// caller converts at that edge with [`index`](Self::index).
 ///
 /// A position, not a count: `BarNumber + BarNumber` has no meaning without an origin, exactly as
 /// `Beat + Beat` does not. Subtracting two gives a [`BarCount`].

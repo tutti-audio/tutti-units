@@ -262,7 +262,7 @@ impl Radians {
     /// larger number makes a partial jump the wrong way.
     ///
     /// Constant time, not a `while` loop with one iteration per turn of input:
-    /// a phase accumulated over minutes of audio would stall the audio thread.
+    /// a phase accumulated over minutes of audio would take unbounded time in a real-time caller.
     /// The reduction is modulo `2pi` held to `2e-16` relative, so the error is
     /// that times the turn count; the range holds regardless. NaN and the infinities give
     /// NaN. Wrapping *before* comparing is also why [`Ord`] on this type is a

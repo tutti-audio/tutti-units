@@ -84,8 +84,8 @@ impl FrameClock {
 
     /// Rebuilds the clock `origin` describes, moving at `tempo`.
     ///
-    /// A host's clock rebuilt from its own snapshot (`origin()`) continues
-    /// with the same arithmetic, so it lands on the same bits the host does.
+    /// A clock rebuilt from another's snapshot (`origin()`) continues
+    /// with the same arithmetic, so it lands on the same bits that clock does.
     #[must_use]
     pub fn from_origin(origin: SegmentOrigin, tempo: Bpm) -> Self {
         Self {

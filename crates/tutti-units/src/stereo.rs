@@ -118,8 +118,8 @@ impl Spread {
 /// the second (the processor's output: the "wet" end). In between is
 /// `first * (1 - mix) + second * mix`, a linear interpolation.
 ///
-/// A plugin host that blends a processor this way mixes the processor's output with
-/// the host's own input delayed by the processor's declared latency.
+/// Blending a processor this way mixes its output with its own input delayed by the
+/// processor's declared latency, so the two stay aligned.
 ///
 /// A *position on a scale*, not a magnitude — which is why it does not
 /// scale: half of a 50% blend is not a meaningful quantity, and

@@ -9,7 +9,7 @@ Numbers with units for audio code: hertz, decibels, seconds, beats, tempo and sa
 - Each type converts to the others by a named method (`Db::to_amplitude`, `Seconds::to_samples_ceil`), and offers only the arithmetic that means something for it. A type's docs name each operator it leaves out and the method that replaces it.
 - A quantity that must stay in a range (`SampleRate`, `Bpm`, `Pan`, ...) is checked: `new` returns `None` for a value it cannot hold and never clamps. `#[derive(Unit)]` with `#[unit(range(..))]` writes the same shape for your own type, and with `#[unit(Ordered, Additive, ..)]` a plain quantity with the algebra it names.
 - Counts of things (`Samples`, `Blocks`, `Calls`, `Losses`, ...) are integers of their own type, so a count of frames is never added to a count of messages.
-- It has no dependency on an audio backend and does not allocate, so you can use it on its own, for example in a plain DSP library. The counts and the float quantities also implement `Count` and `AtomicWord` from [tutti-rt](https://github.com/tutti-audio/tutti-rt), so an audio thread can publish them through an atomic.
+- It has no dependency on an audio backend and does not allocate, so you can use it on its own, for example in a plain DSP library. The counts and the float quantities also implement `Count` and `AtomicWord` from [tutti-rt](https://github.com/tutti-audio/tutti-rt), so they can be shared through an atomic cell.
 
 ## Example
 

@@ -25,8 +25,7 @@
 //! trait, the quantities themselves ([`Hz`], [`Seconds`], [`Db`], [`Beat`], [`Bpm`],
 //! [`SampleRate`], ...), the integer frame count [`Samples`] and its partners [`Frame`] and
 //! [`At`], the [`Latency`] and [`Tail`] a processor reports, the counts of things
-//! ([`Blocks`], [`Calls`], [`Losses`], ...), and [`ParamId`], the id a plugin format gives a
-//! parameter.
+//! ([`Blocks`], [`Calls`], [`Losses`], ...), and [`ParamId`], an opaque parameter id.
 //!
 //! **The root is the API.** Every name is exported there, so `tutti_units::Bpm` and
 //! `tutti_units::Samples` resolve directly; the modules are private.

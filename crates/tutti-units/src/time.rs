@@ -11,7 +11,7 @@ use crate::{Hz, SampleRate, Samples, Unit};
 /// nanosecond out to an hour and about a microsecond at a thousand years,
 /// far finer than a frame at any sample rate. (An `f32` second has 24 bits:
 /// 0.24 ms apart at one hour, more than a frame at 48 kHz past about
-/// 256 s.) A DSP kernel that runs in `f32` narrows once at its edge
+/// 256 s.) DSP code that runs in `f32` narrows once at its edge
 /// (`secs.get() as f32`), where the value is a short control time.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]

@@ -197,9 +197,9 @@ impl Bpm {
     /// tolerance in beats per minute (the unit is the tolerance's, not a tempo
     /// that is played).
     ///
-    /// The transport clock re-derives its per-sample beat increment only when
+    /// A caller that derives a per-frame beat increment from the tempo does so only when
     /// the tempo actually moved; comparing floats for equality would re-derive
-    /// on every buffer from ULP noise.
+    /// on every block from ULP noise.
     #[inline]
     #[must_use]
     pub fn is_apart_by_more_than(self, other: Bpm, epsilon: Bpm) -> bool {
@@ -642,7 +642,7 @@ impl LoopRange {
     /// end, and **unchanged when `from` was already at or past the end**.
     ///
     /// Arming a loop whose end is at or behind the playhead does not jump
-    /// (the common DAW behaviour): the loop takes
+    /// (the usual sequencer behaviour): the loop takes
     /// effect once the playhead is inside it, by a seek or by playing into it
     /// from before `start`. `tutti-tempo`'s `FrameClock::advance` reads a loop the same way (a
     /// playhead at or past the loop end is not looping), so the two agree.

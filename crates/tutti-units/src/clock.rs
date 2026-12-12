@@ -276,14 +276,14 @@ impl Moment {
 
 /// When a scheduled command takes effect.
 ///
-/// Every control-thread command that is meant to happen *during playback* —
+/// Every command that is meant to happen *during playback* —
 /// a scheduled event or parameter ramp, and play / stop / seek on a
 /// transport — states its time as one of these. There is
 /// **no untimed overload**: "whenever the next block starts" is spelled
 /// [`NextBlock`](At::NextBlock), a visible, greppable choice rather than a
 /// default nobody chose.
 ///
-/// A time already in the past when the command reaches the audio thread is
+/// A time already in the past when the command takes effect is
 /// not dropped: it lands at the start of the next block and is counted as
 /// late by whoever resolves it.
 ///

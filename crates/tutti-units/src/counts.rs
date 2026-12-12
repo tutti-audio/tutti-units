@@ -116,8 +116,8 @@ pub struct Resyncs(u64);
 
 /// What an event path lost, in four cumulative counts of **events**.
 ///
-/// Never frames: an audio loss stays a `Samples` (a reader's count of lost frames). Every holder of events (an event inlet, the hardware
-/// MIDI ports, an input, a clock master) answers one `Losses` from
+/// Never frames: an audio loss stays a `Samples` (a reader's count of lost frames). Every holder of events (a queue, a MIDI port, an input, a
+/// clock) answers one `Losses` from
 /// its `losses()`, so a caller sums holders (`Add`, `Sum`) and never learns
 /// each one's own getters.
 ///

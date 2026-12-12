@@ -209,7 +209,7 @@ impl core::fmt::Display for NoteValue {
 
 /// Integer conversions out of the two halves.
 ///
-/// The plugin formats each want a different width: CLAP takes `u16`, VST2 and
+/// The formats each want a different width: CLAP takes `u16`, VST2 and
 /// VST3 take `i32`. Every value is at most 64, so each width holds it, and the
 /// conversion lives beside the type rather than being spelled (and mis-cast) at
 /// each boundary. `u32` is the raw itself, which serde reads. There is no

@@ -176,7 +176,7 @@ impl BarPosition {
 ///
 /// Beat positions arrive as accumulated `f64`s, so an exact compare would miss a
 /// downbeat by an ULP. One-thousandth of a quarter note is far below audible
-/// placement and far above the accumulated error of a realistic session.
+/// placement and far above the accumulated error of a realistic project.
 const DOWNBEAT_EPSILON: f64 = 1e-3;
 
 /// Slack when counting whole bars in a segment, as a fraction of one bar.
@@ -375,7 +375,7 @@ fn display_first(first: Option<Beat>) -> alloc::string::String {
 /// # A change always begins a bar
 ///
 /// If a change's beat falls mid-bar, the bar before it is simply short. Every
-/// major DAW does this, and it is what keeps `starts` exact: no fractional bar
+/// major sequencer does this, and it is what keeps `starts` exact: no fractional bar
 /// accumulates across segments, so bar numbering stays integral no matter how
 /// many changes precede a position.
 #[derive(Clone, Debug, PartialEq)]
@@ -397,7 +397,7 @@ pub struct MeterMap {
 /// read `starts`, not `changes` — so a hand-edited or version-skewed file could
 /// return bar numbers derived from a meter the file does not describe. Leaving it
 /// off makes that unrepresentable rather than merely validated. It also keeps a
-/// host's `save → load → save` byte-identical: the round trip re-derives `starts`,
+/// application's `save → load → save` byte-identical: the round trip re-derives `starts`,
 /// so a persisted cache that ever drifted would surface as a mystery
 /// fixed-point failure instead of the corruption it is.
 ///

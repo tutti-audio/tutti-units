@@ -7,7 +7,7 @@ use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, S
 use crate::Quantity;
 
 /// A real number type DSP code is generic over: `f32` or `f64`. A filter, an oscillator or any
-/// other kernel written over `R: Real` runs at either width.
+/// other routine written over `R: Real` runs at either width.
 ///
 /// Its math goes through the `libm` crate, never the standard library's float
 /// methods, so a result is the same on every platform. A concrete `f32` or

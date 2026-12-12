@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use crate::{SampleRate, Samples, Seconds};
 
 /// The frames a processor buffers as a side effect of processing: lookahead, an FFT
-/// block, a plugin's pipeline. Never a musical delay.
+/// block, a processor's internal pipeline. Never a musical delay.
 ///
 /// See the module docs for why this is not a bare
 /// [`Samples`].
@@ -227,7 +227,7 @@ impl Tail {
     /// Decodes a tail given in seconds at `sample_rate`, rounding up so a render does not clip its last
     /// partial frame.
     ///
-    /// `+∞` is [`Unbounded`](Self::Unbounded) (a plugin may answer it); a
+    /// `+∞` is [`Unbounded`](Self::Unbounded) (a processor may report it); a
     /// span that rounds to zero frames is [`None`](Self::None). NaN, a
     /// negative span and `-∞` are not a tail at all, so they are
     /// [`Unknown`](Self::Unknown): read as "unbounded" (the `!is_finite`

@@ -1,7 +1,7 @@
 //! SMPTE timecode: the frame rate and the `HH:MM:SS:FF` position it counts.
 //!
 //! The rate outlives any decoder: a project holds a frame rate whether or not
-//! any timecode is arriving, and MIDI Time Code, LTC and a plugin host's
+//! any timecode is arriving, and MIDI Time Code, LTC and a clock's
 //! time information all read it rather than owning it.
 
 use tutti_units::{Seconds, TimecodeFrames, Unit};
@@ -111,9 +111,9 @@ impl SmpteFrameRate {
     /// The frames elapsed at `seconds` at this rate: `seconds * num / den`
     /// over the exact [`ratio`](Self::ratio), unrounded, so the fraction of a
     /// frame is kept. The one place a time becomes a frame count; each caller
-    /// rounds it as its message needs: [`SmpteTimecode::from_seconds`] to the
-    /// nearest frame ([`TimecodeFrames::round`]), `MmcPosition::from_frames`
-    /// down ([`TimecodeFrames::floor`]) with the fraction as its subframes.
+    /// rounds it as it needs: [`SmpteTimecode::from_seconds`] to the
+    /// nearest frame ([`TimecodeFrames::round`]), or down ([`TimecodeFrames::floor`])
+    /// with the fraction kept as subframes.
     #[must_use]
     pub fn to_frames(self, seconds: Seconds) -> TimecodeFrames {
         let (num, den) = self.ratio();

@@ -408,7 +408,7 @@ impl TryFrom<(f64, f64)> for Ballistics {
 /// let _: Amplitude = Gain::new(0.5).into();
 /// ```
 ///
-/// - An `f32` twin of a unit or of a converter (`Db::to_amplitude_f32`): the level units are `f64`, and a kernel that runs in `f32` narrows the value once per block, not per call.
+/// - An `f32` twin of a unit or of a converter (`Db::to_amplitude_f32`): the level units are `f64`, and a routine that runs in `f32` narrows the value once per block, not per call.
 ///
 /// ```compile_fail,E0599
 /// use tutti_units::Db;

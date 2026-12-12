@@ -264,8 +264,7 @@ fn one_pole_step_response_reaches_one_minus_inverse_e_after_tau() {
 /// one holds (0); a step form's empty step moves nothing.** And a long
 /// time constant keeps a coefficient above zero.
 ///
-/// Also carries the deleted `tutti-nodes` `a_zero_smoothing_time_is_instant`
-/// (a zero smoothing time is instant, never frozen).
+/// A zero smoothing time is instant, never frozen.
 #[test]
 fn one_pole_zero_time_is_instant_and_bad_input_is_defined() {
     let sr = SampleRate::HZ_48000;

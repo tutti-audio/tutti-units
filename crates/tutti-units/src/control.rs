@@ -100,7 +100,7 @@ impl Bipolar {}
 
 /// A position on the unit interval, `0..=1`, with no meaning beyond it.
 ///
-/// It is what a plugin parameter's normalized value and a MIDI velocity or
+/// It is what a parameter's normalized value and a MIDI velocity or
 /// controller value scaled to `0..=1` are, before anything reads them as a
 /// level, a depth or a mix. Which plain value a position stands for is the
 /// reader's answer, never a formula here.
@@ -109,7 +109,7 @@ impl Bipolar {}
 /// refuses anything else (NaN included) and so does deserializing one.
 /// [`clamped`](Self::clamped) is the named saturation, for a value that
 /// arrives from outside and is better pinned than dropped (automation
-/// output, a plugin's own report).
+/// output, a value an outside source reports).
 ///
 /// Deliberately no `Deref`, no `From<f64>` and no arithmetic: those are the
 /// routes by which a raw float becomes a `Normalized` without passing the
@@ -210,23 +210,23 @@ impl<U: Quantity> LineRange<U> {
     }
 }
 
-/// A plugin-chosen parameter id: VST3 `ParamID`, CLAP `clap_id`, AU
-/// `AudioUnitParameterID`.
+/// An opaque parameter id: the number a plugin format gives a parameter (VST3 `ParamID`, CLAP
+/// `clap_id`, AU `AudioUnitParameterID`), or one made from a name with [`of`](Self::of), a
+/// stable way to mint one. [`at`](Self::at) and [`collides`](Self::collides) work on the
+/// second kind.
 ///
-/// **Opaque.** The number is chosen by the plugin and is meaningful only
-/// against the instance that reported it — plenty of plugins derive it from a
-/// hash of the parameter name. It is not an index, not dense, not ordered, and
-/// two plugins may use the same number for unrelated parameters.
+/// **Opaque.** The number means something only to whoever issued it: plenty of issuers derive
+/// it from a hash of the parameter name. It is not an index, not dense, not ordered, and two
+/// issuers may use the same number for unrelated parameters.
 ///
 /// That is the whole reason this is a newtype rather than a `u32`: the type has
 /// no algebra, deliberately. There is no `Add`, no `From<usize>`, no `Step`, so
 /// `id + 1` and `for id in 0..n` do not compile. A `u32` in a struct field
 /// invites exactly those.
 ///
-/// VST2's parameter has no id of its own, only a position in `[0, numParams)`,
-/// and that position is what its `ParamId` carries (the host converts at its boundary). The type's algebra is still absent for it: a caller holding a
-/// `ParamId` does not know which format it came from, and must not rely on the
-/// position.
+/// A format that has no id of its own, only a position in `[0, count)` (VST2's parameter), is
+/// carried by that position, and the type's algebra is still absent for it: a caller holding a
+/// `ParamId` does not know where it came from, and must not rely on the position.
 ///
 /// [`Ord`] is derived and is arbitrary-but-total, for map keys and binary
 /// search only (AU's parameter-bounds table sorts by it on the load path). A
