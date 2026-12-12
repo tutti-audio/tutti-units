@@ -35,3 +35,16 @@ jobs:
       - run: cargo +nightly doc --workspace --all-features --no-deps --locked
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
+
+  # The declared `rust-version` is the pinned toolchain's minor (`rust-toolchain.toml`), so this
+  # builds with the same compiler; the job is the check that the manifests' value still builds when
+  # the two are moved apart.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$msrv" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
+      - run: cargo build --workspace --all-features --locked
