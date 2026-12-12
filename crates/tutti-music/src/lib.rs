@@ -49,23 +49,22 @@ extern crate alloc;
 // module path would be a second name for a type that already has one.
 mod adsr;
 mod bars;
-mod duration;
 mod meter;
-mod note;
-mod smpte;
+mod pitch;
+mod rhythm;
+mod timecode;
 
 pub use adsr::Adsr;
 pub use bars::{BarCount, BarNumber};
-pub use duration::{NoteDuration, NoteModifier};
-pub use note::{Note, PitchClass};
+pub use meter::{BarPosition, MeterChange, MeterMap, TimeSignature};
+pub use pitch::{Note, PitchClass};
+pub use rhythm::{
+    BeatsPerBar, NoteDuration, NoteModifier, NoteValue, TryFromBeatsPerBarError,
+    TryFromNoteValueError,
+};
 #[cfg(feature = "serde")]
-pub use smpte::TryFromSmpteTimecodeError;
-pub use smpte::{
+pub use timecode::TryFromSmpteTimecodeError;
+pub use timecode::{
     SmpteFrameRate, SmpteTimecode, TimecodeHours, TimecodeMinutes, TimecodeSeconds,
     TryFromTimecodeHoursError, TryFromTimecodeMinutesError, TryFromTimecodeSecondsError,
-};
-
-pub use meter::{
-    BarPosition, BeatsPerBar, MeterChange, MeterMap, NoteValue, TimeSignature,
-    TryFromBeatsPerBarError, TryFromNoteValueError,
 };

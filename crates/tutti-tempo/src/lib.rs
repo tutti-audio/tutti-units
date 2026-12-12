@@ -64,6 +64,7 @@ extern crate alloc;
 mod error;
 mod frame_clock;
 mod grid;
+mod loop_range;
 mod map;
 mod point;
 mod segment;
@@ -71,8 +72,9 @@ mod timeline;
 mod view;
 
 pub use error::TempoError;
-pub use frame_clock::{FrameClock, LoopRange, SegmentOrigin, TryFromLoopRangeError};
+pub use frame_clock::{FrameClock, SegmentOrigin};
 pub use grid::{CellGrid, TempoCell, TryFromCellGridError};
+pub use loop_range::{LoopRange, TryFromLoopRangeError};
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};
 pub use timeline::{FRAME_TOLERANCE, TimelineSegment, beats_per_sample, first_frame_at_or_after};
