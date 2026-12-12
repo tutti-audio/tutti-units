@@ -56,7 +56,7 @@ pub(crate) struct Cursor(usize);
 
 impl TempoMap {
     /// One tempo from beat 0 on.
-    #[allow(
+    #[expect(
         clippy::missing_panics_doc,
         reason = "a Bpm is at least the smallest normal f64, so one step from beat 0 always builds"
     )]

@@ -16,8 +16,18 @@
 //! stay exact over hours: a seconds value in this crate is seconds from beat 0.
 //!
 //! The first point sits at beat 0. Before it the map holds the first tempo, so
-//! a count-in has a time. Time signature is not here: it is
-//! `tutti_music::MeterMap`.
+//! a count-in has a time. Time signature is not here: it is `MeterMap` in
+//! `tutti-music`, and the two crates do not name each other.
+//!
+//! # The frame is the source of truth
+//!
+//! The same crate holds the arithmetic between a frame and a beat at one tempo.
+//! A [`TimelineSegment`] is the one conversion between them, and
+//! [`first_frame_at_or_after`] the one rule for which frame a beat lands on (a
+//! beat within [`FRAME_TOLERANCE`] of a frame is on it). A [`FrameClock`] keeps a
+//! playhead as an integer frame count and derives its beat in closed form, so a
+//! block at a time and a frame at a time read the same beats to the bit; the
+//! [`LoopRange`] it wraps at is never empty or reversed.
 //!
 //! # Ramps as constant-tempo cells
 //!
@@ -30,21 +40,24 @@
 //! and takes none. Which grid to use, and how a render chunks a large block
 //! across cells, is for the caller that renders.
 //!
-//! ```
-//! use tutti_tempo::{TempoMap, TempoPoint};
-//! use tutti_units::{Beat, Bpm, Frame, SampleRate};
+//! # What this crate does not own
 //!
-//! // 120 to 180 BPM over four beats, tempo linear in time, lasts 1.6 s.
-//! let map = TempoMap::new([
-//!     TempoPoint::ramp_time(Beat::new(0.0), Bpm::new(120.0).unwrap()),
-//!     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
-//! ])?;
-//! let rate = SampleRate::HZ_48000;
-//! assert_eq!(map.view(rate).frame_at_or_after(Beat::new(4.0)), Frame::new(76_800));
-//! # Ok::<(), tutti_tempo::TempoError>(())
-//! ```
+//! Meter, notes and timecode: they are `tutti-music`'s, and the two crates do
+//! not name each other. It names only `tutti-units` among the workspace crates
+//! (its outside dependencies are `libm` and `thiserror`, plus `serde` behind its
+//! feature), is `no_std` with `alloc`, and is `#![forbid(unsafe_code)]`.
+//!
+//! # Features
+//!
+//! Off by default (`default = []`).
+//!
+//! - `serde`: `Serialize`/`Deserialize` on `TempoMap` (as its points, read back
+//!   through [`TempoMap::new`]), `TempoPoint`, `Transition`, `LoopRange` and
+//!   `CellGrid` (read back through their refusing constructors), and
+//!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
+#![deny(missing_docs)]
 
 extern crate alloc;
 

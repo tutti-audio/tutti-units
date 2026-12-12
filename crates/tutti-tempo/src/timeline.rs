@@ -44,8 +44,7 @@ use tutti_units::{Beat, BeatDuration, Bpm, SampleRate};
 /// How far past a frame a beat may fall, in frames, and still land on it.
 ///
 /// A millionth of a frame is far below anything musical (20 ns at 48 kHz).
-/// Every reader that places a beat on a frame (the transport, the graph's
-/// beat-timed commands) uses this one value, through
+/// Every reader that places a beat on a frame uses this one value, through
 /// [`first_frame_at_or_after`].
 ///
 /// # The bound
@@ -97,7 +96,7 @@ pub fn first_frame_at_or_after(frames_ahead: f64) -> i64 {
 ///
 /// The per-frame rate a reader needs to place a beat inside a block
 /// (the MIDI clock, automation sampling): a beat span divided
-/// by it is a frame distance, which the engine's one placement rule
+/// by it is a frame distance, which the one placement rule
 /// ([`first_frame_at_or_after`]) turns
 /// into a frame, its tolerance absorbing the rate's rounding.
 ///
@@ -120,8 +119,8 @@ pub fn beats_per_sample(tempo: Bpm, sample_rate: SampleRate) -> BeatDuration {
 /// inverse ([`frame_of`](Self::frame_of)), in one place. See the
 /// module docs.
 ///
-/// Frames are counted on whatever clock the owner keeps (an engine's clock
-/// counts frames rolled since it started); `origin_frame` is where this
+/// Frames are counted on whatever clock the owner keeps (a clock counts frames
+/// rolled since it started); `origin_frame` is where this
 /// segment begins on it. A reader with no clock of its own (a block reading a
 /// timeline) uses the block's first frame as [`Frame::ZERO`].
 ///

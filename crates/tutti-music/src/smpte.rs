@@ -2,7 +2,7 @@
 //!
 //! The rate outlives any decoder: a project holds a frame rate whether or not
 //! any timecode is arriving, and MIDI Time Code, LTC and a plugin host's
-//! transport all read it rather than owning it.
+//! time information all read it rather than owning it.
 
 use tutti_units::{Seconds, TimecodeFrames, Unit};
 
@@ -250,6 +250,18 @@ const DROP_FRAMES_PER_TEN_MINUTES: u64 = 17_982;
 /// drop-frame rate some frame numbers never occur, so arithmetic on
 /// these fields directly is wrong. Convert with [`to_seconds`](Self::to_seconds)
 /// first.
+///
+/// ```
+/// use tutti_music::{SmpteFrameRate, SmpteTimecode};
+/// use tutti_units::Seconds;
+///
+/// // Drop-frame skips the labels 00 and 01 of a minute not divisible by ten, so
+/// // frame 1800 (60.06 s at 29.97 fps) is labelled 00:01:00:02, not 00:01:00:00.
+/// let rate = SmpteFrameRate::Fps2997Df;
+/// let one_minute = SmpteTimecode::from_seconds(Seconds::new(60.06), rate).unwrap();
+/// assert_eq!(one_minute.to_string(), "00:01:00:02");
+/// assert_eq!(one_minute.frame_count(), 1800);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(

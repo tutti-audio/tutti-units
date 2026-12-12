@@ -14,6 +14,14 @@ use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 ///
 /// A position, not a count: `BarNumber + BarNumber` has no meaning without an origin, exactly as
 /// `Beat + Beat` does not. Subtracting two gives a [`BarCount`].
+///
+/// ```
+/// use tutti_music::{BarCount, BarNumber};
+///
+/// assert_eq!(BarNumber::new(7) - BarNumber::new(2), BarCount::new(5));
+/// // Bar 1 is the first bar; its 0-based index, which CLAP's `bar_number` wants, is 0.
+/// assert_eq!(BarNumber::FIRST.index(), 0);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]

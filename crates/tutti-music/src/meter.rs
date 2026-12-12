@@ -3,9 +3,8 @@
 //! Where [`Beat`] answers "where am I on the timeline", meter answers "what does
 //! that mean musically" — which bar, which beat within it, and whether that beat
 //! is the downbeat. That mapping is pure integer/float math with no audio
-//! dependency, so it lives here as a layer *over* the transport rather than as
-//! state inside it: nothing in this module touches the graph, the transport
-//! settings, or the audio thread.
+//! dependency, so it lives here as a layer *over* a playhead rather than as
+//! state inside one.
 //!
 //! ```
 //! use tutti_music::BarNumber;
@@ -34,7 +33,7 @@
 //!
 //! # Quarter notes are the unit of position
 //!
-//! [`Beat`] is always a quarter note, everywhere in the engine. A time signature
+//! [`Beat`] is always a quarter note. A time signature
 //! describes how those quarter notes group into bars and what the *notated* beat
 //! is: in 7/8 a bar is 3.5 quarter notes long and the notated beat is an eighth
 //! (0.5 quarter notes). Keeping position in quarters and asking the meter for the
@@ -91,7 +90,7 @@ impl BeatsPerBar {
     /// [`BeatsPerBar::MAX`] becomes that.
     ///
     /// For a value computed to be in range (the beat index within a bar) where
-    /// a panic on the audio thread is worse than a wrong beat. A document or
+    /// a panic in real-time code is worse than a wrong beat. A document or
     /// ABI value that should be refused goes through [`new`](Self::new).
     #[inline]
     const fn clamped(beats: u32) -> Self {
@@ -245,8 +244,8 @@ impl core::fmt::Display for NoteValue {
 
 /// Integer conversions out of the two halves.
 ///
-/// The plugin ABIs each want a different width: CLAP takes `u16`, VST2 and VST3
-/// take `i32`. Every value is at most 64, so each width holds it, and the
+/// The plugin formats each want a different width: CLAP takes `u16`, VST2 and
+/// VST3 take `i32`. Every value is at most 64, so each width holds it, and the
 /// conversion lives beside the type rather than being spelled (and mis-cast) at
 /// each boundary. `u32` is the raw itself, which serde reads. There is no
 /// conversion the other way: a foreign number is checked through `TryFrom<u32>`.
@@ -294,7 +293,8 @@ impl TimeSignature {
     ///
     /// For the document/ABI edges, where the numbers arrive untyped, and for a
     /// literal (`from_numbers(7, 8).unwrap()`). Prefer [`new`](Self::new) in
-    /// engine code, where the types make transposition a compile error.
+    /// code that holds the two halves, where the types make transposition a
+    /// compile error.
     #[inline]
     #[must_use]
     pub const fn from_numbers(beats_per_bar: u32, note_value: u32) -> Option<Self> {
@@ -351,7 +351,7 @@ impl core::fmt::Display for TimeSignature {
 /// Where a beat position falls in musical bar/beat terms.
 ///
 /// The answer to one query with the arithmetic already done, so no consumer
-/// re-derives it — the same shape as `tutti_graph::Compensation`.
+/// re-derives it.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BarPosition {
     /// Which bar, 1-based.

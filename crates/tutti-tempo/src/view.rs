@@ -88,8 +88,9 @@ impl<'a> TempoView<'a> {
     /// time, and this is its chord over the span. `0.0` for a step, an empty
     /// span, or a span that ends before it begins.
     ///
-    /// A bare `f64` (BPM per second): no unit covers a tempo's slope, and its
-    /// reader divides it into CLAP's per-sample `tempo_inc` at the C ABI.
+    /// A bare `f64` (BPM per second): no unit covers a tempo's slope. A reader
+    /// that wants a per-sample increment (CLAP's `tempo_inc`) divides it by the
+    /// rate.
     #[must_use]
     #[inline]
     pub fn tempo_slope(&mut self, from: Seconds, to: Seconds) -> f64 {
@@ -114,7 +115,7 @@ impl<'a> TempoView<'a> {
         self.beat_at_seconds(seconds)
     }
 
-    /// The first frame at or after `beat`, by the engine's one placement rule
+    /// The first frame at or after `beat`, by the one placement rule
     /// ([`first_frame_at_or_after`](crate::first_frame_at_or_after)): a
     /// beat within `FRAME_TOLERANCE` of a frame is on it. A beat before frame 0
     /// gives frame 0.
@@ -133,7 +134,7 @@ impl<'a> TempoView<'a> {
 
     /// The frames from `from` to `to`: the first frame at or after the span
     /// the map's time between the two beats covers at the view's rate, by the
-    /// engine's one placement rule
+    /// one placement rule
     /// ([`first_frame_at_or_after`](crate::first_frame_at_or_after)).
     /// Signed: negative when `to` is before `from`. A span within
     /// `FRAME_TOLERANCE` past a whole frame counts as that frame. The tempo may
@@ -170,7 +171,7 @@ impl<'a> TempoView<'a> {
     /// A pure function of the map, the rate, `frame` and `grid`: where a
     /// caller's blocks begin and end cannot change it (nor can the hint), so
     /// the same map gives identical cells at identical absolute frames at any
-    /// buffer size. A render that has to stop sooner (a transport command)
+    /// buffer size. A reader that has to stop sooner (a command on a frame)
     /// stops inside the cell and carries on with the same cell.
     ///
     /// A cell starts on the map's beat. A ramp cell ends on the map's beat too,

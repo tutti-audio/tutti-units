@@ -8,6 +8,18 @@ Musical vocabulary for audio code: notes, note values, time signatures and meter
 
 It builds on [`tutti-units`](https://docs.rs/tutti-units) and holds no audio: use it on its own, for example in a score editor or a sequencer that never renders. It is `no_std` with `alloc`.
 
+## Example
+
+```rust
+use tutti_music::{BarNumber, BeatsPerBar, TimeSignature};
+use tutti_units::Beat;
+
+// In 4/4, beat 8.0 of the timeline opens the third bar.
+let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(8.0));
+assert_eq!(pos.bar, BarNumber::new(3));
+assert_eq!(pos.beat_in_bar, BeatsPerBar::new(1).unwrap());
+```
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or

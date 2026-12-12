@@ -2,8 +2,8 @@
 //!
 //! A note is a musical fact: C#4 exists whether or not MIDI does. [`Note`] can
 //! name A9 or A-2, which have no MIDI note number, so no MIDI range limits what
-//! it expresses. The MIDI note number encoding of a note lives in
-//! `tutti_ump::NoteNumber`, as its `From` and `TryFrom` conversions.
+//! it expresses. A MIDI note number is a conversion a MIDI crate writes, not
+//! this crate's.
 
 use alloc::format;
 use alloc::string::String;
@@ -135,8 +135,8 @@ impl core::fmt::Display for PitchClass {
 /// A note: a pitch class in a numbered octave.
 ///
 /// Octaves use scientific pitch notation, where middle C is C4 and A4 is
-/// 440 Hz. This type names no MIDI: the MIDI note number encoding of a note is
-/// `tutti_ump::NoteNumber`'s `From` and `TryFrom` conversions.
+/// 440 Hz. This type names no MIDI: a note number is a conversion a MIDI crate
+/// writes.
 ///
 ///
 /// Ordered by pitch: by octave, then by class within it, which is the order of

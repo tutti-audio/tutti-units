@@ -1,6 +1,6 @@
 //! [`FrameClock`]: a playhead whose source of truth is an integer frame
 //! count, and the [`LoopRange`] it wraps at. One implementation, so every
-//! clock that walks a transport with it reads the same beats.
+//! clock that counts frames with it reads the same beats.
 //!
 //! The frame is the source of truth. A clock that adds
 //! `beats_per_sample` to its beat, per frame or per block, drifts: at 90 BPM
@@ -11,7 +11,7 @@
 //! A `FrameClock` counts frames and derives its beat in closed form from the
 //! origin of its current [`TimelineSegment`]. The segment restarts, at an
 //! integer frame, on a seek, a tempo or rate change and a loop wrap; a
-//! stopped transport simply does not count. So the beat at a frame is the
+//! stopped clock simply does not count. So the beat at a frame is the
 //! same `f64` whether the clock got there one frame at a time or a block at a
 //! time: they emit the same beats, bit for bit, by construction rather
 //! than by agreeing to rounding.
@@ -39,6 +39,17 @@ use tutti_units::{Frame, Samples};
 /// the reason a region is refused as a [`TryFromLoopRangeError`]; [`new`](Self::new)
 /// is the same check as an `Option`), so a consumer holding one of these needs
 /// no `end > start` guard of its own, and `wrap` relies on exactly that.
+///
+/// ```
+/// use tutti_tempo::LoopRange;
+/// use tutti_units::Beat;
+///
+/// let region = LoopRange::new(Beat::new(4.0), Beat::new(8.0)).unwrap();
+/// // Past the end a beat wraps back, keeping its overshoot.
+/// assert_eq!(region.wrap(Beat::new(9.5)), Beat::new(5.5));
+/// // An empty or reversed region is no region.
+/// assert!(LoopRange::new(Beat::new(8.0), Beat::new(8.0)).is_none());
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LoopRange {
     start: Beat,
@@ -153,9 +164,8 @@ impl LoopRange {
     /// Arming a loop whose end is at or behind the playhead does not jump
     /// (the common DAW behaviour): the loop takes
     /// effect once the playhead is inside it, by a seek or by playing into it
-    /// from before `start`. The graph reads a transport the same way
-    /// (a playhead at or past the loop end is not looping, and a block walks with
-    /// [`FrameClock`]), so the two agree.
+    /// from before `start`. [`FrameClock::advance`] reads a loop the same way (a
+    /// playhead at or past the loop end is not looping), so the two agree.
     #[inline]
     pub fn advance(self, from: Beat, to: Beat) -> Beat {
         if from < self.end { self.wrap(to) } else { to }
@@ -189,9 +199,8 @@ impl LoopRange {
 /// frame, the frames rolled since, and the rate they are counted at.
 ///
 /// What a [`FrameClock`] reports ([`FrameClock::origin`]) and rebuilds from
-/// ([`FrameClock::from_origin`], with the tempo it moves at), and what a
-/// graph block's transport carries, so a node continues the host's clock
-/// with the host's arithmetic.
+/// ([`FrameClock::from_origin`], with the tempo it moves at), so a second clock
+/// continues the first with the first's arithmetic.
 ///
 /// The rate is part of it: frames mean nothing without one, and a clock
 /// rebuilt at another rate would derive another beat from the same count.
@@ -267,7 +276,7 @@ impl FrameClock {
         self.segment.sample_rate
     }
 
-    /// Returns where the beat is counted from, for a transport snapshot: the
+    /// Returns where the beat is counted from, for a snapshot of the clock: the
     /// segment's origin beat, the frames rolled since it, and the rate they
     /// are counted at.
     pub fn origin(self) -> SegmentOrigin {
@@ -310,7 +319,7 @@ impl FrameClock {
     /// a segment, a loop wrap inside [`advance`](Self::advance), and a
     /// [`mark_play_start`](Self::mark_play_start) — and at nothing else.
     ///
-    /// What a timeline publishes as its segment generation,
+    /// What an owner can publish as the clock's generation,
     /// so a reader that caches a position computed at one beat can tell a
     /// jump that lands on the same beat from no jump at all: comparing
     /// beats cannot (a seek to where the playhead stands, a loop exactly one
@@ -324,7 +333,7 @@ impl FrameClock {
         self.generation
     }
 
-    /// Records that the transport started rolling from here.
+    /// Records that the clock started rolling from here.
     ///
     /// A discontinuity for a reader (it was not reading a moving playhead a
     /// moment ago) though not for the arithmetic, so the
@@ -365,10 +374,10 @@ impl FrameClock {
     /// For a reader that walks a block pass by pass: a wrap is at least a
     /// frame after the last, so a block of `n` frames has at most `n`,
     /// however short the loop.
-    ///
-    /// # Panics
-    ///
-    /// Never: a wrap is found after the frame the roll starts from.
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "a wrap is found after the frame the roll starts from, so the expect cannot fail"
+    )]
     pub fn advance_to_wrap(
         &mut self,
         frames: Samples,

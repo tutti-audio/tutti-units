@@ -2,8 +2,7 @@
 
 use tutti_units::{Amplitude, Seconds};
 
-/// An ADSR's stages: a synth's amplitude envelope, and a note envelope as a
-/// modulation source.
+/// An ADSR's stages: a synth's amplitude envelope, or any note-gated envelope.
 ///
 /// Every stage is a straight line. A note-off releases from whatever level the
 /// envelope has reached, taking `release` to reach silence; a note-on that
@@ -12,7 +11,7 @@ use tutti_units::{Amplitude, Seconds};
 /// The sustain is an [`Amplitude`], the held level as a fraction of the peak
 /// (1.0): the one `Amplitude` among three [`Seconds`], so the types keep a
 /// positional call from transposing a level and a time. A consumer decides what
-/// it does with a value outside `[0, 1]` (the modulation compiler refuses it).
+/// it does with a value outside `[0, 1]`.
 ///
 /// Equality is bitwise, so it is [`Eq`].
 #[derive(Clone, Copy, Debug)]
@@ -27,8 +26,7 @@ pub struct Adsr {
     /// `0.0` makes the note die away after decay however long the key is held
     /// (a pluck).
     pub sustain: Amplitude,
-    /// Note-off to zero. A synth reports it as its `tail()`, so it decides how
-    /// far past the last note-off an offline render must run.
+    /// Note-off to zero: how far past the last note-off a sound rings.
     pub release: Seconds,
 }
 
