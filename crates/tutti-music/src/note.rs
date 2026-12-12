@@ -131,6 +131,12 @@ impl PitchClass {
 /// 440 Hz. This type names no MIDI: the MIDI note number encoding of a note is
 /// `tutti_ump::NoteNumber`'s `From` and `TryFrom` conversions.
 ///
+///
+/// Ordered by pitch: by octave, then by class within it, which is the order of
+/// [`semitones_from_c0`](Self::semitones_from_c0). The fields stay in the order
+/// `(class, octave)`, so a derived serde writes the same document and the same
+/// positional bytes; the order is written by hand and does not follow them.
+///
 /// # Examples
 ///
 /// ```
@@ -144,11 +150,23 @@ impl PitchClass {
 /// assert_eq!(c_sharp_5.class(), PitchClass::CSharp);
 /// assert_eq!(c_sharp_5.flat_label(), "Db5");
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Note {
     class: PitchClass,
     octave: i8,
+}
+
+impl PartialOrd for Note {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Note {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        (self.octave, self.class).cmp(&(other.octave, other.class))
+    }
 }
 
 impl Note {
@@ -280,6 +298,43 @@ impl core::fmt::Display for Note {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notes_order_by_octave_then_class() {
+        let [c4, d4, b4, c5] = [
+            Note::new(PitchClass::C, 4),
+            Note::new(PitchClass::D, 4),
+            Note::new(PitchClass::B, 4),
+            Note::new(PitchClass::C, 5),
+        ];
+        assert!(c4 < d4 && d4 < b4 && b4 < c5);
+        let mut notes = [c5, d4, c4, b4];
+        notes.sort();
+        assert_eq!(notes, [c4, d4, b4, c5]);
+    }
+
+    #[test]
+    fn the_order_agrees_with_the_semitone_count_over_every_note() {
+        let all: Vec<Note> = (i8::MIN..=i8::MAX)
+            .flat_map(|octave| PitchClass::ALL.map(|class| Note::new(class, octave)))
+            .collect();
+        for pair in all.windows(2) {
+            assert!(pair[0] < pair[1], "{:?} < {:?}", pair[0], pair[1]);
+            assert_eq!(pair[0].semitones_from_c0() + 1, pair[1].semitones_from_c0());
+        }
+        for (a, b) in [(Note::A4, Note::C4), (Note::C4, Note::A4)] {
+            assert_eq!(a.cmp(&b), a.semitones_from_c0().cmp(&b.semitones_from_c0()));
+        }
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn serde_writes_class_before_octave() {
+        assert_eq!(
+            serde_json::to_string(&Note::A4).unwrap(),
+            r#"{"class":"A","octave":4}"#
+        );
+    }
 
     #[test]
     fn a4_is_440_hz_by_definition() {
