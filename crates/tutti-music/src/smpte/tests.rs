@@ -3,6 +3,34 @@ use tutti_test_support::range_contract::{RangeContract, check_range_contract};
 
 use SmpteFrameRate::*;
 
+/// One row of [`RATES`].
+struct Row {
+    rate: SmpteFrameRate,
+    ratio: (u64, u64),
+    labels: u64,
+    drop: bool,
+    frames_in_day: u64,
+    last_label: &'static str,
+}
+
+const fn row(
+    rate: SmpteFrameRate,
+    ratio: (u64, u64),
+    labels: u64,
+    drop: bool,
+    frames_in_day: u64,
+    last_label: &'static str,
+) -> Row {
+    Row {
+        rate,
+        ratio,
+        labels,
+        drop,
+        frames_in_day,
+        last_label,
+    }
+}
+
 /// One row per rate: the exact frames-over-seconds ratio, the labels in a
 /// second, whether labels drop, the labels in a day and the day's last label.
 ///
@@ -11,10 +39,9 @@ use SmpteFrameRate::*;
 /// 25000/1001 for 24.976, 30000/1001 for 29.97 and 60000/1001 for 59.94. A
 /// drop-frame day omits two labels in each of its 1296 minutes not divisible by
 /// ten: 2 592 000 - 2592 = 2 589 408.
-#[expect(clippy::type_complexity, reason = "one table row per rate")]
-const RATES: [(SmpteFrameRate, (u64, u64), u64, bool, u64, &str); 11] = [
-    (Fps24, (24, 1), 24, false, 24 * 86_400, "23:59:59:23"),
-    (
+const RATES: [Row; 11] = [
+    row(Fps24, (24, 1), 24, false, 24 * 86_400, "23:59:59:23"),
+    row(
         Fps2398,
         (24_000, 1001),
         24,
@@ -22,8 +49,8 @@ const RATES: [(SmpteFrameRate, (u64, u64), u64, bool, u64, &str); 11] = [
         24 * 86_400,
         "23:59:59:23",
     ),
-    (Fps25, (25, 1), 25, false, 25 * 86_400, "23:59:59:24"),
-    (
+    row(Fps25, (25, 1), 25, false, 25 * 86_400, "23:59:59:24"),
+    row(
         Fps2498,
         (25_000, 1001),
         25,
@@ -31,7 +58,7 @@ const RATES: [(SmpteFrameRate, (u64, u64), u64, bool, u64, &str); 11] = [
         25 * 86_400,
         "23:59:59:24",
     ),
-    (
+    row(
         Fps2997Df,
         (30_000, 1001),
         30,
@@ -39,7 +66,7 @@ const RATES: [(SmpteFrameRate, (u64, u64), u64, bool, u64, &str); 11] = [
         2_589_408,
         "23:59:59:29",
     ),
-    (
+    row(
         Fps2997Ndf,
         (30_000, 1001),
         30,
@@ -47,10 +74,10 @@ const RATES: [(SmpteFrameRate, (u64, u64), u64, bool, u64, &str); 11] = [
         2_592_000,
         "23:59:59:29",
     ),
-    (Fps30, (30, 1), 30, false, 30 * 86_400, "23:59:59:29"),
-    (Fps30Df, (30, 1), 30, true, 2_589_408, "23:59:59:29"),
-    (Fps50, (50, 1), 50, false, 50 * 86_400, "23:59:59:49"),
-    (
+    row(Fps30, (30, 1), 30, false, 30 * 86_400, "23:59:59:29"),
+    row(Fps30Df, (30, 1), 30, true, 2_589_408, "23:59:59:29"),
+    row(Fps50, (50, 1), 50, false, 50 * 86_400, "23:59:59:49"),
+    row(
         Fps5994,
         (60_000, 1001),
         60,
@@ -58,7 +85,7 @@ const RATES: [(SmpteFrameRate, (u64, u64), u64, bool, u64, &str); 11] = [
         60 * 86_400,
         "23:59:59:59",
     ),
-    (Fps60, (60, 1), 60, false, 60 * 86_400, "23:59:59:59"),
+    row(Fps60, (60, 1), 60, false, 60 * 86_400, "23:59:59:59"),
 ];
 
 fn timecode(h: u8, m: u8, s: u8, f: u8, rate: SmpteFrameRate) -> Option<SmpteTimecode> {
@@ -75,8 +102,16 @@ fn timecode(h: u8, m: u8, s: u8, f: u8, rate: SmpteFrameRate) -> Option<SmpteTim
 /// rule, in `ALL`'s order, and a frame lasts the ratio inverted.
 #[test]
 fn each_rate_has_the_ratio_labels_and_drop_rule_of_its_spec_figure() {
-    assert_eq!(RATES.map(|row| row.0), SmpteFrameRate::ALL);
-    for (rate, ratio, labels, drop, per_day, _) in RATES {
+    assert_eq!(RATES.map(|row| row.rate), SmpteFrameRate::ALL);
+    for Row {
+        rate,
+        ratio,
+        labels,
+        drop,
+        frames_in_day: per_day,
+        ..
+    } in RATES
+    {
         assert_eq!(rate.frames_per_day(), per_day, "{rate:?}");
         assert_eq!(
             SmpteTimecode::from_frame_count(per_day, rate),
@@ -123,7 +158,13 @@ fn a_time_just_short_of_a_frame_rounds_up_to_it() {
 /// 2 592 000 frames, to 86 486.4 s.
 #[test]
 fn a_time_is_none_before_zero_for_nan_and_past_the_last_label_of_the_day() {
-    for (rate, _, _, _, frames_in_day, last) in RATES {
+    for Row {
+        rate,
+        frames_in_day,
+        last_label: last,
+        ..
+    } in RATES
+    {
         let at = |s: f64| SmpteTimecode::from_seconds(Seconds::new(s), rate);
         let (num, den) = rate.ratio();
         let frame = |n: u64| n as f64 * den as f64 / num as f64;
@@ -215,7 +256,13 @@ fn frame_count_inverts_from_frame_count_and_to_seconds_follows_it() {
 /// frame label at the rate's count.
 #[test]
 fn a_timecode_round_trips_its_bits_and_a_word_no_position_writes_reads_none() {
-    for (rate, _, labels, _, per_day, _) in RATES {
+    for Row {
+        rate,
+        labels,
+        frames_in_day: per_day,
+        ..
+    } in RATES
+    {
         let last = u8::try_from(labels).unwrap() - 1;
         let edges = [
             SmpteTimecode::zero(rate),
@@ -252,7 +299,7 @@ fn a_timecode_round_trips_its_bits_and_a_word_no_position_writes_reads_none() {
 /// in-range one; the other fields are in range by type.
 #[test]
 fn new_refuses_a_frame_label_out_of_range() {
-    for (rate, _, labels, ..) in RATES {
+    for Row { rate, labels, .. } in RATES {
         let last = u8::try_from(labels).unwrap() - 1;
         assert!(timecode(23, 59, 59, last, rate).is_some(), "{rate:?}");
         assert!(timecode(23, 59, 59, last + 1, rate).is_none(), "{rate:?}");

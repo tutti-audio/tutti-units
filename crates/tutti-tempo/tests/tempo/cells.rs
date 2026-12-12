@@ -273,24 +273,38 @@ fn next_change_finds_the_next_point() {
 /// quarter of headroom (0.0399 frames for 60 -> 240 over 8 beats at 128).
 #[test]
 fn chord_error_stays_under_a_fraction_of_a_frame() {
-    // (shape, from, to, beats, [(grid, ceiling in frames)])
-    #[expect(clippy::type_complexity, reason = "one table row per case")]
-    let cases: [(Transition, f64, f64, f64, [(u64, f64); 3]); 3] = [
-        (
+    /// A ramp from `from` to `to` BPM over `beats`, with the worst chord error in
+    /// frames a grid may show.
+    struct Case {
+        shape: Transition,
+        from: f64,
+        to: f64,
+        beats: f64,
+        ceilings: [(u64, f64); 3],
+    }
+    let case = |shape, from, to, beats, ceilings| Case {
+        shape,
+        from,
+        to,
+        beats,
+        ceilings,
+    };
+    let cases = [
+        case(
             Transition::RampTime { end: None },
             60.0,
             240.0,
             8.0,
             [(32, 0.0032), (128, 0.05), (512, 0.8)],
         ),
-        (
+        case(
             Transition::RampBeats { end: None },
             60.0,
             240.0,
             8.0,
             [(32, 0.0013), (128, 0.02), (512, 0.33)],
         ),
-        (
+        case(
             Transition::RampTime { end: None },
             120.0,
             140.0,
@@ -298,7 +312,14 @@ fn chord_error_stays_under_a_fraction_of_a_frame() {
             [(32, 0.0002), (128, 0.0013), (512, 0.02)],
         ),
     ];
-    for (shape, a, b, db, grids) in cases {
+    for Case {
+        shape,
+        from: a,
+        to: b,
+        beats: db,
+        ceilings: grids,
+    } in cases
+    {
         let map = TempoMap::new([pt(0.0, a, shape), pt(db, b, Transition::Step)]).unwrap();
         let end = map.view(R).frame_at_or_after(Beat::new(db)).get();
         for (g, ceiling) in grids {
