@@ -12,7 +12,7 @@ use crate::{Radians, Seconds, Unit};
 /// wrongly). Displacements are [`ArcDegrees`].
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Signed, Serde, Atomic)]
+#[unit(Default, Signed, Circular, Serde, Atomic)]
 pub struct Azimuth(f64);
 // `Neg` is meaningful — mirroring a bearing across the front axis, which is how
 // a left/right flip is expressed. Everything else is a named method:

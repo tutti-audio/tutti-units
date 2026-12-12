@@ -89,3 +89,42 @@ mod trait_impls {
         assert_eq!(TimecodeFrames::default(), TimecodeFrames::ZERO);
     }
 }
+
+mod unit_raw {
+    //! `Unit::from_raw_checked` and `Unit::CIRCULAR`: how a write is judged and which unit is a
+    //! position on a circle.
+
+    use tutti_units::{Azimuth, Db, Hz, Mix, Normalized, Pan, Unit};
+
+    /// A range-checked unit judges a write by its `new`: a value inside the range is kept, the
+    /// ends are in, and a value outside it, a NaN or an infinity is refused.
+    #[test]
+    fn a_ranged_unit_judges_a_write_by_its_range() {
+        assert_eq!(Normalized::from_raw_checked(0.25), Normalized::new(0.25));
+        assert_eq!(Normalized::from_raw_checked(1.0), Some(Normalized::MAX));
+        assert_eq!(Pan::from_raw_checked(-1.0), Some(Pan::MIN));
+        for bad in [1.01, -0.01, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(Normalized::from_raw_checked(bad), None, "{bad}");
+        }
+        assert_eq!(Mix::from_raw_checked(1.5), None);
+    }
+
+    /// A plain unit accepts every finite number, however large, and refuses NaN and infinities.
+    #[test]
+    fn a_plain_unit_judges_a_write_by_being_finite() {
+        assert_eq!(Hz::from_raw_checked(-5.0), Some(Hz::new(-5.0)));
+        assert_eq!(Db::from_raw_checked(f64::MAX), Some(Db::new(f64::MAX)));
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(Hz::from_raw_checked(bad), None, "{bad}");
+            assert_eq!(Azimuth::from_raw_checked(bad), None, "{bad}");
+        }
+        assert_eq!(Azimuth::from_raw_checked(540.0), Some(Azimuth::new(540.0)));
+    }
+
+    /// Only a bearing is a position on a circle.
+    #[test]
+    fn only_azimuth_is_circular() {
+        assert!(Azimuth::CIRCULAR);
+        assert!(!Hz::CIRCULAR && !Db::CIRCULAR && !Normalized::CIRCULAR && !Pan::CIRCULAR);
+    }
+}

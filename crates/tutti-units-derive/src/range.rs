@@ -454,6 +454,11 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: &Bound) -> TokenStrea
             fn from_raw(raw: f64) -> Self {
                 Self::clamped(raw)
             }
+
+            #[inline]
+            fn from_raw_checked(raw: f64) -> ::core::option::Option<Self> {
+                Self::new(raw)
+            }
         }
 
         impl ::core::cmp::PartialOrd for #ty {

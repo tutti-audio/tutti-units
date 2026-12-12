@@ -36,10 +36,12 @@ pub(crate) enum Ability {
     Serde,
     /// `AtomicWord` of a float and `Count` of a count, from `tutti-rt-atomic-cell`.
     Atomic,
+    /// `Unit::CIRCULAR` is true: the value is a position on a circle.
+    Circular,
 }
 
 /// Every ability's name as `#[unit(..)]` spells it, for the message of a misspelling.
-pub(crate) const NAMES: &str = "Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Affine(Dur), Counted, Saturating, Serde, Atomic";
+pub(crate) const NAMES: &str = "Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Affine(Dur), Counted, Saturating, Serde, Atomic, Circular";
 
 impl Ability {
     /// The ability a name spells, with its argument when it takes one.
@@ -59,6 +61,7 @@ impl Ability {
             ("Saturating", None) => Self::Saturating,
             ("Serde", None) => Self::Serde,
             ("Atomic", None) => Self::Atomic,
+            ("Circular", None) => Self::Circular,
             _ => return None,
         })
     }
@@ -78,6 +81,7 @@ impl Ability {
             Self::Saturating => "Saturating",
             Self::Serde => "Serde",
             Self::Atomic => "Atomic",
+            Self::Circular => "Circular",
         }
     }
 
@@ -86,6 +90,7 @@ impl Ability {
         match (self, form) {
             (Self::Atomic | Self::Serde, Form::Ranged) => true,
             (Self::Atomic, _) => true,
+            (Self::Circular, form) => form == Form::Float,
             (Self::Counted | Self::Saturating, Form::Count) => true,
             (Self::Counted | Self::Saturating, _) => false,
             (_, Form::Float) => true,
@@ -97,7 +102,7 @@ impl Ability {
 /// What every unit without a range has: a float's `new`, `get`, `Quantity`, `Unit`, `Display`
 /// and `finite_or`, a count's `Display`. There is no `From<raw>` and no `From<Self> for raw`:
 /// a bare number becomes a unit by `new` and leaves by `get`, named at the call site.
-pub(crate) fn base(target: Target, form: Form) -> TokenStream2 {
+pub(crate) fn base(target: Target, form: Form, circular: bool) -> TokenStream2 {
     let Target { ty, .. } = target;
     let units = units_crate();
     let display = quote! {
@@ -145,6 +150,8 @@ pub(crate) fn base(target: Target, form: Form) -> TokenStream2 {
         }
 
         impl #units::Unit for #ty {
+            const CIRCULAR: bool = #circular;
+
             #[inline]
             fn from_raw(v: f64) -> Self { Self(v) }
         }
@@ -368,6 +375,8 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
         },
         Ability::Serde => serde(target, form),
         Ability::Atomic => atomic(target, form),
+        // Written into the `Unit` impl by `base`.
+        Ability::Circular => quote! {},
     }
 }
 

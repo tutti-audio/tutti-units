@@ -85,6 +85,7 @@ fn a_ranged_interval_writes_every_ability() {
         "if raw . is_nan () { Self :: NEUTRAL }",
         "Unit for S",
         "fn from_raw (raw : f64) -> Self { Self :: clamped (raw) }",
+        "fn from_raw_checked (raw : f64) -> :: core :: option :: Option < Self > { Self :: new (raw) }",
         "const fn min (self , other : Self) -> Self",
         "const fn max (self , other : Self) -> Self",
         "const fn clamp (self , min : Self , max : Self) -> Self",
@@ -367,6 +368,7 @@ fn a_quantity_writes_its_base_and_each_ability_it_lists() {
         (quote!(Serde), "Serialize for S"),
         (quote!(Serde), "Deserialize < 'de > for S"),
         (quote!(Atomic), "AtomicWord for S"),
+        (quote!(Circular), "const CIRCULAR : bool = true"),
     ] {
         let out = unit_out(quote! {
             #[unit(#ability)]
@@ -553,6 +555,20 @@ fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
                 struct T(f64);
             ),
             "`Counted` is not written here",
+        ),
+        (
+            quote!(
+                #[unit(Circular)]
+                struct T(u64);
+            ),
+            "`Circular` is not written here",
+        ),
+        (
+            quote!(
+                #[unit(Circular, range(error = E, min = 0.0, max = 1.0, neutral = 0.0))]
+                struct T(f64);
+            ),
+            "`Circular` is not written here",
         ),
         (
             quote!(

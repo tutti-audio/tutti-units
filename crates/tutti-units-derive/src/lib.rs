@@ -57,6 +57,7 @@ use quote::quote;
 /// | `Affine(Dur)` | `pos - pos -> Dur`, `pos ± Dur` and the assigns, no `pos + pos`; `Dur`'s field must be visible where the type is written |
 /// | `Serde` | `Serialize` and `Deserialize` as the raw float, refusing NaN both ways and keeping an infinity, behind the deriving crate's `serde` feature (a range-checked type's is described below) |
 /// | `Atomic` | `tutti_rt_atomic_cell::AtomicWord`: the raw's bits, so a value round-trips bit for bit |
+/// | `Circular` | `Unit::CIRCULAR` is true: the value is a position on a circle (a bearing), so a move between two takes the shorter way round |
 ///
 /// `Serde` and `Atomic` name `serde` and `tutti-rt-atomic-cell`, so only a crate that depends on
 /// them lists them.

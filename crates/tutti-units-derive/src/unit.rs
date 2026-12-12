@@ -128,7 +128,11 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
         Some(range) => (Form::Ranged, range::expand(&target, range)?),
         None => {
             let form = unranged_form(target)?;
-            (form, abilities::base(target, form))
+            let circular = spec
+                .abilities
+                .iter()
+                .any(|(ability, _)| matches!(ability, Ability::Circular));
+            (form, abilities::base(target, form, circular))
         }
     };
     check(target, form, &spec)?;

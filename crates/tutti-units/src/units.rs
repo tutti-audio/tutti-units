@@ -15,6 +15,21 @@ pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
     /// centre, `Pan::from_raw(9.0)` is hard right). Use that type's `new` to refuse such a
     /// raw instead. Prefer a named converter where one exists.
     fn from_raw(v: f64) -> Self;
+
+    /// Whether the unit is a position on a circle (a bearing): a value past one end of its
+    /// canonical range is the same value wrapped to the other, so a move between two of them
+    /// takes the shorter way round. False unless the type lists the `Circular` ability.
+    const CIRCULAR: bool = false;
+
+    /// The value for a raw number a caller wrote, or `None` when the unit refuses it: a
+    /// range-checked unit by its own `new`, every other unit by being finite.
+    ///
+    /// [`from_raw`](Self::from_raw) is the reading of a number already held (it saturates and
+    /// wraps a NaN or an infinity in); this is the judgement of a write.
+    #[must_use]
+    fn from_raw_checked(v: f64) -> Option<Self> {
+        v.is_finite().then(|| Self::from_raw(v))
+    }
 }
 
 /// A value read as an `f64`: what crosses into data with
