@@ -136,42 +136,9 @@ fn a_bipolar_trajectory_reads_in_its_unit() {
     assert_eq!(e.value_at(Beat::new(4.0)), Some(Bipolar::new(0.5).unwrap()));
 }
 
-/// Simplify drops a breakpoint its neighbours' piece already gives and keeps a
-/// corner; the ends always stay.
-#[test]
-fn simplify_drops_the_redundant_and_keeps_the_corner() {
-    let mut e = Trajectory::new();
-    for (b, v) in [(0.0, 0.0), (1.0, 0.25), (2.0, 0.5), (3.0, 1.0), (4.0, 0.0)] {
-        e.add_breakpoint(point(b, v));
-    }
-    e.simplify(0.01);
-    let kept: Vec<(f64, f64)> = e
-        .breakpoints()
-        .iter()
-        .map(|p| (p.time.get(), p.value.get()))
-        .collect();
-    assert_eq!(kept, [(0.0, 0.0), (2.0, 0.5), (3.0, 1.0), (4.0, 0.0)]);
-}
-
-/// The test of redundancy is the neighbour's own law: a breakpoint on a `t²`
-/// piece is redundant, the same breakpoint on a line is not.
-#[test]
-fn simplify_reads_the_previous_breakpoints_law() {
-    let build = |law| {
-        let mut e = Trajectory::new();
-        e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Db::new(0.0)).law(law));
-        e.add_breakpoint(point(1.0, 0.25));
-        e.add_breakpoint(point(2.0, 1.0));
-        e.simplify(0.01);
-        e.len()
-    };
-    assert_eq!(build(Law::PowerIn(Exponent::new(2.0).unwrap())), 2);
-    assert_eq!(build(Law::Linear), 3);
-}
-
 /// A trajectory of an `f64` unit keeps its width: the endpoint a billionth of a
 /// degree past 90 is read back exactly, where an `f32` would round it to 90,
-/// and the midpoint of two bearings is their mean.
+/// and the midpoint of two bearings is their mean to within a few ulps.
 #[test]
 fn an_f64_unit_is_read_at_its_own_width() {
     use tutti_units::Azimuth;
@@ -181,22 +148,43 @@ fn an_f64_unit_is_read_at_its_own_width() {
         .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(tiny)));
     assert_eq!(e.value_at(Beat::new(4.0)), Some(Azimuth::new(tiny)));
     assert_ne!(tiny as f32 as f64, tiny, "the figure needs more than f32");
-    assert_eq!(
-        e.value_at(Beat::new(2.0)),
-        Some(Azimuth::new(10.0 + (tiny - 10.0) * 0.5))
-    );
+    let mid = e.value_at(Beat::new(2.0)).unwrap().get();
+    assert!((mid - (10.0 + (tiny - 10.0) * 0.5)).abs() < 1e-12, "{mid}");
 }
 
-/// `simplify` takes its tolerance in the unit's own width.
+/// A trajectory of bearings takes the short arc between two breakpoints, as a `Piece` of a
+/// circular value does: from 170 to -170 it passes through 180, never through 0.
 #[test]
-fn simplify_takes_its_tolerance_in_the_units_width() {
-    use tutti_units::Elevation;
+fn a_bearing_trajectory_crosses_the_seam() {
+    use tutti_units::Azimuth;
     let mut e = Trajectory::new();
-    for (b, v) in [(0.0, 0.0), (1.0, 10.0 + 1e-9), (2.0, 20.0)] {
-        e.add_breakpoint(Breakpoint::new(Beat::new(b), Elevation::new(v).unwrap()));
-    }
-    e.simplify(1e-12);
-    assert_eq!(e.len(), 3, "a 1e-9 corner is above a 1e-12 tolerance");
-    e.simplify(1e-6);
-    assert_eq!(e.len(), 2);
+    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Azimuth::new(170.0)))
+        .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(-170.0)));
+    assert_eq!(e.value_at(Beat::new(2.0)), Some(Azimuth::new(-180.0)));
+    assert_eq!(e.value_at(Beat::new(1.0)), Some(Azimuth::new(175.0)));
+}
+
+/// A trajectory's serde form is its breakpoints and range; read back, the breakpoints are in time
+/// order whatever order the document lists them in, and a later one at the same beat wins, as
+/// `add_breakpoint` has it.
+#[cfg(feature = "serde")]
+#[test]
+fn a_trajectory_reads_back_through_add_breakpoint() {
+    let mut e = Trajectory::new().with_range(LineRange::new(Db::new(-6.0), Db::new(6.0)).unwrap());
+    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Db::new(0.0)).law(Law::Hold))
+        .add_breakpoint(Breakpoint::new(Beat::new(2.0), Db::new(3.0)));
+    let json = serde_json::to_string(&e).unwrap();
+    assert_eq!(serde_json::from_str::<Trajectory<Db>>(&json).unwrap(), e);
+
+    let shuffled = r#"{"breakpoints":[
+        {"time":2.0,"value":3.0,"law":"Linear"},
+        {"time":0.0,"value":0.0,"law":"Linear"},
+        {"time":2.0,"value":4.0,"law":"Linear"}],"range":null}"#;
+    let read: Trajectory<Db> = serde_json::from_str(shuffled).unwrap();
+    let beats: Vec<(f64, f64)> = read
+        .breakpoints()
+        .iter()
+        .map(|p| (p.time.get(), p.value.get()))
+        .collect();
+    assert_eq!(beats, [(0.0, 0.0), (2.0, 4.0)]);
 }

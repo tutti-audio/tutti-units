@@ -6,13 +6,13 @@ use crate::{Curvature, Exponent};
 /// its progress `t` in `[0, 1]`, with `g(0) = 0` and `g(1) = 1`; the value is
 /// `from + (to - from) · g(t)`.
 ///
-/// A **closed set**, so a segment stays a `Copy` value a few words long on the
-/// audio thread rather than an `Arc<dyn Curve>`. Every law is monotone between
+/// A **closed set**, so a segment stays a `Copy` value a few words long that a
+/// real-time callback can evaluate, rather than an `Arc<dyn Curve>`. Every law is monotone between
 /// its endpoints, so a piece never leaves `[from, to]`.
 ///
 /// A variant's parameter is a checked type ([`Exponent`], [`Curvature`]) that
-/// refuses what the law cannot evaluate, so every `Law` is evaluable and the
-/// audio thread never computes a NaN from one.
+/// refuses what the law cannot evaluate, so every `Law` is evaluable and never
+/// computes a NaN.
 ///
 /// **Platform figures.** `Linear`, `Hold`, `Smootherstep` and the power laws
 /// at exponents 0.5 and 1–5 evaluate with IEEE-exact operations
@@ -21,8 +21,7 @@ use crate::{Curvature, Exponent};
 /// so every law gives the same bits on every target.
 ///
 /// ```
-/// use tutti_curve::Law;
-/// use tutti_curve::Exponent;
+/// use tutti_curve::{Exponent, Law};
 /// use tutti_units::Normalized;
 /// let at = |t| Normalized::new(t).unwrap();
 /// assert_eq!(Law::Linear.eval(at(0.25)), at(0.25));
@@ -31,6 +30,7 @@ use crate::{Curvature, Exponent};
 /// assert_eq!(Law::Hold.eval(at(0.99)), at(0.0));
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Law {
     /// `t`. The default.
     #[default]
@@ -57,14 +57,14 @@ pub enum Law {
     /// with zero first and second derivatives at both ends, an S-curve that
     /// meets its neighbours smoothly. (Named for the theory: "smoothstep"
     /// is the third-order `3t² - 2t³`, and this is its successor.) It is
-    /// the amplitude law of the graph's equal-amplitude crossfade.
+    /// the amplitude law of [`FadeLaw::EqualAmplitude`](crate::FadeLaw::EqualAmplitude).
     ///
     /// Evaluated in a Horner form and pinned to `[0, 1]`.
     Smootherstep,
 }
 
 impl Law {
-    /// `g(t)`. Allocation-free: what a param port calls once per frame.
+    /// `g(t)`. Allocation-free, so a real-time callback can call it once per frame.
     ///
     /// The progress and the result are [`Normalized`]: a progress is a
     /// position on `0..=1`, so an out-of-range or NaN progress is pinned where
@@ -78,12 +78,12 @@ impl Law {
         Normalized::clamped(self.eval_in(t.get()))
     }
 
-    /// The law over data: a lane or an LFO sample at the graph's width.
+    /// The law over data of either width: a lane of `f32` or `f64` samples.
     ///
     /// `t` is pinned onto `0..=1` (a NaN is 0) and so is the result, which
     /// trims the rounding overshoot of the polynomial and exponential forms.
     /// This is the one copy of the maths; [`eval`](Self::eval) is its `f64`
-    /// instantiation, and an `f32` lane computes in `f32` with no round trip
+    /// instantiation, and an `f32` input computes in `f32` with no round trip
     /// through `f64`.
     ///
     /// ```

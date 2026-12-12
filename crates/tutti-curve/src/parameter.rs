@@ -21,17 +21,13 @@ use tutti_units::Unit;
 /// assert!(Exponent::new(-2.0).is_none());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
+#[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(
     error = TryFromExponentError,
     what = "a finite exponent above 0",
     valid = |raw| raw.is_finite() && raw > 0.0
 ))]
 pub struct Exponent(f64);
-
-impl Exponent {
-    /// `1`: the power law that is linear.
-    pub const ONE: Self = Self(1.0);
-}
 
 /// The curvature `k` of [`Law::Exp`](crate::Law::Exp): finite, `|k| <= 64`.
 ///
@@ -46,19 +42,13 @@ impl Exponent {
 /// assert!(Curvature::new(f64::INFINITY).is_none());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
+#[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(
     error = TryFromCurvatureError,
     what = "a finite curvature within -64..=64",
     valid = |raw| raw.is_finite() && raw >= -64.0 && raw <= 64.0
 ))]
 pub struct Curvature(f64);
-
-impl Curvature {
-    /// The largest `|k|`.
-    pub const MAX: f64 = 64.0;
-    /// `0`: linear.
-    pub const ZERO: Self = Self(0.0);
-}
 
 #[cfg(test)]
 mod tests;

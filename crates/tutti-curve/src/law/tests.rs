@@ -140,7 +140,7 @@ fn exp_is_the_exponential_and_geometric_at_log_ratio() {
 /// it is `t` exactly.
 #[test]
 fn exp_near_zero_curvature_is_linear() {
-    assert_eq!(g(Law::Exp(Curvature::ZERO), 0.3), 0.3);
+    assert_eq!(g(Law::Exp(Curvature::new(0.0).unwrap()), 0.3), 0.3);
     assert_eq!(g(Law::Exp(Curvature::new(-0.0).unwrap()), 0.3), 0.3);
     for k in [1e-3, -1e-3, 1e-9, -1e-12, 1e-300] {
         let got = g(Law::Exp(Curvature::new(k).unwrap()), 0.3);
@@ -152,7 +152,7 @@ fn exp_near_zero_curvature_is_linear() {
 /// clamped, and the ratio never reaches `inf / inf`.
 #[test]
 fn the_extreme_curvatures_stay_finite_and_monotone() {
-    for k in [Curvature::MAX, -Curvature::MAX] {
+    for k in [64.0, -64.0] {
         let law = Law::Exp(Curvature::new(k).unwrap());
         let mut last = 0.0;
         for i in 0..=100 {
@@ -375,4 +375,23 @@ fn a_law_parameter_crosses_into_the_lane_float_as_its_value() {
     assert_eq!(f32::from_unit(Curvature::new(2.5).unwrap()), 2.5_f32);
     assert_eq!(f32::from_unit(Exponent::new(0.5).unwrap()), 0.5_f32);
     assert_eq!(f64::from_unit(Exponent::new(7.3).unwrap()), 7.3_f64);
+}
+
+/// A law's serde form carries its parameter, which reads back through its own check: an exponent
+/// of zero or a curvature past 64 is refused.
+#[cfg(feature = "serde")]
+#[test]
+fn a_law_round_trips_and_refuses_a_bad_parameter() {
+    for law in [
+        Law::Linear,
+        Law::Hold,
+        Law::PowerInOut(Exponent::new(2.5).unwrap()),
+        Law::Exp(Curvature::new(-3.0).unwrap()),
+        Law::Smootherstep,
+    ] {
+        let json = serde_json::to_string(&law).unwrap();
+        assert_eq!(serde_json::from_str::<Law>(&json).unwrap(), law, "{json}");
+    }
+    assert!(serde_json::from_str::<Law>(r#"{"PowerIn":0.0}"#).is_err());
+    assert!(serde_json::from_str::<Law>(r#"{"Exp":65.0}"#).is_err());
 }

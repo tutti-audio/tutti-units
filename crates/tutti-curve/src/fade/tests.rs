@@ -134,35 +134,6 @@ fn declick_is_five_milliseconds_in_frames_at_least_one() {
     }
 }
 
-/// `between` is `from * out + to * in` inside the fade and exactly `to` after.
-#[test]
-fn between_moves_from_one_value_to_the_other() {
-    for len in [1usize, 5, 240] {
-        for k in 0..len {
-            let (out, inn) = FadeLaw::EqualAmplitude.gains(Samples::new(k), Samples::new(len));
-            let want = Amplitude::new(3.0 * out.get() + (-2.0) * inn.get());
-            assert_eq!(
-                FadeLaw::EqualAmplitude.between(
-                    Amplitude::new(3.0),
-                    Amplitude::new(-2.0),
-                    Samples::new(k),
-                    Samples::new(len)
-                ),
-                want
-            );
-        }
-        let (from, to) = (Amplitude::new(3.0), Amplitude::new(-2.0));
-        assert_eq!(
-            FadeLaw::EqualPower.between(from, to, Samples::new(len), Samples::new(len)),
-            to
-        );
-        assert_eq!(
-            FadeLaw::EqualPower.between(from, to, Samples::new(len + 9), Samples::new(len)),
-            to
-        );
-    }
-}
-
 /// A ramp is the linear piece at `(k + 1) / n`: its last frame is its target
 /// exactly, and the frame before it is `n - 1` of `n` of the way.
 #[test]

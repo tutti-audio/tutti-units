@@ -6,7 +6,7 @@
 
 Easing curves and automation: a few ways a value can move between two points, and a list of timed points that describes how a setting changes over a song.
 
-A `Law` is a closed set of six easing functions (linear, hold, power in and out, exponential, smootherstep) that is one small `Copy` value, so a segment can carry it and a real-time callback can evaluate it without allocating. A `Trajectory` is breakpoints on a beat axis, each with a value in a unit from `tutti-units` and the law of the piece it starts. Built on [`tutti-units`](https://docs.rs/tutti-units); `no_std` with `alloc`.
+A `Law` is a closed set of seven easing functions (linear, hold, power in, power out, power in-out, exponential, smootherstep) that is one small `Copy` value, so a segment can carry it and a real-time callback can evaluate it without allocating. A `Trajectory` is breakpoints on a beat axis, each with a value in a unit from `tutti-units` and the law of the piece it starts. Built on [`tutti-units`](https://docs.rs/tutti-units); `no_std` with `alloc`; `serde` behind a feature.
 
 ## Example
 

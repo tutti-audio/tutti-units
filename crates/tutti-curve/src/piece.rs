@@ -6,6 +6,7 @@ use crate::Law;
 /// read at a progress `t` in `[0, 1]`. The pure part of a segment, without an
 /// address or a position.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Piece {
     /// The value at progress 0.
     pub from: f64,
@@ -37,8 +38,7 @@ impl Piece {
     /// law, for a line. For a `circular` value (a bearing, [`Unit::CIRCULAR`](tutti_units::Unit::CIRCULAR))
     /// it takes the short arc, `wrap(from + arc(from, to) * g(t))`, so a piece from 170 to
     /// -170 passes through 180 and never through 0; the piece's own endpoints are not wrapped,
-    /// only a value strictly inside it. The one evaluation of a piece the graph, the lanes and
-    /// the editor share.
+    /// only a value strictly inside it. Every reader of a piece evaluates it this way.
     #[inline]
     #[must_use]
     pub fn value(self, circular: bool, t: Normalized) -> f64 {

@@ -1,13 +1,13 @@
-use alloc::vec;
 use alloc::vec::Vec;
 use tutti_units::{Beat, LineRange, Normalized, Unit};
 
-use crate::Law;
+use crate::{Law, Piece};
 
 /// A breakpoint of a [`Trajectory`]: a value in the trajectory's unit at a beat,
 /// and the [`Law`] of the piece that starts there and runs to the next
 /// breakpoint.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Breakpoint<U: Unit> {
     /// Where the breakpoint is.
     pub time: Beat,
@@ -36,8 +36,8 @@ impl<U: Unit> Breakpoint<U> {
     }
 }
 
-/// Breakpoints in time order, read at a beat: the least a lane or a recorder
-/// needs of automation.
+/// Breakpoints in time order, read at a beat: the least an automation lane
+/// needs.
 ///
 /// Before the first breakpoint and from the last on, the value is that breakpoint's.
 /// Between two breakpoints it is the first's value moving to the second's along the
@@ -48,9 +48,39 @@ impl<U: Unit> Breakpoint<U> {
 /// its range and the value it reads are all in that unit. A piece is evaluated
 /// in `f64`.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(
+        from = "TrajectoryParts<U>",
+        bound(deserialize = "U: Unit + serde::Deserialize<'de>")
+    )
+)]
 pub struct Trajectory<U: Unit> {
     breakpoints: Vec<Breakpoint<U>>,
     range: Option<LineRange<U>>,
+}
+
+/// A trajectory as a document holds it: the breakpoints in any order, read back through
+/// [`Trajectory::add_breakpoint`].
+#[cfg(feature = "serde")]
+#[derive(serde::Deserialize)]
+#[serde(bound(deserialize = "U: Unit + serde::Deserialize<'de>"))]
+struct TrajectoryParts<U: Unit> {
+    breakpoints: Vec<Breakpoint<U>>,
+    range: Option<LineRange<U>>,
+}
+
+#[cfg(feature = "serde")]
+impl<U: Unit> From<TrajectoryParts<U>> for Trajectory<U> {
+    fn from(parts: TrajectoryParts<U>) -> Self {
+        let mut trajectory = Self::new();
+        trajectory.range = parts.range;
+        for breakpoint in parts.breakpoints {
+            trajectory.add_breakpoint(breakpoint);
+        }
+        trajectory
+    }
 }
 
 impl<U: Unit> Default for Trajectory<U> {
@@ -114,7 +144,7 @@ impl<U: Unit> Trajectory<U> {
     }
 
     /// The value at `beat`, or `None` for an empty trajectory. Allocation-free:
-    /// a lane reads it on the audio thread.
+    /// a real-time callback can read it.
     #[must_use]
     #[inline]
     pub fn value_at(&self, beat: Beat) -> Option<U> {
@@ -131,38 +161,8 @@ impl<U: Unit> Trajectory<U> {
         let next = self.breakpoints.partition_point(|p| p.time.get() <= time);
         let (p, q) = (self.breakpoints[next - 1], self.breakpoints[next]);
         let t = Normalized::clamped((beat - p.time) / (q.time - p.time));
-        Some(self.clamped(Self::piece(p, q.value, t)))
-    }
-
-    /// Drops every breakpoint whose value its neighbours' piece already gives to
-    /// within `tolerance`, a distance in the unit's raw value (`Unit` has no difference); the first and last stay.
-    pub fn simplify(&mut self, tolerance: f64) -> &mut Self {
-        if self.breakpoints.len() <= 2 {
-            return self;
-        }
-        let last = self.breakpoints.len() - 1;
-        let mut kept = vec![self.breakpoints[0]];
-        for i in 1..last {
-            let (prev, curr, next) = (
-                self.breakpoints[i - 1],
-                self.breakpoints[i],
-                self.breakpoints[i + 1],
-            );
-            let t = Normalized::clamped((curr.time - prev.time) / (next.time - prev.time));
-            if (curr.value.get() - Self::piece(prev, next.value, t)).abs() > tolerance {
-                kept.push(curr);
-            }
-        }
-        kept.push(self.breakpoints[last]);
-        self.breakpoints = kept;
-        self
-    }
-
-    /// The value `t` of the way from `from`'s value to `to` along `from`'s law,
-    /// in `f64`.
-    fn piece(from: Breakpoint<U>, to: U, t: Normalized) -> f64 {
-        let (a, b) = (from.value.get(), to.get());
-        a + (b - a) * from.law.eval(t).get()
+        let piece = Piece::new(p.value.get(), q.value.get()).law(p.law);
+        Some(self.clamped(piece.value(U::CIRCULAR, t)))
     }
 
     fn clamped(&self, value: f64) -> U {

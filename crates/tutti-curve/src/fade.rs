@@ -4,8 +4,8 @@ use crate::Law;
 
 /// How long a fade lasts in time: 5 ms, so a fade sounds the same at every
 /// rate. [`declick_frames`] turns it into frames at a rate. A fade is the one
-/// move between two states (a wire connecting, a mode changing, a node
-/// swapped, a transport stop, a loop seam); a [ramp](crate::Piece::ramp_at) is
+/// move between two states (a connection made, a mode changed, a source
+/// replaced, playback stopped, a loop seam); a [ramp](crate::Piece::ramp_at) is
 /// continuous interpolation chained block after block and has a length of its
 /// own, never this one.
 pub const DECLICK: Seconds = Seconds::new(0.005);
@@ -30,16 +30,16 @@ pub fn declick_frames(rate: SampleRate) -> Samples {
 /// [`EqualAmplitude`](Self::EqualAmplitude) when they are in phase,
 /// [`EqualPower`](Self::EqualPower) when they are not known to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FadeLaw {
-    /// `(1 − s, s)`: the gains sum to one. Right for signals in phase (a node
-    /// re-declared with a changed config, the same source before and after a
-    /// rebuild), which add in amplitude, so an equal-power fade would bump the
+    /// `(1 − s, s)`: the gains sum to one. Right for signals in phase (the same
+    /// source before and after a change), which add in amplitude, so an equal-power fade would bump the
     /// level by up to 3 dB mid-fade. A fade from or to silence takes one side
     /// of it.
     #[default]
     EqualAmplitude,
     /// `(cos(πs/2), sin(πs/2))`: the squares of the gains sum to one. Right
-    /// for signals not known to be in phase (a swap to another node, a
+    /// for signals not known to be in phase (a swap to another source, a
     /// sample's loop seam), which add in power.
     EqualPower,
 }
@@ -66,18 +66,6 @@ impl FadeLaw {
                 (Amplitude::new(libm::cos(a)), Amplitude::new(libm::sin(a)))
             }
         }
-    }
-
-    /// The value `from` moved to `to` at frame `k` of an `n`-frame fade:
-    /// `from * out + to * in`, and exactly `to` from frame `n` on.
-    #[inline]
-    #[must_use]
-    pub fn between(self, from: Amplitude, to: Amplitude, k: Samples, n: Samples) -> Amplitude {
-        if k >= n {
-            return to;
-        }
-        let (out, inn) = self.gains(k, n);
-        Amplitude::new(from.get() * out.get() + to.get() * inn.get())
     }
 }
 
