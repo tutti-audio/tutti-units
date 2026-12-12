@@ -190,7 +190,7 @@ impl<'a> TempoView<'a> {
     pub fn cell_at(&mut self, frame: Frame, grid: NonZeroU64) -> TempoCell {
         let rate = self.rate;
         let (seg, cut, next_cut) = self.map.by_frame(frame, rate, &mut self.hint);
-        let on_grid = frame.get() / grid.get() * grid.get();
+        let on_grid = frame.get() / grid * grid.get();
         let start = on_grid.max(cut);
         let end = on_grid
             .saturating_add(grid.get())

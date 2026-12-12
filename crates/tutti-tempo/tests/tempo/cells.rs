@@ -90,7 +90,7 @@ fn cells_do_not_depend_on_the_block_layout() {
     }
     for c in &all {
         assert!(
-            c.start.get() / grid.get() == (c.end.get() - 1) / grid.get(),
+            c.start.get() / grid == (c.end.get() - 1) / grid,
             "{c:?} crosses a grid multiple"
         );
         assert!(
@@ -109,7 +109,7 @@ fn cells_do_not_depend_on_the_block_layout() {
         let c = map.view(R).cell_at(Frame::new(f), grid);
         assert_eq!(c, reference[&c.start.get()]);
         assert!(c.start.get() <= f && f < c.end.get());
-        assert_eq!(c.start.get() % grid.get(), 0);
+        assert_eq!(c.start.get() % grid, 0);
     }
 }
 
