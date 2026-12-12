@@ -1,0 +1,28 @@
+[package]
+name = "tutti-curve"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Easing curves and automation: how a value moves between points over time"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["audio", "automation", "easing", "curve", "no_std"]
+categories = ["multimedia::audio", "no-std"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The unit newtypes (`Beat`, `Normalized`, `Samples`) the curves are written in.
+tutti-units = { version = "0.1.0", path = "../tutti-units" }
+# `FadeLaw`'s `cos` and `sin` and `FrameProgress`'s `ceil` are `libm`'s pure-Rust ones, so a
+# value does not depend on the platform's C math library.
+libm = "0.2.15"
+
+[dev-dependencies]
+tutti-test-support = { path = "../../testing/tutti-test-support" }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
