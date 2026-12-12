@@ -7,8 +7,8 @@ description = "Numbers with units for audio code: hertz, decibels, seconds, beat
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
-keywords = ["audio", "units", "real-time"]
-categories = ["multimedia::audio"]
+keywords = ["audio", "units", "real-time", "no_std", "dsp"]
+categories = ["multimedia::audio", "no-std", "no-std::no-alloc"]
 
 [lints]
 workspace = true
