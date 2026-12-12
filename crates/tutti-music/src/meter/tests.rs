@@ -8,7 +8,8 @@ fn change_after_is_the_first_change_strictly_after_the_beat() {
         MeterChange::new(Beat::new(0.0), TimeSignature::default()),
         MeterChange::new(Beat::new(8.0), seven_eight()),
         MeterChange::new(Beat::new(15.0), TimeSignature::default()),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(map.change_after(Beat::new(0.0)), Some(Beat::new(8.0)));
     assert_eq!(map.change_after(Beat::new(7.5)), Some(Beat::new(8.0)));
     assert_eq!(
@@ -190,7 +191,8 @@ fn a_bar_start_is_the_downbeat_of_its_own_bar_at_any_change_beat() {
             let map = MeterMap::new([
                 MeterChange::new(Beat::new(0.0), TimeSignature::default()),
                 MeterChange::new(Beat::new(origin), second),
-            ]);
+            ])
+            .unwrap();
             for bar in 1..=400 {
                 let bar = BarNumber::new(bar);
                 let start = map.bar_start(bar);
@@ -220,7 +222,8 @@ fn a_position_just_under_a_change_stays_in_the_segment_before() {
                     MeterChange::new(Beat::new(0.0), TimeSignature::default()),
                     MeterChange::new(Beat::new(first), signature),
                     MeterChange::new(Beat::new(second), TimeSignature::default()),
-                ]);
+                ])
+                .unwrap();
                 let at_change = map.bar_at(Beat::new(second));
                 let under = map.bar_at(Beat::new(rounded_start));
                 assert!(
@@ -242,7 +245,8 @@ fn bars_after_a_change_at_beat_0_1_start_where_bar_start_says() {
     let four_four = MeterMap::new([
         MeterChange::new(Beat::new(0.0), TimeSignature::default()),
         MeterChange::new(Beat::new(0.1), TimeSignature::default()),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(
         four_four.bar_at(four_four.bar_start(BarNumber::new(3))).bar,
         BarNumber::new(3)
@@ -259,7 +263,8 @@ fn bars_after_a_change_at_beat_0_1_start_where_bar_start_says() {
             Beat::new(0.1),
             TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap()),
         ),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(
         sixty_fourth
             .bar_at(sixty_fourth.bar_start(BarNumber::new(5)))
@@ -284,7 +289,7 @@ fn map_defaults_to_constant_four_four() {
 #[test]
 fn map_with_one_change_matches_the_bare_signature() {
     // The single-entry map the `SetTimeSignature` sugar builds.
-    let map = MeterMap::new([MeterChange::new(Beat::new(0.0), seven_eight())]);
+    let map = MeterMap::new([MeterChange::new(Beat::new(0.0), seven_eight())]).unwrap();
     let plain = seven_eight();
     for b in [0.0, 1.75, 3.5, 10.0] {
         assert_eq!(map.bar_at(Beat::new(b)), plain.bar_at(Beat::new(b)));
@@ -304,7 +309,8 @@ fn map_numbers_bars_continuously_across_a_change() {
             Beat::new(8.0),
             TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
         ),
-    ]);
+    ])
+    .unwrap();
 
     assert_eq!(map.bar_at(Beat::new(0.0)).bar, BarNumber::new(1));
     assert_eq!(map.bar_at(Beat::new(4.0)).bar, BarNumber::new(2));
@@ -327,7 +333,8 @@ fn map_bar_start_inverts_bar_at_across_changes() {
             Beat::new(30.0),
             TimeSignature::new(BeatsPerBar::new(5).unwrap(), NoteValue::EIGHTH),
         ),
-    ]);
+    ])
+    .unwrap();
 
     for bar in 1..=20i64 {
         let bar = BarNumber::new(bar);
@@ -341,30 +348,106 @@ fn map_bar_start_inverts_bar_at_across_changes() {
     }
 }
 
+/// A list that is not in timeline order is refused with where it goes wrong, not sorted.
 #[test]
-fn map_normalizes_unsorted_and_origin_free_input() {
-    // Out of order, and with nothing at the origin.
-    let map = MeterMap::new([
+fn map_refuses_an_unsorted_list() {
+    let refused = MeterMap::new([
+        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
         MeterChange::new(Beat::new(16.0), seven_eight()),
         MeterChange::new(Beat::new(4.0), TimeSignature::default()),
     ]);
-
-    let beats: Vec<f64> = map.changes().iter().map(|c| c.beat.get()).collect();
-    assert_eq!(beats, vec![0.0, 4.0, 16.0], "must sort and seed the origin");
-    // The synthesized origin entry is the default meter.
-    assert_eq!(map.at(Beat::new(0.0)), TimeSignature::default());
-    // Positions before the first supplied change still resolve.
-    assert_eq!(map.at(Beat::new(-100.0)), TimeSignature::default());
+    assert_eq!(
+        refused,
+        Err(TryFromMeterMapError::Unsorted {
+            index: 2,
+            previous: Beat::new(16.0),
+            beat: Beat::new(4.0),
+        })
+    );
 }
 
+/// A list with no change at beat 0 is refused, whether it is empty, starts later or starts
+/// before the origin: no default signature is made up.
 #[test]
-fn map_dedupes_to_the_last_change_at_a_beat() {
-    let map = MeterMap::new([
+fn map_refuses_a_list_with_no_change_at_the_origin() {
+    assert_eq!(
+        MeterMap::new([]),
+        Err(TryFromMeterMapError::NoChangeAtOrigin { first: None })
+    );
+    for first in [4.0, -4.0] {
+        assert_eq!(
+            MeterMap::new([
+                MeterChange::new(Beat::new(first), TimeSignature::default()),
+                MeterChange::new(Beat::new(16.0), seven_eight()),
+            ]),
+            Err(TryFromMeterMapError::NoChangeAtOrigin {
+                first: Some(Beat::new(first))
+            }),
+            "first change at {first}"
+        );
+    }
+}
+
+/// Two changes at one beat are refused, whichever signatures they hold: no "last one wins".
+#[test]
+fn map_refuses_two_changes_at_one_beat() {
+    for second in [TimeSignature::default(), seven_eight()] {
+        assert_eq!(
+            MeterMap::new([
+                MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+                MeterChange::new(Beat::new(0.0), second),
+            ]),
+            Err(TryFromMeterMapError::Duplicate {
+                index: 1,
+                beat: Beat::new(0.0)
+            })
+        );
+    }
+}
+
+/// A list in timeline order with a change at beat 0 is the map, its changes as given and its bars
+/// numbered across them.
+#[test]
+fn map_accepts_a_sorted_list_from_the_origin_and_keeps_it() {
+    let changes = [
         MeterChange::new(Beat::new(0.0), TimeSignature::default()),
-        MeterChange::new(Beat::new(0.0), seven_eight()),
-    ]);
-    assert_eq!(map.changes().len(), 1);
-    assert_eq!(map.at(Beat::new(0.0)), seven_eight());
+        MeterChange::new(Beat::new(8.0), seven_eight()),
+        MeterChange::new(Beat::new(15.0), TimeSignature::default()),
+    ];
+    let map = MeterMap::new(changes).unwrap();
+    assert_eq!(map.changes(), changes);
+    assert_eq!(map.at(Beat::new(-100.0)), TimeSignature::default());
+    // 4/4 for two bars, 7/8 for two (8 to 15), then 4/4 from bar 5.
+    assert_eq!(
+        map.bar_numbers(),
+        [BarNumber::new(1), BarNumber::new(3), BarNumber::new(5)]
+    );
+}
+
+/// The refusal says which change and why, in words a person can act on.
+#[test]
+fn a_meter_map_refusal_reads_as_what_is_wrong() {
+    let text = TryFromMeterMapError::Unsorted {
+        index: 2,
+        previous: Beat::new(16.0),
+        beat: Beat::new(4.0),
+    }
+    .to_string();
+    assert_eq!(
+        text,
+        "the meter change at index 2 (beat 4) comes before the one ahead of it (beat 16)"
+    );
+    assert_eq!(
+        TryFromMeterMapError::NoChangeAtOrigin { first: None }.to_string(),
+        "the first meter change must be at beat 0, not an empty list"
+    );
+    assert_eq!(
+        TryFromMeterMapError::NoChangeAtOrigin {
+            first: Some(Beat::new(4.0))
+        }
+        .to_string(),
+        "the first meter change must be at beat 0, not beat 4"
+    );
 }
 
 #[test]
@@ -383,7 +466,8 @@ fn map_starts_a_new_bar_at_an_off_grid_change() {
                 Beat::new(offset),
                 TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
             ),
-        ]);
+        ])
+        .unwrap();
         assert_eq!(
             map.bar_at(Beat::new(0.0)).bar,
             BarNumber::new(1),
@@ -419,7 +503,8 @@ fn map_does_not_over_count_an_exact_segment() {
             Beat::new(16.0),
             TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
         ),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(map.bar_at(Beat::new(16.0)).bar, BarNumber::new(5));
     assert_eq!(map.bar_start(BarNumber::new(5)), Beat::new(16.0));
     // No gap: bar 4 is the last 4/4 bar and starts at 12.
@@ -454,21 +539,38 @@ fn deserialization_refuses_hostile_values() {
     );
 }
 
-/// Non-finite beats are dropped rather than poisoning the map: a NaN makes
-/// the sort non-transitive, survives dedup, and breaks `PartialEq`
-/// reflexivity — which would silently defeat the projection's change gate.
+/// A non-finite beat is refused, not dropped: it would make comparison non-transitive and break
+/// `PartialEq` reflexivity, which would silently defeat the projection's change gate. It is named
+/// before any ordering fault, so a NaN is never compared.
 #[test]
-fn map_drops_non_finite_changes() {
-    let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
-        MeterChange::new(Beat::new(f64::NAN), seven_eight()),
-        MeterChange::new(Beat::new(f64::INFINITY), seven_eight()),
-        MeterChange::new(Beat::new(8.0), seven_eight()),
-    ]);
-    assert_eq!(map.changes().len(), 2, "NaN and inf must be dropped");
-    assert!(map.changes().iter().all(|c| c.beat.get().is_finite()));
-    assert_eq!(map, map.clone(), "PartialEq must stay reflexive");
-    assert!(map.bar_at(Beat::new(4.0)).bar_start.get().is_finite());
+fn map_refuses_non_finite_beats() {
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let refused = MeterMap::new([
+            MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+            MeterChange::new(Beat::new(bad), seven_eight()),
+            MeterChange::new(Beat::new(8.0), seven_eight()),
+        ]);
+        let Err(TryFromMeterMapError::NotFinite { index: 1, beat }) = refused else {
+            panic!("{bad}: {refused:?}");
+        };
+        assert_eq!(beat.get().to_bits(), bad.to_bits());
+    }
+}
+
+/// A change cannot be put where no change can be: before the origin or not at a finite beat.
+#[test]
+fn with_change_at_refuses_a_beat_a_change_cannot_take() {
+    let map = MeterMap::default();
+    assert_eq!(
+        map.with_change_at(Beat::new(-4.0), seven_eight()),
+        Err(TryFromMeterMapError::NoChangeAtOrigin {
+            first: Some(Beat::new(-4.0))
+        })
+    );
+    assert!(matches!(
+        map.with_change_at(Beat::new(f64::NAN), seven_eight()),
+        Err(TryFromMeterMapError::NotFinite { index: 0, .. })
+    ));
 }
 
 #[test]
@@ -491,7 +593,8 @@ fn map_round_trips_and_rederives_its_cache() {
             Beat::new(22.0),
             TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
         ),
-    ]);
+    ])
+    .unwrap();
 
     let back: MeterMap = serde_json::from_str(&serde_json::to_string(&map).unwrap()).unwrap();
     assert_eq!(back, map);
@@ -526,7 +629,7 @@ fn the_derived_cache_is_not_on_the_wire() {
         MeterChange::new(Beat::new(0.0), TimeSignature::default()),
         MeterChange::new(Beat::new(8.0), seven_eight()),
     ];
-    let json = serde_json::to_string(&MeterMap::new(changes)).unwrap();
+    let json = serde_json::to_string(&MeterMap::new(changes).unwrap()).unwrap();
 
     let wire: Vec<MeterChange> = serde_json::from_str(&json)
         .unwrap_or_else(|e| panic!("wire form must be exactly the change list: {e} in {json}"));
@@ -537,39 +640,46 @@ fn the_derived_cache_is_not_on_the_wire() {
 /// invariant instead of bypassing them — the same argument
 /// [`deserialization_refuses_hostile_values`] makes one level down.
 ///
-/// This one file is unsorted, duplicated at a beat, and missing an origin
-/// change. A derived `Deserialize` would accept all three verbatim.
+/// Each fault is refused with the text of its [`TryFromMeterMapError`]: unsorted, repeated at a
+/// beat, missing an origin change, empty. A derived `Deserialize` would accept all of them
+/// verbatim.
 ///
 /// The non-finite case is deliberately absent. JSON has no literal for it and
 /// `serde_json` rejects `1e999` as "number out of range", so a NaN beat
 /// cannot arrive through this format at all — and the only dev-dependency
 /// here is `serde_json`, so there is no binary format on hand that could
 /// carry one. What covers it is structural rather than a test: the impl's
-/// sole path is `MeterMap::new`, whose NaN drop is pinned by
-/// [`map_drops_non_finite_changes`]. A binary format (postcard, what a host
-/// actually saves) *can* express one, so if that guarantee ever needs
-/// testing at the format level, that is the dependency to add.
+/// sole path is `MeterMap::new`, whose refusal is pinned by
+/// [`map_refuses_non_finite_beats`].
 #[cfg(feature = "serde")]
 #[test]
-fn map_deserialization_repairs_a_hostile_file() {
-    let map: MeterMap = serde_json::from_str(
-        r#"[
-            {"beat": 16.0, "signature": {"beats_per_bar": 3, "note_value": 4}},
-            {"beat": 8.0,  "signature": {"beats_per_bar": 7, "note_value": 8}},
-            {"beat": 8.0,  "signature": {"beats_per_bar": 5, "note_value": 4}}
-        ]"#,
-    )
-    .unwrap();
-
-    // Sorted, with an origin change inserted.
-    let beats: Vec<f64> = map.changes().iter().map(|c| c.beat.get()).collect();
-    assert_eq!(beats, vec![0.0, 8.0, 16.0], "got {beats:?}");
-    // Duplicate at beat 8 resolved last-wins, per `new`'s documented rule.
-    assert_eq!(map.changes()[1].signature.beats_per_bar().get(), 5);
-    // The origin change the file omitted is in force before the first entry.
-    assert_eq!(map.at(Beat::new(0.0)), TimeSignature::default());
-    // And the cache matches the repaired list, not the file's ordering.
-    assert_eq!(map.bar_numbers().len(), map.changes().len());
+fn map_deserialization_refuses_a_hostile_file() {
+    let four = r#""signature": {"beats_per_bar": 4, "note_value": 4}"#;
+    let seven = r#""signature": {"beats_per_bar": 7, "note_value": 8}"#;
+    for (doc, text) in [
+        (
+            format!(
+                r#"[{{"beat": 0.0, {four}}}, {{"beat": 16.0, {four}}}, {{"beat": 8.0, {seven}}}]"#
+            ),
+            "comes before the one ahead of it",
+        ),
+        (
+            format!(
+                r#"[{{"beat": 0.0, {four}}}, {{"beat": 8.0, {four}}}, {{"beat": 8.0, {seven}}}]"#
+            ),
+            "repeats beat 8",
+        ),
+        (
+            format!(r#"[{{"beat": 8.0, {four}}}]"#),
+            "must be at beat 0, not beat 8",
+        ),
+        ("[]".to_string(), "not an empty list"),
+    ] {
+        let refused = serde_json::from_str::<MeterMap>(&doc)
+            .unwrap_err()
+            .to_string();
+        assert!(refused.contains(text), "{doc}: {refused}");
+    }
 }
 
 /// A signature the file states as `0/0` is refused, not taken literally and
@@ -606,7 +716,8 @@ fn next_bar_line_agrees_with_bar_at_and_bar_start_after_a_change_at_seven_thirds
     let map = MeterMap::new([
         MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(at), TimeSignature::from_numbers(3, 4).unwrap()),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(map.next_bar_line(Beat::new(0.0)), Beat::new(0.0));
     assert_eq!(map.next_bar_line(Beat::new(0.5)), Beat::new(at));
     assert_eq!(
@@ -636,7 +747,8 @@ fn next_bar_line_is_at_or_after_the_beat() {
     let three_four = MeterMap::new([
         MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(4.0), TimeSignature::from_numbers(3, 4).unwrap()),
-    ]);
+    ])
+    .unwrap();
     assert_eq!(three_four.next_bar_line(Beat::new(5.0)), Beat::new(7.0));
 }
 
@@ -647,9 +759,11 @@ fn with_change_at_truncates_and_a_repeat_is_nothing() {
     let project = MeterMap::new([
         MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(16.0), TimeSignature::from_numbers(5, 4).unwrap()),
-    ]);
+    ])
+    .unwrap();
     let new = project
         .with_change_at(Beat::new(8.0), TimeSignature::from_numbers(3, 4).unwrap())
+        .unwrap()
         .unwrap();
     assert_eq!(
         new.changes(),
@@ -661,11 +775,13 @@ fn with_change_at_truncates_and_a_repeat_is_nothing() {
     assert!(
         MeterMap::default()
             .with_change_at(Beat::new(8.0), TimeSignature::from_numbers(4, 4).unwrap())
+            .unwrap()
             .is_none()
     );
     assert!(
         project
             .with_change_at(Beat::new(8.0), TimeSignature::from_numbers(4, 4).unwrap())
+            .unwrap()
             .is_some(),
         "the change after it is dropped"
     );
@@ -678,9 +794,11 @@ fn with_change_at_a_change_beat_replaces_it() {
     let project = MeterMap::new([
         MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(4.0), TimeSignature::from_numbers(3, 4).unwrap()),
-    ]);
+    ])
+    .unwrap();
     let new = project
         .with_change_at(Beat::new(4.0), TimeSignature::from_numbers(5, 4).unwrap())
+        .unwrap()
         .unwrap();
     assert_eq!(
         new.at(Beat::new(4.0)),

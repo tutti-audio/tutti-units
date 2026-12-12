@@ -54,7 +54,7 @@ mod rhythm;
 mod timecode;
 
 pub use bars::{BarCount, BarNumber};
-pub use meter::{BarPosition, MeterChange, MeterMap, TimeSignature};
+pub use meter::{BarPosition, MeterChange, MeterMap, TimeSignature, TryFromMeterMapError};
 pub use pitch::{Note, PitchClass};
 pub use rhythm::{
     BeatsPerBar, NoteDuration, NoteModifier, NoteValue, TryFromBeatsPerBarError,

@@ -15,7 +15,8 @@
 //! let map = MeterMap::new([
 //!     MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
 //!     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
-//! ]);
+//! ])
+//! .unwrap();
 //!
 //! let pos = map.bar_at(Beat::new(9.0));
 //! assert_eq!(pos.bar, BarNumber::new(3));
@@ -304,8 +305,8 @@ pub struct MeterChange {
 impl MeterChange {
     /// Pairs a signature with the bar line it takes effect on.
     ///
-    /// The bar-line alignment is [`MeterMap::new`]'s to enforce, not this
-    /// constructor's — a change built here is not yet validated.
+    /// The beat is checked when the change goes into a [`MeterMap::new`], not
+    /// here.
     #[inline]
     #[must_use]
     pub const fn new(beat: Beat, signature: TimeSignature) -> Self {
@@ -313,15 +314,61 @@ impl MeterChange {
     }
 }
 
+/// Why a list of changes is not a [`MeterMap`]: the first invariant it breaks.
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
+pub enum TryFromMeterMapError {
+    /// A change's beat is NaN or infinite.
+    #[error("the meter change at index {index} has a beat that is not finite: {}", .beat.get())]
+    NotFinite {
+        /// Where the change is in the list.
+        index: usize,
+        /// The beat given.
+        beat: Beat,
+    },
+    /// A change comes before the one ahead of it in the list.
+    #[error("the meter change at index {index} (beat {}) comes before the one ahead of it (beat {})", .beat.get(), .previous.get())]
+    Unsorted {
+        /// Where the change is in the list.
+        index: usize,
+        /// The beat of the change ahead of it.
+        previous: Beat,
+        /// The beat given.
+        beat: Beat,
+    },
+    /// Two changes are at one beat.
+    #[error("the meter change at index {index} repeats beat {}", .beat.get())]
+    Duplicate {
+        /// Where the second change is in the list.
+        index: usize,
+        /// The beat both are at.
+        beat: Beat,
+    },
+    /// The first change is not at beat 0 (or the list is empty).
+    #[error("the first meter change must be at beat 0, not {}", display_first(*.first))]
+    NoChangeAtOrigin {
+        /// The beat of the first change, `None` for an empty list.
+        first: Option<Beat>,
+    },
+}
+
+/// The first change's beat as text, for [`TryFromMeterMapError::NoChangeAtOrigin`].
+fn display_first(first: Option<Beat>) -> alloc::string::String {
+    match first {
+        Some(beat) => alloc::format!("beat {}", beat.get()),
+        None => alloc::string::String::from("an empty list"),
+    }
+}
+
 /// A timeline of meter changes.
 ///
 /// # Invariants
 ///
-/// [`new`](Self::new) enforces all of these, so every lookup is a plain binary
+/// [`new`](Self::new) refuses a list that breaks any of these, so every lookup is a plain binary
 /// search with no empty case and no "before the first change" case:
 ///
+/// - Every beat is finite.
 /// - `changes` is sorted by beat and has no two entries at the same beat.
-/// - The first entry is at or before beat 0, so every position — including
+/// - The first entry is at beat 0, so every position — including
 ///   negative pre-roll — has a signature in force.
 /// - `starts[i]` is the [`BarNumber`] of `changes[i]`'s downbeat.
 ///
@@ -359,14 +406,15 @@ pub struct MeterMap {
 /// `Deserialize` routes through `new()` for the reason the whole module already
 /// gives for [`TimeSignature`]: deserialization is the untrusted edge the
 /// validation exists for, so it is the last place that should bypass it. Every
-/// invariant in [`MeterMap`]'s docs is therefore inherited for free — including
-/// the NaN drop, without which a hostile beat would make the sort non-transitive
-/// and break `PartialEq` reflexivity.
+/// invariant in [`MeterMap`]'s docs is therefore inherited for free: a document that is
+/// unsorted, repeats a beat, has no change at beat 0 or holds a non-finite beat fails to
+/// load with the [`TryFromMeterMapError`]'s text, where a NaN beat would otherwise make the
+/// sort non-transitive and break `PartialEq` reflexivity.
 #[cfg(feature = "serde")]
 mod meter_map_serde {
     use super::{MeterChange, MeterMap};
     use alloc::vec::Vec;
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
     impl Serialize for MeterMap {
         fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -376,53 +424,70 @@ mod meter_map_serde {
 
     impl<'de> Deserialize<'de> for MeterMap {
         fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-            Ok(Self::new(Vec::<MeterChange>::deserialize(d)?))
+            Self::new(Vec::<MeterChange>::deserialize(d)?).map_err(D::Error::custom)
         }
     }
 }
 
 impl MeterMap {
-    /// Creates a map from a set of changes, establishing the invariants above.
+    /// Creates a map from the changes given in timeline order, or says which invariant
+    /// above the list breaks. Nothing is repaired: a list that is unsorted, repeats a beat,
+    /// holds a non-finite beat or has no change at beat 0 is refused, so the caller decides
+    /// what such a list means.
     ///
-    /// Input may be unsorted and may omit a change at the timeline origin;
-    /// duplicates at one beat resolve to the last one given, and non-finite
-    /// beats are dropped.
-    pub fn new(changes: impl IntoIterator<Item = MeterChange>) -> Self {
-        // Drop NaN/inf first. A NaN compares false against everything, so it
-        // would make the sort non-transitive, survive the dedup, and hand every
-        // later lookup a segment whose bar math is all `NaN`. It would also break
-        // `PartialEq` reflexivity, silently defeating the change detection the
-        // projection relies on.
-        let mut changes: Vec<MeterChange> = changes
-            .into_iter()
-            .filter(|c| c.beat.get().is_finite())
-            .collect();
-        // Total on finite floats, so `unwrap_or` is unreachable after the filter.
-        changes.sort_by(|a, b| {
-            a.beat
-                .get()
-                .partial_cmp(&b.beat.get())
-                .unwrap_or(core::cmp::Ordering::Equal)
-        });
-        // Later entry wins at an equal beat: `dedup_by` keeps the *first* of each
-        // run, so walk from the back.
-        changes.reverse();
-        changes.dedup_by(|a, b| a.beat.get() == b.beat.get());
-        changes.reverse();
-
-        // Guarantee a signature at the origin. A map whose first change is after
-        // beat 0 would leave earlier positions — pre-roll, or simply bar 1 —
-        // without one.
-        match changes.first() {
-            Some(first) if first.beat.get() <= 0.0 => {}
-            _ => changes.insert(
-                0,
-                MeterChange::new(Beat::new(0.0), TimeSignature::default()),
-            ),
+    /// ```
+    /// use tutti_music::{MeterChange, MeterMap, TimeSignature, TryFromMeterMapError};
+    /// use tutti_units::Beat;
+    ///
+    /// let four_four = TimeSignature::from_numbers(4, 4).unwrap();
+    /// assert!(MeterMap::new([MeterChange::new(Beat::new(0.0), four_four)]).is_ok());
+    /// assert!(matches!(
+    ///     MeterMap::new([MeterChange::new(Beat::new(8.0), four_four)]),
+    ///     Err(TryFromMeterMapError::NoChangeAtOrigin { first: Some(_) })
+    /// ));
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// A [`TryFromMeterMapError`] for the first fault found: a non-finite beat is reported
+    /// before an ordering fault, and the origin is checked last.
+    pub fn new(
+        changes: impl IntoIterator<Item = MeterChange>,
+    ) -> Result<Self, TryFromMeterMapError> {
+        let changes: Vec<MeterChange> = changes.into_iter().collect();
+        // A NaN compares false against everything, so it is refused before any comparison.
+        if let Some((index, change)) = changes
+            .iter()
+            .enumerate()
+            .find(|(_, c)| !c.beat.get().is_finite())
+        {
+            return Err(TryFromMeterMapError::NotFinite {
+                index,
+                beat: change.beat,
+            });
         }
-
+        for (index, pair) in changes.windows(2).enumerate() {
+            let (previous, beat) = (pair[0].beat, pair[1].beat);
+            if beat == previous {
+                return Err(TryFromMeterMapError::Duplicate {
+                    index: index + 1,
+                    beat,
+                });
+            }
+            if beat < previous {
+                return Err(TryFromMeterMapError::Unsorted {
+                    index: index + 1,
+                    previous,
+                    beat,
+                });
+            }
+        }
+        let first = changes.first().map(|c| c.beat);
+        if first != Some(Beat::new(0.0)) {
+            return Err(TryFromMeterMapError::NoChangeAtOrigin { first });
+        }
         let starts = Self::bar_starts(&changes);
-        Self { changes, starts }
+        Ok(Self { changes, starts })
     }
 
     /// The bar number each change's downbeat falls on.
@@ -493,16 +558,24 @@ impl MeterMap {
     }
 
     /// This map with `signature` from the bar line `at`: the meter before `at`
-    /// as it stands, then the change, and nothing after. `None` when that
+    /// as it stands, then the change, and nothing after. `Ok(None)` when that
     /// changes nothing (`signature` is already in force at `at` and no change
     /// follows).
-    #[must_use]
-    pub fn with_change_at(&self, at: Beat, signature: TimeSignature) -> Option<Self> {
+    ///
+    /// # Errors
+    ///
+    /// A [`TryFromMeterMapError`] when `at` is not a beat a change can take: not
+    /// finite, or before beat 0.
+    pub fn with_change_at(
+        &self,
+        at: Beat,
+        signature: TimeSignature,
+    ) -> Result<Option<Self>, TryFromMeterMapError> {
         if self.at(at) == signature && self.changes.last().is_some_and(|c| c.beat <= at) {
-            return None;
+            return Ok(None);
         }
         let kept = self.changes.iter().filter(|c| c.beat < at).copied();
-        Some(Self::new(kept.chain([MeterChange::new(at, signature)])))
+        Self::new(kept.chain([MeterChange::new(at, signature)])).map(Some)
     }
 
     /// Returns the beat of the first change after `beat`, or `None` when the
