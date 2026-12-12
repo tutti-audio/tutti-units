@@ -216,6 +216,10 @@ fn floor_div_rem(value: BeatDuration, unit: BeatDuration) -> (i64, BeatDuration)
 
 /// Bar/beat for `beat` under a single signature, measured from `origin`.
 ///
+/// Total over every beat: a beat whose bar index leaves the `i64` range (or an infinite one)
+/// saturates at the last bar on its side, with `bar_start` that bar's start and the offset
+/// inside the bar, and a NaN beat reads as `origin`.
+///
 /// Shared by [`TimeSignature::bar_at`] and [`MeterMap::bar_at`]: the constant case passes beat 0, bar 1 and no
 /// last bar, and [`MeterMap`] passes the start of whichever segment `beat` lands
 /// in and, before the last change, the index of that segment's last bar, so a
@@ -240,7 +244,7 @@ fn bar_position_within(
     if start_of(bars.saturating_add(1)) <= beat {
         bars = bars.saturating_add(1);
     } else if start_of(bars) > beat {
-        bars -= 1;
+        bars = bars.saturating_sub(1);
     }
     if let Some(last) = last_bar {
         bars = bars.min(last);
@@ -248,7 +252,13 @@ fn bar_position_within(
     let bar_start = start_of(bars);
     // In `[0, bar_length)`: `bar_start <= beat < start_of(bars + 1)`, and a
     // difference that rounds up to the bar length is the bar's last offset.
-    let into_bar = (beat - bar_start).min(BeatDuration::new(bar_length.get().next_down()));
+    // A beat past the saturated bar range is cut to the bar's ends, and a NaN offset reads zero.
+    let into_bar = BeatDuration::new(
+        (beat - bar_start)
+            .get()
+            .max(0.0)
+            .min(bar_length.get().next_down()),
+    );
 
     let (beat_index, fraction) = floor_div_rem(into_bar, signature.beat_length());
     // No clamp here. `into_bar` is in `[0, bar_length)` (above), and
@@ -264,7 +274,7 @@ fn bar_position_within(
     );
 
     BarPosition {
-        bar: origin_bar + BarCount::new(bars),
+        bar: BarNumber::new(origin_bar.get().saturating_add(bars)),
         beat_in_bar: BeatsPerBar::clamped(beat_index as u32 + 1),
         bar_start,
         fraction,
@@ -276,9 +286,18 @@ fn bar_position_within(
 /// starting at beat 0.
 impl TimeSignature {
     /// Returns where `beat` falls in bar/beat terms.
+    ///
+    /// Total over every beat: a NaN beat reads as beat 0, and a beat whose bar leaves the `i64`
+    /// range (an infinite one included) saturates at the last bar on its side, `bar_start`
+    /// that bar's start.
     #[inline]
     #[must_use]
     pub fn bar_at(&self, beat: Beat) -> BarPosition {
+        let beat = if beat.get().is_nan() {
+            Beat::new(0.0)
+        } else {
+            beat
+        };
         bar_position_within(beat, Beat::new(0.0), BarNumber::FIRST, *self, None)
     }
 
@@ -624,8 +643,17 @@ impl MeterMap {
     }
 
     /// Returns where `beat` falls in bar/beat terms.
+    ///
+    /// Total over every beat: a NaN beat reads as the first change's beat, and a beat whose bar
+    /// leaves the `i64` range (an infinite one included) saturates at the last bar on its side,
+    /// `bar_start` that bar's start.
     #[must_use]
     pub fn bar_at(&self, beat: Beat) -> BarPosition {
+        let beat = if beat.get().is_nan() {
+            self.changes[0].beat
+        } else {
+            beat
+        };
         let i = self.segment_at(beat);
         let change = self.changes[i];
         let last_bar = self

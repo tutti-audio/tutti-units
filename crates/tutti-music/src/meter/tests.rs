@@ -807,3 +807,56 @@ fn with_change_at_a_change_beat_replaces_it() {
     assert_eq!(new.bar_start(BarNumber::new(2)), Beat::new(4.0));
     assert_eq!(new.bar_start(BarNumber::new(3)), Beat::new(9.0));
 }
+
+/// **`bar_at` is total over every beat**: a beat past the `i64` bar range, or an infinite one,
+/// saturates at the last bar on its side, with the offset inside the bar; a NaN beat reads the
+/// origin. None panics or wraps, whatever the build profile.
+#[test]
+fn bar_at_saturates_at_the_ends_of_the_bar_range_and_reads_nan_as_the_origin() {
+    let signature = TimeSignature::default();
+    let map = MeterMap::new([
+        MeterChange::new(Beat::new(0.0), signature),
+        MeterChange::new(Beat::new(8.0), seven_eight()),
+    ])
+    .unwrap();
+    for raw in [
+        f64::INFINITY,
+        f64::MAX,
+        1e300,
+        1e19,
+        f64::NEG_INFINITY,
+        f64::MIN,
+        -1e300,
+        -1e19,
+    ] {
+        let beat = Beat::new(raw);
+        for position in [signature.bar_at(beat), map.bar_at(beat)] {
+            assert!(
+                position.fraction >= BeatDuration::ZERO
+                    && position.fraction < position.beat_length(),
+                "{raw}: fraction {:?}",
+                position.fraction
+            );
+            assert!(
+                (1..=position.signature.beats_per_bar().get())
+                    .contains(&position.beat_in_bar.get()),
+                "{raw}: beat {:?}",
+                position.beat_in_bar
+            );
+        }
+    }
+    for beat in [f64::INFINITY, f64::MAX, 1e300] {
+        assert_eq!(signature.bar_at(Beat::new(beat)).bar.get(), i64::MAX);
+        assert_eq!(map.bar_at(Beat::new(beat)).bar.get(), i64::MAX);
+    }
+    for beat in [f64::NEG_INFINITY, f64::MIN, -1e300] {
+        // Bar 1 is the origin, so the first bar below the `i64` range is `MIN + 1`.
+        assert_eq!(signature.bar_at(Beat::new(beat)).bar.get(), i64::MIN + 1);
+        assert_eq!(map.bar_at(Beat::new(beat)).bar.get(), i64::MIN + 1);
+    }
+    assert_eq!(
+        signature.bar_at(Beat::new(f64::NAN)),
+        signature.bar_at(Beat::new(0.0))
+    );
+    assert_eq!(map.bar_at(Beat::new(f64::NAN)), map.bar_at(Beat::new(0.0)));
+}
