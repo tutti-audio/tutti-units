@@ -13,6 +13,4 @@ mod cells;
 mod no_alloc;
 mod range;
 #[cfg(feature = "serde")]
-mod range_contract;
-#[cfg(feature = "serde")]
 mod serde;

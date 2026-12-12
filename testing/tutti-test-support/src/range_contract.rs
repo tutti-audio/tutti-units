@@ -1,13 +1,13 @@
 //! One check that a range-checked type keeps the contract.
-//! It names none of this crate's types.
+//! It names none of the types it checks: a crate states, for its own type, how to build it and
+//! which raws it takes and refuses.
 
-#[cfg(feature = "serde")]
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
 
 /// What a type's author states: how to build it and which raws it takes.
 #[derive(Debug)]
-pub(crate) struct RangeContract<'a, T, R> {
+pub struct RangeContract<'a, T, R> {
     /// The checked constructor.
     pub new: fn(R) -> Option<T>,
     /// The accessor back to the raw.
@@ -28,7 +28,7 @@ pub(crate) struct RangeContract<'a, T, R> {
 /// # Panics
 ///
 /// Panics, naming the raw, when the type breaks the contract.
-pub(crate) fn check_range_contract<T, R>(c: &RangeContract<'_, T, R>)
+pub fn check_range_contract<T, R>(c: &RangeContract<'_, T, R>)
 where
     T: TryFrom<R> + Into<R> + Copy + PartialEq + Debug,
     R: Copy + Debug + PartialEq,
@@ -61,8 +61,7 @@ where
 /// # Panics
 ///
 /// Panics, naming the raw, when the type breaks the serde contract.
-#[cfg(feature = "serde")]
-pub(crate) fn check_range_serde<T, R>(c: &RangeContract<'_, T, R>)
+pub fn check_range_serde<T, R>(c: &RangeContract<'_, T, R>)
 where
     T: Copy + PartialEq + Debug + Serialize + DeserializeOwned,
     R: Copy + Debug + Serialize,

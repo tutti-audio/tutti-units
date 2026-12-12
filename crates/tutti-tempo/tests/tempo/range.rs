@@ -2,8 +2,8 @@
 //! serde agree with it.
 #![cfg(feature = "serde")]
 
-use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
 use tutti_tempo::{CellGrid, TryFromCellGridError};
+use tutti_test_support::range_contract::{RangeContract, check_range_contract, check_range_serde};
 
 #[test]
 fn a_grid_is_never_zero() {

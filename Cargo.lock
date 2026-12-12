@@ -682,6 +682,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "tutti-test-support",
  "tutti-units",
 ]
 
@@ -748,7 +749,16 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "tutti-test-support",
  "tutti-units",
+]
+
+[[package]]
+name = "tutti-test-support"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -760,6 +770,7 @@ dependencies = [
  "serde_json",
  "tutti-rt-atomic-cell",
  "tutti-rt-gauge",
+ "tutti-test-support",
  "tutti-units-derive",
 ]
 

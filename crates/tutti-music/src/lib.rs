@@ -63,8 +63,6 @@ mod bars;
 mod duration;
 mod meter;
 mod note;
-#[cfg(test)]
-mod range_contract;
 mod smpte;
 
 pub use adsr::Adsr;

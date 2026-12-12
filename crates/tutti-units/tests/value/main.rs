@@ -1,6 +1,8 @@
 //! The value types' range contracts, and the trait impls each domain carries, one file per domain
 //! (`derive` holds the checks of `#[derive(Unit)]` itself).
 
+use tutti_test_support::range_contract;
+
 mod clock;
 mod control;
 mod derive;
@@ -10,7 +12,6 @@ mod latency;
 mod level;
 mod pitch;
 mod position;
-mod range_contract;
 mod space;
 mod stereo;
 mod tempo;
