@@ -4,9 +4,9 @@
 [![docs.rs](https://docs.rs/tutti-param/badge.svg)](https://docs.rs/tutti-param)
 [![license](https://img.shields.io/crates/l/tutti-param.svg)](#license)
 
-A parameter that one thread sets and audio code reads, with the unit in its type: a `Param<Hz>` is a cutoff and cannot be given a decibel value. And the value a param holds and the typed key that addresses it.
+A parameter that one thread sets and audio code reads, with the value's type in its own: a `Param<Hz>` is a cutoff and cannot be given a decibel value. And the value a param holds and the typed key that addresses it.
 
-- `Param<U>` is a shared atomic `f64`. `load` and `store` never lock, allocate or wait, so both are safe on the audio thread. Cloning shares the cell; `make_unique` stops sharing: it replaces the cell with a fresh private one holding the current value, and the other holders keep the old cell, for rendering a snapshot while the live knobs keep moving.
+- `Param<V>` is a shared atomic `f64` holding a unit or a `Stepped` value (as its step index). `load` and `store` never lock, allocate or wait, so both are safe on the audio thread. Cloning shares the cell; `make_unique` stops sharing: it replaces the cell with a fresh private one holding the current value, and the other holders keep the old cell, for rendering a snapshot while the live knobs keep moving.
 - `ParamCell` is the same cell without its unit, read and written as `f64`, for code that holds parameters of mixed units in one table. `ParamCell::to_unshared` returns a fresh private cell holding the current value, as `make_unique` does for a `Param`.
 - `Param::to_cell` returns the shared cell as a `ParamCell`, which converts to and from an `atomic_float::AtomicF64`; this crate re-exports as `tutti_param::atomic_float`.
 - `Stepped` is a value that is one of a fixed number of steps (a `bool`, a `u8`, or an enum with `#[derive(Stepped)]`): a switch or a mode stored as its step index. The decode from an index is total, so a read on the audio thread cannot fail.
@@ -37,6 +37,9 @@ enum Slope {
 }
 assert_eq!(Slope::Steep.to_step(), 1);
 assert_eq!(Slope::from_step(9), Slope::Steep); // holds at the last step
+let slope = Param::new(Slope::Gentle); // a mode is a param too
+slope.store(Slope::Steep);
+assert_eq!(slope.clone().load(), Slope::Steep);
 
 // A type declares a key per param; a write is judged by the unit.
 struct Svf;

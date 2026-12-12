@@ -3,11 +3,12 @@
 //!
 //! # The cell
 //!
-//! [`Param<U>`] is a parameter one thread sets and audio code reads: a cutoff, a gain, a
-//! delay time. The value lives in a shared atomic, so the audio thread reads it without a
-//! lock, an allocation or a wait, and the unit is in the type, so a `Param<Hz>` cannot be
-//! given a `Param<Db>`'s value. [`Stepped`] is the other kind of parameter, a switch or a
-//! mode that is one of a fixed number of steps; `#[derive(Stepped)]` writes it for an enum.
+//! [`Param<V>`] is a parameter one thread sets and audio code reads: a cutoff, a gain, a
+//! delay time, a switch, a mode. The value lives in a shared atomic, so the audio thread reads
+//! it without a lock, an allocation or a wait, and the value's type is in the param's, so a
+//! `Param<Hz>` cannot be given a `Param<Db>`'s value. `V` is any [`ParamValue`]: a unit, or a
+//! [`Stepped`] value, a switch or a mode that is one of a fixed number of steps
+//! (`#[derive(Stepped)]` writes it for an enum), held as its step index.
 //!
 //! Creating a cell allocates (`Param::new`, `Param::clone`, [`make_unique`](Param::make_unique)):
 //! do it on a control thread. Reads and writes never lock, allocate or wait.
@@ -37,6 +38,23 @@
 //!
 //! cutoff.store(Hz::new(2_000.0)); // a knob moves
 //! assert_eq!(on_audio_thread.load(), Hz::new(2_000.0)); // the next block reads it
+//! ```
+//!
+//! A mode is a param of its own enum:
+//!
+//! ```
+//! use tutti_param::{Param, Stepped};
+//!
+//! #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
+//! enum Slope {
+//!     Gentle,
+//!     Steep,
+//! }
+//!
+//! let slope = Param::new(Slope::Gentle);
+//! let on_audio_thread = slope.clone();
+//! slope.store(Slope::Steep);
+//! assert_eq!(on_audio_thread.load(), Slope::Steep);
 //! ```
 #![forbid(unsafe_code)]
 #![no_std]

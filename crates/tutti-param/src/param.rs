@@ -1,9 +1,10 @@
-//! [`Param<U>`](Param) and [`ParamCell`].
+//! [`Param<V>`](Param) and [`ParamCell`].
 //!
-//! `Param<U>` wraps an `Arc` of an atomic float with a `PhantomData<fn() -> U>` marker, so
-//! different units are distinct types at compile time, at zero runtime cost over a bare
-//! `Arc<AtomicF64>`: every continuous unit's raw is `f64`. `SampleRate` is not modulated at
-//! audio rate: construct it directly, don't wrap it in `Param`.
+//! `Param<V>` wraps an `Arc` of an atomic float with a `PhantomData<fn() -> V>` marker, so
+//! different values are distinct types at compile time, at zero runtime cost over a bare
+//! `Arc<AtomicF64>`: the cell holds what [`ParamValue::to_cell`] makes of the value, a unit's
+//! raw or a stepped value's step index. `SampleRate` is not modulated at audio rate:
+//! construct it directly, don't wrap it in `Param`.
 //!
 //! `load`/`store` never clone the `Arc`. `clone`, [`Param::to_cell`] and `ParamCell::clone` do,
 //! so they belong on a setup thread, not the audio path.
@@ -16,7 +17,8 @@ use core::sync::atomic::Ordering;
 
 use alloc::sync::Arc;
 use atomic_float::AtomicF64;
-use tutti_units::Unit;
+
+use crate::ParamValue;
 
 /// A [`Param`]'s cell without its unit, read and written as `f64`.
 ///
@@ -65,7 +67,7 @@ impl From<ParamCell> for Arc<AtomicF64> {
     }
 }
 
-/// A shared, lock-free scalar parameter carrying its unit in the type.
+/// A shared, lock-free parameter carrying its value's type: a unit or a [`Stepped`](crate::Stepped) value.
 ///
 /// Cloning shares the cell rather than copying the value, so a control thread
 /// and the audio thread hold the same `Param` and neither allocates to read or
@@ -73,9 +75,10 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// audio thread; [`new`](Self::new), `clone` and [`make_unique`](Self::make_unique) are for the
 /// control thread: `clone` bumps the reference count, so keep it off the audio path.
 ///
-/// The cell holds the unit's raw `f64`.
-/// [`SampleRate`](tutti_units::SampleRate) is not modulated at audio rate, so it
-/// is used directly rather than through a `Param`.
+/// The cell holds the value as [`ParamValue::to_cell`] writes it, an `f64`: a unit's raw or a
+/// stepped value's step index. [`load`](Self::load) reads it back through [`ParamValue::from_cell`],
+/// which is total, so a read cannot fail. [`SampleRate`](tutti_units::SampleRate) is not
+/// modulated at audio rate, so it is used directly rather than through a `Param`.
 ///
 /// # Examples
 ///
@@ -89,20 +92,38 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// cutoff.store(Hz::new(2_000.0));
 /// assert_eq!(on_audio_thread.load(), Hz::new(2_000.0));
 /// ```
-pub struct Param<U: Unit> {
+///
+/// A switch or a mode is a param too, held as its step index:
+///
+/// ```
+/// use tutti_param::{Param, Stepped};
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
+/// enum Wave {
+///     Sine,
+///     Saw,
+/// }
+///
+/// let wave = Param::new(Wave::Sine);
+/// let on_audio_thread = wave.clone();
+/// wave.store(Wave::Saw);
+/// assert_eq!(on_audio_thread.load(), Wave::Saw);
+/// assert_eq!(on_audio_thread.load_raw(), 1.0); // the cell holds the step index
+/// ```
+pub struct Param<V: ParamValue> {
     inner: Arc<AtomicF64>,
-    _unit: PhantomData<fn() -> U>,
+    _value: PhantomData<fn() -> V>,
 }
 
-impl<U: Unit> Param<U> {
+impl<V: ParamValue> Param<V> {
     /// Allocates a new cell holding `v`.
     ///
     /// Control-thread only: this is the one constructor that allocates.
     #[inline]
-    pub fn new(v: U) -> Self {
+    pub fn new(v: V) -> Self {
         Self {
-            inner: Arc::new(AtomicF64::new(v.get())),
-            _unit: PhantomData,
+            inner: Arc::new(AtomicF64::new(v.to_cell())),
+            _value: PhantomData,
         }
     }
 
@@ -111,13 +132,13 @@ impl<U: Unit> Param<U> {
     ///
     /// Audio-thread safe: no clone, no allocation.
     #[inline]
-    pub fn load(&self) -> U {
-        U::from_raw(self.inner.load(Ordering::Acquire))
+    pub fn load(&self) -> V {
+        V::from_cell(self.inner.load(Ordering::Acquire))
     }
 
     /// Loads the cell's raw `f64` with `Acquire` ordering, whatever was written: a processor that
     /// holds its last finite value reads it here, where [`load`](Self::load) has already
-    /// mapped a non-finite raw into the unit.
+    /// mapped a non-finite raw into the value.
     ///
     /// Audio-thread safe: no clone, no allocation.
     #[inline]
@@ -130,8 +151,8 @@ impl<U: Unit> Param<U> {
     ///
     /// Audio-thread safe; every holder of the cell sees it.
     #[inline]
-    pub fn store(&self, v: U) {
-        self.inner.store(v.get(), Ordering::Release);
+    pub fn store(&self, v: V) {
+        self.inner.store(v.to_cell(), Ordering::Release);
     }
 
     /// Whether both are handles on the same cell.
@@ -159,7 +180,7 @@ impl<U: Unit> Param<U> {
     }
 
     /// The shared cell as a [`ParamCell`], for APIs that address parameters without their
-    /// unit types.
+    /// value types.
     ///
     /// Clones the `Arc`; do not call on the audio thread.
     #[inline]
@@ -169,24 +190,24 @@ impl<U: Unit> Param<U> {
     }
 }
 
-impl<U: Unit> Clone for Param<U> {
+impl<V: ParamValue> Clone for Param<V> {
     #[inline]
     fn clone(&self) -> Self {
         Self {
             inner: Arc::clone(&self.inner),
-            _unit: PhantomData,
+            _value: PhantomData,
         }
     }
 }
 
-impl<U: Unit + Default> Default for Param<U> {
+impl<V: ParamValue + Default> Default for Param<V> {
     #[inline]
     fn default() -> Self {
-        Self::new(U::default())
+        Self::new(V::default())
     }
 }
 
-impl<U: Unit> core::fmt::Debug for Param<U> {
+impl<V: ParamValue + core::fmt::Debug> core::fmt::Debug for Param<V> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Param")
             .field("value", &self.load())
