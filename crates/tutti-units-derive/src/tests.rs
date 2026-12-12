@@ -403,6 +403,22 @@ fn a_float_serde_is_gated_and_refuses_nan_naming_the_type() {
     assert_eq!(out.matches("cfg (feature = \"serde\")").count(), 4, "{out}");
 }
 
+/// A range-checked type's serde is gated by the `serde` feature and reads back through its
+/// `TryFrom<Raw>`, so a refused raw is a serde error.
+#[test]
+fn a_ranged_serde_is_gated_and_reads_through_try_from() {
+    let out = unit_out(quote! {
+        #[unit(range(error = E, bits = 3), Serde)]
+        struct T(u8);
+    });
+    assert_eq!(out.matches("cfg (feature = \"serde\")").count(), 4, "{out}");
+    assert!(
+        out.contains("try_from (raw) . map_err (:: serde :: de :: Error :: custom)"),
+        "{out}"
+    );
+    assert!(out.contains("From < Self >> :: from (* self)"), "{out}");
+}
+
 /// A count writes `Display`, and `ZERO`, `new` and `get` only with `Counted`, and the
 /// saturating sum only with `Saturating`.
 #[test]
@@ -586,13 +602,6 @@ fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
                 struct T(f64);
             ),
             "`Ordered` is not written here",
-        ),
-        (
-            quote!(
-                #[unit(range(error = E, bits = 3), Serde)]
-                struct T(u8);
-            ),
-            "`Serde` is not written here",
         ),
         (
             quote!(

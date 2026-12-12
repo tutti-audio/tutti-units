@@ -27,11 +27,8 @@ use crate::Unit;
 /// assert_eq!(Bpm::new(f64::NAN), None);
 /// ```
 #[repr(transparent)]
-#[derive(PartialOrd)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Serde, Atomic)]
 pub struct Bpm(f64);
 
 // NOT `Additive`: the difference of two tempos is not a tempo, and
@@ -238,10 +235,8 @@ impl Beat {
 /// assert_eq!(PlaybackRate::clamped(8.0), PlaybackRate::MAX);
 /// ```
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
+#[unit(range(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0), Serde, Atomic)]
 pub struct PlaybackRate(f64);
 // NOT `Additive`: 2× plus 2× is not 4× — rates compose by multiplication.
 // NOT `Scalable`: scaling by a bare `f64` is how rate kinds get multiplied
@@ -427,10 +422,8 @@ impl BeatDuration {
 /// assert_eq!(FramesPerBeat::new(f64::INFINITY), None);
 /// ```
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Serde, Atomic)]
 pub struct FramesPerBeat(f64);
 // NOT `Additive` or `Scalable`: a rate between two measures composes only by
 // converting through them, which `to_frames` and `to_beats` name.
@@ -460,11 +453,8 @@ impl FramesPerBeat {
 /// A larger span is slower. `new` takes beats, and serde reads and writes
 /// the bare `f64` and refuses what `new` refuses.
 #[repr(transparent)]
-#[derive(PartialOrd)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Serde, Atomic)]
 pub struct BeatsPerCycle(f64);
 
 impl BeatsPerCycle {

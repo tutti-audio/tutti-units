@@ -16,10 +16,8 @@
 /// assert_eq!(FrequencyRatio::new(0.0), None);
 /// ```
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromFrequencyRatioError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(error = TryFromFrequencyRatioError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Serde, Atomic)]
 pub struct FrequencyRatio(f64);
 
 /// The modulation index `beta` of frequency modulation: the peak phase deviation in
@@ -38,10 +36,8 @@ pub struct FrequencyRatio(f64);
 /// assert_eq!(ModulationIndex::new(-1.0), None);
 /// ```
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromModulationIndexError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromModulationIndexError, min = 0.0, max = f64::MAX, neutral = 0.0), Serde, Atomic)]
 pub struct ModulationIndex(f64);
 
 use crate::{Hz, Radians, Unit};

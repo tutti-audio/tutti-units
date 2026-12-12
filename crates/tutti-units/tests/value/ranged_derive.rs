@@ -11,12 +11,12 @@ struct Closed(f64);
 
 /// A count of `1..=8`.
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = CountOutOfRange, what = "within 1..=8", valid = |k| k >= 1 && k <= 8))]
+#[unit(range(error = CountOutOfRange, what = "within 1..=8", valid = |k| k >= 1 && k <= 8), Serde)]
 struct Count(u8);
 
 /// A tilt in `-1..=1`, neutral `0`.
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0))]
+#[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0), Serde)]
 struct Tilt(f64);
 
 /// A level in `0..=4`, neutral `1`.
@@ -191,4 +191,38 @@ fn negative_zero_is_held_as_positive_zero() {
         assert_eq!(raw, 0.0);
         assert!(raw.is_sign_positive());
     }
+}
+
+/// `Serde` beside `range(..)` writes the raw and reads it back through `TryFrom<Raw>`: a raw the
+/// range refuses fails to deserialize with the error's text, NaN and an integer's overflow included.
+#[cfg(feature = "serde")]
+#[test]
+fn serde_writes_the_raw_and_refuses_a_refused_raw() {
+    assert_eq!(
+        serde_json::to_string(&Tilt::new(0.5).unwrap()).unwrap(),
+        "0.5"
+    );
+    assert_eq!(
+        serde_json::from_str::<Tilt>("-1.0").unwrap(),
+        Tilt::new(-1.0).unwrap()
+    );
+    let refused = serde_json::from_str::<Tilt>("1.5").unwrap_err().to_string();
+    assert!(
+        refused.contains(&TiltOutOfRange(1.5).to_string()),
+        "{refused}"
+    );
+    assert!(serde_json::from_str::<Tilt>("null").is_err());
+
+    assert_eq!(serde_json::to_string(&Count::new(8).unwrap()).unwrap(), "8");
+    assert_eq!(
+        serde_json::from_str::<Count>("1").unwrap(),
+        Count::new(1).unwrap()
+    );
+    let refused = serde_json::from_str::<Count>("9").unwrap_err().to_string();
+    assert!(
+        refused.contains(&CountOutOfRange(9).to_string()),
+        "{refused}"
+    );
+    assert!(serde_json::from_str::<Count>("0").is_err());
+    assert!(serde_json::from_str::<Count>("300").is_err());
 }

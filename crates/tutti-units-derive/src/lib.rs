@@ -27,11 +27,11 @@ use quote::quote;
 ///   `Affine(Dur)`: the algebra of an `f64` quantity.
 /// - `Counted`, `Saturating`: a count's `ZERO`, `new`, `get` and saturating sum (an integer raw).
 /// - `Serde`, `Atomic`: `Serialize`/`Deserialize` (behind the deriving crate's `serde`
-///   feature) and `AtomicWord`/`Count`, which name `serde` and `tutti-rt-atomic-cell`, so only a
-///   crate that depends on them lists them.
+///   feature; a range-checked type reads back through `TryFrom<Raw>`) and `AtomicWord`/`Count`,
+///   which name `serde` and `tutti-rt-atomic-cell`, so only a crate that depends on them lists them.
 /// - `range(error = Err, what = "..", valid = |raw| expr)`, `range(error = Err, min = a, max =
 ///   b, neutral = n)` or `range(error = Err, bits = W)`: the range-checked forms. No other
-///   ability is written beside `range(..)` but `Atomic`.
+///   ability is written beside `range(..)` but `Serde` and `Atomic`.
 ///
 /// The code it writes names `::core` and `::tutti_units`. The grammar's full account, with
 /// examples, is on the re-export in `tutti-units`.

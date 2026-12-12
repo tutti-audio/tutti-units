@@ -59,10 +59,8 @@ impl CompressionRatio {
 /// input:output ratio of level changes), and not a `Samples` count: a count
 /// is whole and this moves continuously.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0), Atomic)]
+#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0), Serde, Atomic)]
 pub struct HoldFactor(f64);
 // NOT `Additive`: two holds do not sum into a third.
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
@@ -109,10 +107,8 @@ impl Q {
 /// Not `Scalable` or `Additive`, as with [`Feedback`]: scaling walks the value toward
 /// self-oscillation with no check.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
 pub struct Resonance(f64);
 
 impl Resonance {
@@ -189,10 +185,8 @@ impl Cents {
 /// assert_eq!(CentsSpan::clamped(-1.0), CentsSpan::NEUTRAL);
 /// ```
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Serde, Atomic)]
 pub struct CentsSpan(f64);
 
 // NOT `Additive` and NOT `Scalable`: a difference or a negative factor leaves

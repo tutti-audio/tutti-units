@@ -42,10 +42,8 @@ use crate::Unit;
 /// constructor, since a parameter cell holds any float: a NaN reads
 /// [`WET`](Self::WET), the default.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
+#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0), Serde, Atomic)]
 pub struct Mix(f64);
 // NOT `Scalable` / `Additive`: see the type doc. Two blends
 // summing to 1.4 is off the end of the crossfade.
@@ -74,10 +72,8 @@ impl Mix {
 /// Distinct from [`Bipolar`]: a pan position and a modulation amount are
 /// different quantities that happen to share a range.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
 pub struct Pan(f64);
 // NOT `Scalable`: half of a pan position is not a pan position — the
 // same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
@@ -101,10 +97,8 @@ impl Pan {
 /// panner's law; the two are distinct types and there is no conversion
 /// between them.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
 pub struct Balance(f64);
 // NOT `Scalable` / `Additive`: a position on a segment, as `Pan` is; half a
 // balance is not a balance, and two do not sum.
@@ -140,10 +134,8 @@ impl Balance {
 /// and two feedback paths that sum past `1.0` are the runaway this type prevents (see
 /// [`stable_pair`](Self::stable_pair)).
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0), Serde, Atomic)]
 pub struct Feedback(f64);
 
 impl Feedback {
@@ -195,10 +187,8 @@ impl Feedback {
 /// assert_eq!(Bipolar::clamped(1.5), Bipolar::MAX);
 /// ```
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
 pub struct Bipolar(f64);
 
 // NOT `Additive` and NOT `Scalable`: a sum or a scaled amount can leave
@@ -232,10 +222,8 @@ impl Drive {
 /// property of the panning solution, and the VBAP panner consumes it as
 /// such. Sharing `Mix`'s range is not sharing its meaning.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0), Serde, Atomic)]
 pub struct Spread(f64);
 
 impl Spread {
@@ -258,10 +246,8 @@ impl Spread {
 /// making the signal louder. Typing it as a gain would invite it into
 /// signal multiplications where it does not belong.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0), Atomic)]
+#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0), Serde, Atomic)]
 pub struct StereoWidth(f64);
 
 impl StereoWidth {
@@ -282,10 +268,8 @@ impl StereoWidth {
 /// Not an [`Amplitude`] or a [`Drive`]: it is a resolution, a count of bits and
 /// not a factor on a signal.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0), Atomic)]
+#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0), Serde, Atomic)]
 pub struct BitDepth(f64);
 // NOT `Additive`: two word lengths do not sum into a third; the bits a quantizer
 // keeps are chosen, not accumulated.

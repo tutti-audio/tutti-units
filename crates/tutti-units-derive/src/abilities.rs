@@ -31,7 +31,8 @@ pub(crate) enum Ability {
     Counted,
     /// A count's saturating `+`, `+=` and `Sum`.
     Saturating,
-    /// `Serialize` and `Deserialize` of a float, refusing NaN, behind the `serde` feature.
+    /// `Serialize` and `Deserialize` behind the `serde` feature: a float's refusing NaN, a
+    /// range-checked type's as its raw, read back through `TryFrom<Raw>`.
     Serde,
     /// `AtomicWord` of a float and `Count` of a count, from `tutti-rt-atomic-cell`.
     Atomic,
@@ -83,6 +84,7 @@ impl Ability {
     /// Whether a unit of this form may list the ability.
     pub(crate) fn fits(&self, form: Form) -> bool {
         match (self, form) {
+            (Self::Atomic | Self::Serde, Form::Ranged) => true,
             (Self::Atomic, _) => true,
             (Self::Counted | Self::Saturating, Form::Count) => true,
             (Self::Counted | Self::Saturating, _) => false,
@@ -364,13 +366,18 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
                 }
             }
         },
-        Ability::Serde => serde(ty),
+        Ability::Serde => serde(target, form),
         Ability::Atomic => atomic(target, form),
     }
 }
 
-/// `Serialize` and `Deserialize` of a float unit: the raw float, refusing NaN both ways.
-fn serde(ty: &Ident) -> TokenStream2 {
+/// `Serialize` and `Deserialize` of a unit: a range-checked type's raw, read back through its
+/// `TryFrom`, or a float's raw, refusing NaN both ways.
+fn serde(target: Target, form: Form) -> TokenStream2 {
+    if form == Form::Ranged {
+        return serde_ranged(target);
+    }
+    let Target { ty, .. } = target;
     let never_nan = format!("a {ty} is never NaN");
     quote! {
         /// Writes the raw float, refusing NaN, so a state that saves also loads. An
@@ -404,6 +411,35 @@ fn serde(ty: &Ident) -> TokenStream2 {
                 } else {
                     ::core::result::Result::Ok(Self(raw))
                 }
+            }
+        }
+    }
+}
+
+/// `Serialize` and `Deserialize` of a range-checked type: the raw is written, and a raw the
+/// range refuses fails to deserialize with the error's text, so a document cannot hold one.
+fn serde_ranged(target: Target) -> TokenStream2 {
+    let Target { ty, raw, .. } = target;
+    quote! {
+        #[cfg(feature = "serde")]
+        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+        impl ::serde::Serialize for #ty {
+            fn serialize<S: ::serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::core::result::Result<S::Ok, S::Error> {
+                ::serde::Serialize::serialize(&<#raw as ::core::convert::From<Self>>::from(*self), serializer)
+            }
+        }
+
+        #[cfg(feature = "serde")]
+        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+        impl<'de> ::serde::Deserialize<'de> for #ty {
+            fn deserialize<D: ::serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> ::core::result::Result<Self, D::Error> {
+                let raw = <#raw as ::serde::Deserialize>::deserialize(deserializer)?;
+                <Self as ::core::convert::TryFrom<#raw>>::try_from(raw).map_err(::serde::de::Error::custom)
             }
         }
     }

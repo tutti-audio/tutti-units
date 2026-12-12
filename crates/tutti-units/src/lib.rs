@@ -158,7 +158,7 @@ pub use tail::Tail;
 /// | `Ratio` | `Div<Self> -> f64` |
 /// | `Modular` | `Rem` |
 /// | `Affine(Dur)` | `pos - pos -> Dur`, `pos ± Dur` and the assigns, no `pos + pos`; `Dur`'s field must be visible where the type is written |
-/// | `Serde` | `Serialize` and `Deserialize` as the raw float, refusing NaN both ways and keeping an infinity, behind the deriving crate's `serde` feature |
+/// | `Serde` | `Serialize` and `Deserialize` as the raw float, refusing NaN both ways and keeping an infinity, behind the deriving crate's `serde` feature (a range-checked type's is described below) |
 /// | `Atomic` | `tutti_rt_atomic_cell::AtomicWord`: the raw's bits, so a value round-trips bit for bit |
 ///
 /// `Serde` and `Atomic` name `serde` and `tutti-rt-atomic-cell`, so only a crate that depends on
@@ -190,9 +190,9 @@ pub use tail::Tail;
 /// refused-raw error (`Err(pub Raw)`, with its `Display` and `Error` impls, so the calling crate
 /// needs only `tutti-units`), and [`Quantity`] over an `f64` raw. No other ability is written
 /// beside it but `Atomic`, which decodes a word through `new`, so a word outside the range reads
-/// `None`. It emits no serde: a stored type adds `cfg_attr(feature = "serde",
-/// derive(serde::Serialize, serde::Deserialize), serde(try_from = "Raw", into = "Raw"))` itself,
-/// so a document cannot hold a refused raw. Test every type at its edges: a raw inside the range
+/// `None`, and `Serde`, which writes the raw and reads it back through `TryFrom<Raw>`, behind
+/// the deriving crate's `serde` feature: a document cannot hold a refused raw, and loading one
+/// fails with the error's text. Test every type at its edges: a raw inside the range
 /// builds, and one outside it, NaN and the infinities included, is refused.
 ///
 /// The type derives `Clone`, `Copy`, `Debug` and `PartialEq` beside `Unit`, as the examples show:

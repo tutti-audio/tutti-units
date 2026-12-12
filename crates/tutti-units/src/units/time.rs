@@ -331,11 +331,8 @@ impl Seconds {
 /// [`get`](Self::get) is for a boundary the unit types do not cross (C ABI,
 /// IPC, WIT), not for arithmetic the type deliberately omits.
 #[repr(transparent)]
-#[derive(PartialOrd)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Serde, Atomic)]
 pub struct SampleRate(f64);
 
 impl SampleRate {

@@ -91,10 +91,8 @@ impl Azimuth {
 /// exactly right here. [`new`](Self::new) refuses a value past a pole;
 /// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading level.
 #[repr(transparent)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
+#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0), Serde, Atomic)]
 pub struct Elevation(f64);
 // NOT `Additive`: `Elevation + Elevation` is a position sum with no
 // origin, and it would also bypass the pole clamp. `Elevation::clamped(elevation.get() + arc.get())` is the addition.
