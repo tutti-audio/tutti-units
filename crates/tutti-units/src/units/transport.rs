@@ -1,6 +1,7 @@
 // Tempo, timeline position, and the rates a clip is read at.
 
 use super::*;
+use crate::Unit;
 
 /// Tempo in beats per minute: finite and at least the smallest normal `f64`.
 ///
@@ -29,8 +30,8 @@ use super::*;
 #[derive(PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY))]
 pub struct Bpm(f64);
 
 // NOT `Additive`: the difference of two tempos is not a tempo, and
@@ -151,17 +152,18 @@ impl core::fmt::Display for Bpm {
     }
 }
 
-unit! {
-    /// A position on the musical timeline, in beats.
-    ///
-    /// A *position*, not a duration — beat 4.0 is where the fifth beat starts,
-    /// not "four beats long". Distinct from [`Bpm`], which is a rate.
-    ///
-    /// `f64`-backed for the same reason as `Bpm`: an `f32` cannot resolve
-    /// sub-beat detail past ~beat 16384 (its ULP exceeds 0.002 beats), which is
-    /// audible as automation stair-stepping in a long project.
-    pub struct Beat(f64): Unit, Default, Ordered, Bounded, Affine(BeatDuration);
-}
+/// A position on the musical timeline, in beats.
+///
+/// A *position*, not a duration — beat 4.0 is where the fifth beat starts,
+/// not "four beats long". Distinct from [`Bpm`], which is a rate.
+///
+/// `f64`-backed for the same reason as `Bpm`: an `f32` cannot resolve
+/// sub-beat detail past ~beat 16384 (its ULP exceeds 0.002 beats), which is
+/// audible as automation stair-stepping in a long project.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Affine(BeatDuration), Serde)]
+pub struct Beat(f64);
 // NOT `Additive`: `Beat + Beat` has no meaning without an origin.
 // NOT `Scalable`: scaling a position depends on where zero is — scale the
 // duration and add it.
@@ -238,8 +240,8 @@ impl Beat {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0))]
 pub struct PlaybackRate(f64);
 // NOT `Additive`: 2× plus 2× is not 4× — rates compose by multiplication.
 // NOT `Scalable`: scaling by a bare `f64` is how rate kinds get multiplied
@@ -249,15 +251,16 @@ impl PlaybackRate {
     pub const UNITY: Self = Self::NEUTRAL;
 }
 
-unit! {
-    /// Absolute position within a wave, measured in samples.
-    ///
-    /// Fractional positions are allowed so interpolating readers can address
-    /// between two integer sample indices. `f64`-backed because sample offsets
-    /// into long buffers routinely exceed `f32`'s integer-precision range and
-    /// the fractional part must survive sample-accurate arithmetic.
-    pub struct SamplePosition(f64): Unit, Default, Ordered, Bounded, Additive, Scalable;
-}
+/// Absolute position within a wave, measured in samples.
+///
+/// Fractional positions are allowed so interpolating readers can address
+/// between two integer sample indices. `f64`-backed because sample offsets
+/// into long buffers routinely exceed `f32`'s integer-precision range and
+/// the fractional part must survive sample-accurate arithmetic.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Additive, Scalable, Serde)]
+pub struct SamplePosition(f64);
 // Self-closed rather than paired with a duration type: `Samples`
 // (samples.rs) is the frame-count vocabulary but is `usize`-backed, and
 // `SamplePosition` is deliberately fractional so interpolating readers can
@@ -341,15 +344,15 @@ impl SamplePosition {
     }
 }
 
-unit! {
-    /// A span on the timeline, measured in beats.
-    ///
-    /// Distinct from [`Beat`]: subtracting one position from another
-    /// yields a duration, not a position. `f64`-backed to match beat-position
-    /// precision.
-    pub struct BeatDuration(f64):
-        Unit, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular;
-}
+/// A span on the timeline, measured in beats.
+///
+/// Distinct from [`Beat`]: subtracting one position from another
+/// yields a duration, not a position. `f64`-backed to match beat-position
+/// precision.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Serde)]
+pub struct BeatDuration(f64);
 // `dur / dur -> f64` answers "how many of these fit", which is how a beat span
 // converts to a sample count against a per-sample span.
 
@@ -424,8 +427,8 @@ impl BeatDuration {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX))]
 pub struct FramesPerBeat(f64);
 // NOT `Additive` or `Scalable`: a rate between two measures composes only by
 // converting through them, which `to_frames` and `to_beats` name.
@@ -458,8 +461,8 @@ impl FramesPerBeat {
 #[derive(PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY))]
 pub struct BeatsPerCycle(f64);
 
 impl BeatsPerCycle {

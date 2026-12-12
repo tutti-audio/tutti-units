@@ -41,48 +41,52 @@
 
 use core::ops::{Add, AddAssign};
 
+use crate::Unit;
+
 use super::samples::Samples;
 use super::units::Beat;
 
-unit! {
-    /// An absolute frame position on a frame clock: frames counted since it
-    /// started. See the module docs.
-    ///
-    /// Two positions do not add, and do not subtract with `-`:
-    ///
-    /// ```compile_fail
-    /// use tutti_units::Frame;
-    /// let _ = Frame::new(10) + Frame::new(20);
-    /// ```
-    ///
-    /// ```compile_fail
-    /// use tutti_units::Frame;
-    /// let _ = Frame::new(20) - Frame::new(10);
-    /// ```
-    ///
-    /// A bare integer is not a frame count either, and a position does not scale:
-    ///
-    /// ```compile_fail
-    /// use tutti_units::Frame;
-    /// let _ = Frame::new(10) + 5u64;
-    /// ```
-    ///
-    /// ```compile_fail
-    /// use tutti_units::Frame;
-    /// let _ = Frame::new(10) * 2;
-    /// ```
-    ///
-    /// What does compile says what it means:
-    ///
-    /// ```
-    /// use tutti_units::{Frame, Samples};
-    /// let start = Frame::new(48_000);
-    /// let later = start + Samples::new(512);
-    /// assert_eq!(later.checked_samples_since(start), Some(Samples::new(512)));
-    /// assert_eq!(start.checked_samples_since(later), None); // not a count: it is in the past
-    /// ```
-    pub struct Frame(u64): Display;
-}
+/// An absolute frame position on a frame clock: frames counted since it
+/// started. See the module docs.
+///
+/// Two positions do not add, and do not subtract with `-`:
+///
+/// ```compile_fail
+/// use tutti_units::Frame;
+/// let _ = Frame::new(10) + Frame::new(20);
+/// ```
+///
+/// ```compile_fail
+/// use tutti_units::Frame;
+/// let _ = Frame::new(20) - Frame::new(10);
+/// ```
+///
+/// A bare integer is not a frame count either, and a position does not scale:
+///
+/// ```compile_fail
+/// use tutti_units::Frame;
+/// let _ = Frame::new(10) + 5u64;
+/// ```
+///
+/// ```compile_fail
+/// use tutti_units::Frame;
+/// let _ = Frame::new(10) * 2;
+/// ```
+///
+/// What does compile says what it means:
+///
+/// ```
+/// use tutti_units::{Frame, Samples};
+/// let start = Frame::new(48_000);
+/// let later = start + Samples::new(512);
+/// assert_eq!(later.checked_samples_since(start), Some(Samples::new(512)));
+/// assert_eq!(start.checked_samples_since(later), None); // not a count: it is in the past
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct Frame(u64);
 
 impl Frame {
     /// The first frame the clock renders.

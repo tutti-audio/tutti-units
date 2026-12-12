@@ -1,4 +1,5 @@
 use super::*;
+use crate::Unit;
 
 // ── Dimensionless ratios ────────────────────────────────────────────────────
 //
@@ -15,16 +16,17 @@ use super::*;
 // ladder at 1.0 self-oscillates while a Q of 1.0 is a mild bell. Passing one
 // where the other belongs is silent and sounds like a mistuned filter.
 
-unit! {
-    /// Compressor ratio: input dB over threshold per 1 dB of output.
-    ///
-    /// `1.0` is no compression. Below 1.0 would be an *expander*, which this
-    /// type deliberately does not represent — a compressor clamps
-    /// up to 1.0 rather than silently inverting its own behaviour. The ratio reaches
-    /// `+inf` (a limiter over the threshold; a gate under it, as a downward expander's
-    /// ratio: dB of output per dB of input past the threshold, on either side of it).
-    pub struct CompressionRatio(f64): Unit, Ordered, Bounded;
-}
+/// Compressor ratio: input dB over threshold per 1 dB of output.
+///
+/// `1.0` is no compression. Below 1.0 would be an *expander*, which this
+/// type deliberately does not represent — a compressor clamps
+/// up to 1.0 rather than silently inverting its own behaviour. The ratio reaches
+/// `+inf` (a limiter over the threshold; a gate under it, as a downward expander's
+/// ratio: dB of output per dB of input past the threshold, on either side of it).
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Ordered, Bounded, Serde)]
+pub struct CompressionRatio(f64);
 // NOT `Additive`: 4:1 plus 4:1 is not 8:1.
 // NOT `Scalable`: doubling a ratio is not doubling anything audible —
 // the mapping from ratio to gain reduction is logarithmic.
@@ -33,7 +35,7 @@ impl CompressionRatio {
     /// No compression.
     pub const UNITY: CompressionRatio = CompressionRatio(1.0);
 
-    /// Constrain to a real compression ratio, at least 1. A NaN stays NaN, where a `Ranged`
+    /// Constrain to a real compression ratio, at least 1. A NaN stays NaN, where a range-checked
     /// type's `clamped` maps it to the neutral.
     #[inline]
     #[must_use]
@@ -59,21 +61,22 @@ impl CompressionRatio {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0))]
 pub struct HoldFactor(f64);
 // NOT `Additive`: two holds do not sum into a third.
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
 // "twice the hold" is a statement about frames, made on the rounded count.
 
-unit! {
-    /// Filter quality factor — how sharply a filter resonates at its cutoff.
-    ///
-    /// `0.707` (1/sqrt2) is the maximally-flat Butterworth response; higher is
-    /// a narrower, more peaked resonance. Must stay above zero: `Q` divides
-    /// into the filter's damping term.
-    pub struct Q(f64): Unit, Ordered, Bounded, Scalable;
-}
+/// Filter quality factor — how sharply a filter resonates at its cutoff.
+///
+/// `0.707` (1/sqrt2) is the maximally-flat Butterworth response; higher is
+/// a narrower, more peaked resonance. Must stay above zero: `Q` divides
+/// into the filter's damping term.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Ordered, Bounded, Scalable, Serde)]
+pub struct Q(f64);
 // NOT `Additive`: two Q values do not sum into a third.
 
 impl Q {
@@ -81,7 +84,7 @@ impl Q {
     pub const BUTTERWORTH: Q = Q(core::f64::consts::FRAC_1_SQRT_2);
 
     /// Constrain above zero, since `Q` divides into the damping term. A NaN stays NaN, where
-    /// a `Ranged` type's `clamped` maps it to the neutral.
+    /// a range-checked type's `clamped` maps it to the neutral.
     #[inline]
     #[must_use]
     pub fn clamped(v: f64) -> Q {
@@ -108,8 +111,8 @@ impl Q {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0))]
 pub struct Resonance(f64);
 
 impl Resonance {
@@ -117,15 +120,17 @@ impl Resonance {
     pub const SELF_OSCILLATION: Resonance = Resonance::MAX;
 }
 
-unit! {
-    /// Pitch offset in semitones. 12 semitones = 1 octave.
-    pub struct Semitones(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable;
-}
+/// Pitch offset in semitones. 12 semitones = 1 octave.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+pub struct Semitones(f64);
 
-unit! {
-    /// Pitch offset in cents. 100 cents = 1 semitone.
-    pub struct Cents(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio;
-}
+/// Pitch offset in cents. 100 cents = 1 semitone.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde)]
+pub struct Cents(f64);
 
 impl Cents {
     /// One semitone.
@@ -184,8 +189,8 @@ impl Cents {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0))]
 pub struct CentsSpan(f64);
 
 // NOT `Additive` and NOT `Scalable`: a difference or a negative factor leaves

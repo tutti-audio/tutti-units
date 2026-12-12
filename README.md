@@ -32,7 +32,7 @@ assert!(Mix::new(1.5).is_none()); // out of range: refused, never clamped
 |---|---|
 | [`tutti-units`](crates/tutti-units) | The unit types and their algebra. `no_std`, no allocation. |
 | [`tutti-param`](crates/tutti-param) | `Param<U>`: a unit-typed value a control thread sets and audio code reads, never locking or allocating; `Stepped` for switches and modes. `no_std` with `alloc`; needs 64-bit atomics. |
-| [`tutti-units-derive`](crates/tutti-units-derive) | `#[derive(Ranged)]`, used through `tutti-units`. |
+| [`tutti-units-derive`](crates/tutti-units-derive) | `#[derive(Unit)]`, used through `tutti-units`. |
 | [`tutti-param-derive`](crates/tutti-param-derive) | `#[derive(Stepped)]`, used through `tutti-param`. |
 
 `tutti-param` depends on `tutti-units`. Add the parent crates; the derive crates come with them.

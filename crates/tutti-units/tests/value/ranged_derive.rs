@@ -1,32 +1,32 @@
-//! `#[derive(Ranged)]` writes the range-checked contract over a predicate, and `new(..).unwrap()`
+//! `#[derive(Unit)]` writes the range-checked contract over a predicate, and `new(..).unwrap()`
 //! is a constant.
 
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{Quantity, Ranged, Unit};
+use tutti_units::{Quantity, Unit};
 
 /// A finite value in `0..=2`.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = ClosedOutOfRange, what = "finite and within 0..=2", valid = |raw| raw >= 0.0 && raw <= 2.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = ClosedOutOfRange, what = "finite and within 0..=2", valid = |raw| raw >= 0.0 && raw <= 2.0))]
 struct Closed(f64);
 
 /// A count of `1..=8`.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = CountOutOfRange, what = "within 1..=8", valid = |k| k >= 1 && k <= 8)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = CountOutOfRange, what = "within 1..=8", valid = |k| k >= 1 && k <= 8))]
 struct Count(u8);
 
 /// A tilt in `-1..=1`, neutral `0`.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0))]
 struct Tilt(f64);
 
 /// A level in `0..=4`, neutral `1`.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = LevelOutOfRange, min = 0.0, max = 4.0, neutral = 1.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = LevelOutOfRange, min = 0.0, max = 4.0, neutral = 1.0))]
 struct Level(f64);
 
 /// A value from `0` to the largest float, neutral `0`.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = BigOutOfRange, min = 0.0, max = f64::MAX, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = BigOutOfRange, min = 0.0, max = f64::MAX, neutral = 0.0))]
 struct Big(f64);
 
 const TWO: Closed = Closed::new(2.0).unwrap();

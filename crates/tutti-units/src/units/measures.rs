@@ -1,25 +1,26 @@
-use super::*;
+use crate::Unit;
 
-unit! {
-    /// How hard a note was struck or released, `0..1`.
-    ///
-    /// Normalized rather than a 7-bit code because MIDI 2.0's field is 16-bit:
-    /// storing `u8` would quantize to 128 steps permanently, and the widening
-    /// back out is not a multiply. Note-on and note-off velocity are the same quantity, which is why one type serves
-    /// both.
-    ///
-    /// **Not an [`Amplitude`]**, despite `0..1` and the temptation. A velocity
-    /// is never multiplied onto a signal: it selects a sample layer, sets an
-    /// envelope's peak, and opens a filter — a synth may be *louder* at low
-    /// velocity if that is how it is programmed. Giving it a gain's algebra
-    /// would license `sample * velocity`, silently turning a soft note into a
-    /// volume dip.
-    ///
-    /// **Not a [`Mix`]**: nothing is being blended, and a crossfade
-    /// position (a linear interpolation's `t`) is meaningless here. **Not a [`Bipolar`]**: that
-    /// is bipolar, and there is no such thing as negative velocity.
-    pub struct Velocity(f64): Unit, Ordered, Bounded;
-}
+/// How hard a note was struck or released, `0..1`.
+///
+/// Normalized rather than a 7-bit code because MIDI 2.0's field is 16-bit:
+/// storing `u8` would quantize to 128 steps permanently, and the widening
+/// back out is not a multiply. Note-on and note-off velocity are the same quantity, which is why one type serves
+/// both.
+///
+/// **Not an [`Amplitude`](crate::Amplitude)**, despite `0..1` and the temptation. A velocity
+/// is never multiplied onto a signal: it selects a sample layer, sets an
+/// envelope's peak, and opens a filter — a synth may be *louder* at low
+/// velocity if that is how it is programmed. Giving it a gain's algebra
+/// would license `sample * velocity`, silently turning a soft note into a
+/// volume dip.
+///
+/// **Not a [`Mix`](crate::Mix)**: nothing is being blended, and a crossfade
+/// position (a linear interpolation's `t`) is meaningless here. **Not a [`Bipolar`](crate::Bipolar)**: that
+/// is bipolar, and there is no such thing as negative velocity.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Ordered, Bounded, Serde)]
+pub struct Velocity(f64);
 // NOT `Scalable`: `velocity * 0.5` reads as "half as loud", which is
 // exactly the amplitude confusion this type exists to prevent — the mapping
 // from velocity to loudness is the instrument's, not arithmetic's. Scaling a
@@ -35,7 +36,7 @@ impl Velocity {
     /// controller sending no velocity data should be treated as.
     pub const CENTER: Velocity = Velocity(0.5);
 
-    /// Constrain into `0..=1`. A NaN stays NaN, where a `Ranged` type's `clamped` maps it to
+    /// Constrain into `0..=1`. A NaN stays NaN, where a range-checked type's `clamped` maps it to
     /// the neutral.
     #[inline]
     #[must_use]

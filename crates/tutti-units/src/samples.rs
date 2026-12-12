@@ -11,56 +11,61 @@
 //! in the derives: `Eq + Ord + Hash`, which counts need for map keys and
 //! `max()`, and which the float units cannot have.
 //!
-//! Like every `unit!` type it has no `From<usize>` and no `From<Samples> for
+//! Like every `#[derive(Unit)]` type it has no `From<usize>` and no `From<Samples> for
 //! usize`: a bare count becomes frames with `new` and leaves with `get`,
 //! named at the call site.
 
-// Serde `transparent`, which `unit!` gives every quantity: a `Samples` is `512`
+use crate::Unit;
+
+// Serde `transparent`, which a count's derive list gives it: a `Samples` is `512`
 // on the wire, not `[512]`, the same form as a bare `usize`, so two programs built
 // at different versions still agree.
-unit! {
-    /// A count of audio frames: reported latency, compensation delay, ring length,
-    /// and every count of frames crossing an input or output.
-    ///
-    /// "Samples" in the *sample-frame* sense — one tick of the clock, however many
-    /// channels wide — which is how `Seconds::to_samples` uses it. It is **never** a
-    /// count of interleaved samples; that quantity is a slice length, which a caller
-    /// derives from a frame count and a channel count.
-    ///
-    /// Three operators are left out, each a `compile_fail` example:
-    ///
-    /// `Samples - Samples`: an unsigned count has no safe `-`. A plain one wraps to
-    /// ~1.8e19 in release (a buffer size that reads off the end of the world); a
-    /// saturating one silently returns zero and hides the ordering bug that
-    /// produced it. The three real uses are named instead:
-    /// [`align_to`](Samples::align_to), [`saturating_sub`](Samples::saturating_sub)
-    /// and [`checked_sub`](Samples::checked_sub).
-    ///
-    /// ```compile_fail,E0369
-    /// use tutti_units::Samples;
-    /// let _ = Samples::new(512) - Samples::new(32);
-    /// ```
-    ///
-    /// `Samples * Samples`: frames squared is not a quantity.
-    ///
-    /// ```compile_fail,E0308
-    /// use tutti_units::Samples;
-    /// let _ = Samples::new(512) * Samples::new(2);
-    /// ```
-    ///
-    /// `Samples + usize`: the bare operand could be a count, an index or a channel
-    /// number; the caller says `Samples::new(n)`.
-    ///
-    /// ```compile_fail,E0308
-    /// use tutti_units::Samples;
-    /// let _ = Samples::new(512) + 32usize;
-    /// ```
-    ///
-    /// Integer by construction. Distinct from `SamplePosition`, which is an `f64`
-    /// *position* within a wave that may be fractional so interpolating readers can
-    /// address between two integer sample indices.
-    pub struct Samples(usize): Display, Counted, Saturating;
-}
+/// A count of audio frames: reported latency, compensation delay, ring length,
+/// and every count of frames crossing an input or output.
+///
+/// "Samples" in the *sample-frame* sense — one tick of the clock, however many
+/// channels wide — which is how `Seconds::to_samples` uses it. It is **never** a
+/// count of interleaved samples; that quantity is a slice length, which a caller
+/// derives from a frame count and a channel count.
+///
+/// Three operators are left out, each a `compile_fail` example:
+///
+/// `Samples - Samples`: an unsigned count has no safe `-`. A plain one wraps to
+/// ~1.8e19 in release (a buffer size that reads off the end of the world); a
+/// saturating one silently returns zero and hides the ordering bug that
+/// produced it. The three real uses are named instead:
+/// [`align_to`](Samples::align_to), [`saturating_sub`](Samples::saturating_sub)
+/// and [`checked_sub`](Samples::checked_sub).
+///
+/// ```compile_fail,E0369
+/// use tutti_units::Samples;
+/// let _ = Samples::new(512) - Samples::new(32);
+/// ```
+///
+/// `Samples * Samples`: frames squared is not a quantity.
+///
+/// ```compile_fail,E0308
+/// use tutti_units::Samples;
+/// let _ = Samples::new(512) * Samples::new(2);
+/// ```
+///
+/// `Samples + usize`: the bare operand could be a count, an index or a channel
+/// number; the caller says `Samples::new(n)`.
+///
+/// ```compile_fail,E0308
+/// use tutti_units::Samples;
+/// let _ = Samples::new(512) + 32usize;
+/// ```
+///
+/// Integer by construction. Distinct from `SamplePosition`, which is an `f64`
+/// *position* within a wave that may be fractional so interpolating readers can
+/// address between two integer sample indices.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted, Saturating)]
+pub struct Samples(usize);
 
 impl Samples {
     /// Returns the delay needed so a signal arriving at `self` lines up with

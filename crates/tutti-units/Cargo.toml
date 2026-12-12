@@ -25,7 +25,7 @@ serde = ["dep:serde"]
 # depend on the platform's C math library.
 libm = "0.2.15"
 serde = { version = "1", optional = true, default-features = false, features = ["derive"] }
-# `#[derive(Ranged)]`, re-exported, and used by this crate's own range-checked types.
+# `#[derive(Unit)]`, re-exported, and used by every unit type of this crate.
 tutti-units-derive = { version = "0.1.0", path = "../tutti-units-derive" }
 # The counts and the float units are stored in an atomic word: this crate implements
 # the traits that say how (`Count`, `AtomicWord`) for its own types.

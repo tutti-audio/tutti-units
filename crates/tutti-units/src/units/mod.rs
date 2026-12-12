@@ -10,7 +10,7 @@
 //!
 //! # Some units are labels, some are checked
 //!
-//! A `unit!` type is a name on a float, not a validated value: `Velocity::new(-3.0)`
+//! A float unit is a name on a float, not a validated value: `Velocity::new(-3.0)`
 //! builds. The range such a type documents is what its named constructors and
 //! methods produce (`clamped`, `wrapped`, `wrap`), not what a value built
 //! with `new` holds. The range-checked units (`new` returns an `Option`) are
@@ -22,7 +22,7 @@
 //! # Non-finite input
 //!
 //! One rule for every `clamped` (`Velocity`, `CompressionRatio` and `Q`, the units
-//! `unit!` builds): a NaN comes out as
+//! `#[derive(Unit)]` writes over an `f64`): a NaN comes out as
 //! NaN, and an infinity saturates at the bound on its side (an unbounded side stays
 //! infinite). A constructor never invents a finite value for a NaN, so a caller that guards
 //! non-finite values downstream, by holding the last good one, still sees the
@@ -49,20 +49,15 @@
 //!
 //! # Defining a unit
 //!
-//! Every unit is one `unit!` call (`macros.rs`). The raw type decides the
-//! derives and serde; the ability list decides the algebra, with
-//! one arm per ability name in `macros.rs`.
+//! Every unit is a struct with `#[derive(Unit)]`: the struct lists its own derives, and
+//! the `#[unit(..)]` ability list decides the algebra, with one ability per name in the
+//! derive's documentation.
 //!
 //! # Controls and readings are different types
 //!
 //! [`Bipolar`], [`Pan`], [`Balance`] and [`Mix`] are values a user *sets*. A value a meter
 //! *measures* is a different quantity even when the ranges coincide, and swapping a reading
 //! for a control is otherwise silent. [`Q`] and [`Resonance`] split on the same line.
-
-use crate::Ranged;
-
-#[macro_use]
-mod macros;
 
 mod amounts;
 mod angles;
@@ -125,7 +120,7 @@ pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
 }
 
 /// A value read as an `f64`: what crosses into data with
-/// [`Real::from_unit`](crate::Real::from_unit). Every [`Unit`] is one, and so is a `Ranged`
+/// [`Real::from_unit`](crate::Real::from_unit). Every [`Unit`] is one, and so is a range-checked
 /// type over `f64`. Counts and positions (integer raws) are not.
 ///
 /// A concrete type's inherent `get` is the same function; this method is for generic code.

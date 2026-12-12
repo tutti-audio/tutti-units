@@ -1,4 +1,5 @@
 use super::*;
+use crate::Unit;
 
 // ── Dimensionless amounts ───────────────────────────────────────────────────
 //
@@ -43,8 +44,8 @@ use super::*;
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0))]
 pub struct Mix(f64);
 // NOT `Scalable` / `Additive`: see the type doc. Two blends
 // summing to 1.4 is off the end of the crossfade.
@@ -75,8 +76,8 @@ impl Mix {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0))]
 pub struct Pan(f64);
 // NOT `Scalable`: half of a pan position is not a pan position — the
 // same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
@@ -102,8 +103,8 @@ impl Pan {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0))]
 pub struct Balance(f64);
 // NOT `Scalable` / `Additive`: a position on a segment, as `Pan` is; half a
 // balance is not a balance, and two do not sum.
@@ -141,8 +142,8 @@ impl Balance {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0))]
 pub struct Feedback(f64);
 
 impl Feedback {
@@ -196,8 +197,8 @@ impl Feedback {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0))]
 pub struct Bipolar(f64);
 
 // NOT `Additive` and NOT `Scalable`: a sum or a scaled amount can leave
@@ -205,15 +206,16 @@ pub struct Bipolar(f64);
 // `clamped`, where saturating is meant).
 impl Bipolar {}
 
-unit! {
-    /// Waveshaper drive — how hard a signal is pushed into a nonlinearity.
-    ///
-    /// Distinct from [`Amplitude`] despite sharing its `[0, inf)` range,
-    /// because it is **not a multiplier on the signal**: it selects or
-    /// parameterizes a shaping curve. Typing it as a gain would license
-    /// `sample * drive`, which is meaningless for a curve selector.
-    pub struct Drive(f64): Unit, Ordered, Bounded;
-}
+/// Waveshaper drive — how hard a signal is pushed into a nonlinearity.
+///
+/// Distinct from [`Amplitude`] despite sharing its `[0, inf)` range,
+/// because it is **not a multiplier on the signal**: it selects or
+/// parameterizes a shaping curve. Typing it as a gain would license
+/// `sample * drive`, which is meaningless for a curve selector.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Ordered, Bounded, Serde)]
+pub struct Drive(f64);
 // NOT `Scalable`: "twice the drive" is not twice anything — the curve's
 // response is nonlinear by construction.
 // NOT `Additive`: two drives do not sum.
@@ -232,8 +234,8 @@ impl Drive {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0))]
 pub struct Spread(f64);
 
 impl Spread {
@@ -258,8 +260,8 @@ impl Spread {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0))]
 pub struct StereoWidth(f64);
 
 impl StereoWidth {
@@ -282,8 +284,8 @@ impl StereoWidth {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0))]
 pub struct BitDepth(f64);
 // NOT `Additive`: two word lengths do not sum into a third; the bits a quantizer
 // keeps are chosen, not accumulated.

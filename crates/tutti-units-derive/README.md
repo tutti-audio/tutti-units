@@ -4,18 +4,18 @@
 [![docs.rs](https://docs.rs/tutti-units-derive/badge.svg)](https://docs.rs/tutti-units-derive)
 [![license](https://img.shields.io/crates/l/tutti-units-derive.svg)](#license)
 
-`#[derive(Ranged)]` for a range-checked value type: a one-field tuple struct whose `new` refuses a raw it cannot hold instead of clamping. It writes `new`, `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the error type that carries the refused raw. For a closed `f64` interval it also writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
+`#[derive(Unit)]` for a unit of measure: a one-field tuple struct whose `#[unit(..)]` lists the algebra it has and nothing more. An `f64` quantity gets `new`, `get`, `Quantity`, `Unit` and `Display`, and each ability it names (`Ordered`, `Bounded`, `Additive`, `Signed`, `Scalable`, `Ratio`, `Modular`, `Affine(Dur)`, `Default`, `Serde`, `Atomic`). An integer count gets `Display` and `Counted`, `Saturating` and `Atomic` where it lists them. With `range(..)` it is a range-checked value type instead: `new` refuses a raw it cannot hold instead of clamping, and the derive writes `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the error type that carries the refused raw. For a closed `f64` interval it also writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
 
-Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports the derive, and do not depend on this crate directly: the code it writes names `::tutti_units`, so the deriving crate needs only `tutti-units`. A shape it cannot write (an enum, a generic type, a public field, a missing attribute) is a compile error that names the type and the reason.
+Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports the derive, and do not depend on this crate directly: the code it writes names `::tutti_units`, so the deriving crate needs only `tutti-units`. A shape it cannot write (an enum, a generic type, a public field, an unknown ability, an ability that does not fit the raw) is a compile error that names the type and the reason.
 
 ## Example
 
 ```rust
-use tutti_units::{Ranged, Unit};
+use tutti_units::Unit;
 
 /// A tilt, `-1..=1`.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0))]
 pub struct Tilt(f64);
 
 assert_eq!(Tilt::new(2.0), None); // refused, never clamped
@@ -24,9 +24,16 @@ assert_eq!(Tilt::new(0.5).unwrap().get(), 0.5);
 // `Unit::from_raw` saturates: a NaN reads the neutral, an infinity the nearer end.
 assert_eq!(Tilt::from_raw(f64::NAN), Tilt::default());
 assert_eq!(Tilt::from_raw(f64::INFINITY), Tilt::MAX);
+
+/// Frequency in Hertz.
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio)]
+pub struct Cycles(f64);
+
+assert_eq!(Cycles::new(440.0) / Cycles::new(220.0), 2.0);
 ```
 
-See the [documentation](https://docs.rs/tutti-units) of the re-export for every form of the attribute.
+See the [documentation](https://docs.rs/tutti-units) of the re-export for the whole attribute grammar.
 
 Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.
 

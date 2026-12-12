@@ -1,4 +1,5 @@
 use super::*;
+use crate::Unit;
 
 // ── Angles ──────────────────────────────────────────────────────────────────
 //
@@ -13,17 +14,18 @@ use super::*;
 // saturating clamp on a wrapping coordinate, or a smoother that sweeps 340
 // degrees to travel 20. Every omission below has its replacement written.
 
-unit! {
-    /// A bearing on the horizontal circle, in degrees. 0 = front, positive =
-    /// counter-clockwise, canonical range `-180..180`.
-    ///
-    /// A *wrapping* coordinate. There is no ordering (`Azimuth::new(170) <
-    /// Azimuth::new(-170)` is a meaningless question — they are 20 degrees apart)
-    /// and no `clamp` (constraining a bearing to a range is what
-    /// [`wrap`](Self::wrap) does correctly and what a saturating clamp does
-    /// wrongly). Displacements are [`ArcDegrees`].
-    pub struct Azimuth(f64): Unit, Default, Signed;
-}
+/// A bearing on the horizontal circle, in degrees. 0 = front, positive =
+/// counter-clockwise, canonical range `-180..180`.
+///
+/// A *wrapping* coordinate. There is no ordering (`Azimuth::new(170) <
+/// Azimuth::new(-170)` is a meaningless question — they are 20 degrees apart)
+/// and no `clamp` (constraining a bearing to a range is what
+/// [`wrap`](Self::wrap) does correctly and what a saturating clamp does
+/// wrongly). Displacements are [`ArcDegrees`].
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Signed, Serde)]
+pub struct Azimuth(f64);
 // `Neg` is meaningful — mirroring a bearing across the front axis, which is how
 // a left/right flip is expressed. Everything else is a named method:
 // ordering and `clamp` are traps on a circle (see the type doc), and `+`/`-`
@@ -91,8 +93,8 @@ impl Azimuth {
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0))]
 pub struct Elevation(f64);
 // NOT `Additive`: `Elevation + Elevation` is a position sum with no
 // origin, and it would also bypass the pole clamp. `Elevation::clamped(elevation.get() + arc.get())` is the addition.
@@ -134,16 +136,17 @@ impl Elevation {
     }
 }
 
-unit! {
-    /// A signed angular *displacement* in degrees — the difference between two
-    /// angles, not an angle itself.
-    ///
-    /// The partner to [`Azimuth`] and [`Elevation`]: those name where something
-    /// is, this names how far to turn. Being a displacement, it has the full
-    /// algebra its positions cannot have — two rotations compose, and a
-    /// rotation scales.
-    pub struct ArcDegrees(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable;
-}
+/// A signed angular *displacement* in degrees — the difference between two
+/// angles, not an angle itself.
+///
+/// The partner to [`Azimuth`] and [`Elevation`]: those name where something
+/// is, this names how far to turn. Being a displacement, it has the full
+/// algebra its positions cannot have — two rotations compose, and a
+/// rotation scales.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+pub struct ArcDegrees(f64);
 // Deliberately NOT `Affine(ArcDegrees)`, though the pair looks
 // exactly like `Beat`/`BeatDuration` and the ability would expand cleanly. The
 // generated `+` and `-` are plain float arithmetic with no wrap, which is the
@@ -168,17 +171,18 @@ unit! {
 // consumer assumes, and the consumers do not check — a reverse-rate LFO or a
 // negative phase offset reads off the front of a shape table.
 
-unit! {
-    /// Oscillator phase in *turns*: `0.0` starts a cycle, `1.0` completes it.
-    ///
-    /// Always in `[0, 1)` — [`wrapped`](Self::wrapped) is the only constructor
-    /// that can be trusted with arbitrary input, and it is the only wrap this
-    /// type performs.
-    ///
-    /// Turns rather than radians because that is what a shape table is indexed
-    /// by; [`to_radians`](Self::to_radians) converts at the trig call.
-    pub struct Phase(f64): Unit, Default, Ordered;
-}
+/// Oscillator phase in *turns*: `0.0` starts a cycle, `1.0` completes it.
+///
+/// Always in `[0, 1)` — [`wrapped`](Self::wrapped) is the only constructor
+/// that can be trusted with arbitrary input, and it is the only wrap this
+/// type performs.
+///
+/// Turns rather than radians because that is what a shape table is indexed
+/// by; [`to_radians`](Self::to_radians) converts at the trig call.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Serde)]
+pub struct Phase(f64);
 // NOT `Bounded`: clamping a phase is never the right answer — a phase
 // past the end of a cycle belongs at the *start* of the next one, not pinned to
 // 0.999. `wrapped` is the constraint.
@@ -251,14 +255,15 @@ impl Phase {
     }
 }
 
-unit! {
-    /// A per-sample phase step, in turns. The displacement partner to
-    /// [`Phase`].
-    ///
-    /// Signed: a negative increment runs a modulator backwards, which is
-    /// exactly the case a sign-preserving `%` or `.fract()` wrap gets wrong.
-    pub struct PhaseIncrement(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable;
-}
+/// A per-sample phase step, in turns. The displacement partner to
+/// [`Phase`].
+///
+/// Signed: a negative increment runs a modulator backwards, which is
+/// exactly the case a sign-preserving `%` or `.fract()` wrap gets wrong.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+pub struct PhaseIncrement(f64);
 // Deliberately NOT `Affine(PhaseIncrement)`, for the same reason
 // `Azimuth` declines it: the generated `+` does not wrap, and an unwrapped
 // phase is the bug. `wrapping_add` is the wrapping form.
@@ -365,15 +370,16 @@ impl From<PhaseIncrement> for PhaseStep {
     }
 }
 
-unit! {
-    /// An angle in radians — the argument `sin`/`cos` actually take.
-    ///
-    /// Distinct from [`Phase`] (turns) and [`Azimuth`] (degrees) because all
-    /// three are bare `f64` at the call site, and feeding one where another is
-    /// expected is silent: the oscillator keeps running, just at the wrong
-    /// rate. It sounds like detuning, not like a bug.
-    pub struct Radians(f64): Unit, Default, Additive, Signed, Scalable;
-}
+/// An angle in radians — the argument `sin`/`cos` actually take.
+///
+/// Distinct from [`Phase`] (turns) and [`Azimuth`] (degrees) because all
+/// three are bare `f64` at the call site, and feeding one where another is
+/// expected is silent: the oscillator keeps running, just at the wrong
+/// rate. It sounds like detuning, not like a bug.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Additive, Signed, Scalable, Serde)]
+pub struct Radians(f64);
 // NOT `Ordered` / `Bounded`, for the reason `Azimuth` gives: a
 // circle has no ends, so `Radians(6.2) < Radians(0.1)` is false while the two
 // are a tenth of a turn apart, and `clamp` saturates a coordinate that should

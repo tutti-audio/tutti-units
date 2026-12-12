@@ -20,8 +20,8 @@
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0))]
 pub struct Metres(f64);
 
 /// A speed in metres per second: finite and above zero. It is the speed of
@@ -40,11 +40,11 @@ pub struct Metres(f64);
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX))]
 pub struct Speed(f64);
 
-use crate::{Ranged, Seconds};
+use crate::{Seconds, Unit};
 
 // Deliberately absent, and the omissions are load-bearing:
 //

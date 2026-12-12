@@ -1,6 +1,7 @@
 // A fractional length in frames.
 
 use super::*;
+use crate::Unit;
 
 /// A non-integer length in frames: a delay time, a delay line's length, an
 /// all-pass's delay.
@@ -30,8 +31,8 @@ use super::*;
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0))]
 pub struct SampleSpan(f64);
 
 // NOT `Sub`, `Neg`, `Mul<f64>`, `Div<f64>`: each can leave the range. The

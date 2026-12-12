@@ -1,17 +1,15 @@
-//! `#[derive(Ranged)]`.
+//! The range-checked form of `#[derive(Unit)]`: `#[unit(range(..))]`.
 
 use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::{ToTokens, quote};
+use syn::meta::ParseNestedMeta;
 use syn::parse::ParseStream;
-use syn::{
-    Data, DeriveInput, Expr, Fields, Ident, LitFloat, LitInt, LitStr, Token, Type, Visibility,
-    spanned::Spanned,
-};
+use syn::{Expr, Ident, LitFloat, LitInt, LitStr, Token, Type, spanned::Spanned};
 
-use crate::units_crate;
+use crate::{unit::Target, units_crate};
 
 /// The primitive integers whose error type is `Eq`, with their widths.
-const INTEGERS: [(&str, u32); 12] = [
+pub(crate) const INTEGERS: [(&str, u32); 12] = [
     ("u8", 8),
     ("u16", 16),
     ("u32", 32),
@@ -88,14 +86,14 @@ impl Bound {
     }
 }
 
-/// `#[ranged(error = Err, ..)]`, read.
-struct Attr {
+/// `range(error = Err, ..)`, read.
+pub(crate) struct RangeAttr {
     error: Ident,
     range: Range,
 }
 
-fn refusal(span: impl Spanned, ty: &Ident, why: &str) -> syn::Error {
-    syn::Error::new(span.span(), format!("`{ty}` cannot derive Ranged: {why}"))
+pub(crate) fn refusal(span: impl Spanned, ty: &Ident, why: &str) -> syn::Error {
+    syn::Error::new(span.span(), format!("`{ty}` cannot derive Unit: {why}"))
 }
 
 /// `|raw| expr`: the predicate's one binding and its body.
@@ -106,65 +104,58 @@ fn closure(input: ParseStream) -> syn::Result<(Ident, Expr)> {
     Ok((raw, input.parse::<Expr>()?))
 }
 
-fn attr_of(input: &DeriveInput) -> syn::Result<Attr> {
-    let ty = &input.ident;
-    let mut attrs = input.attrs.iter().filter(|a| a.path().is_ident("ranged"));
-    let (Some(attr), None) = (attrs.next(), attrs.next()) else {
-        return Err(refusal(
-            ty,
-            ty,
-            "it needs exactly one `#[ranged(error = Name, what = \"..\", valid = |raw| ..)]` or `#[ranged(error = Name, bits = W)]`",
-        ));
-    };
+/// Reads the keys inside `range(..)`: the error's name and one of the three range forms.
+pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr> {
+    let span = meta.path.span();
     let (mut error, mut what, mut valid, mut bits) = (None, None, None, None);
     let (mut min, mut max, mut neutral) = (None, None, None);
-    attr.parse_nested_meta(|meta| {
+    meta.parse_nested_meta(|key| {
         let once = |taken: bool| {
             if taken {
-                Err(meta.error("each `ranged` key is given once"))
+                Err(key.error("each `range` key is given once"))
             } else {
                 Ok(())
             }
         };
-        if meta.path.is_ident("error") {
+        if key.path.is_ident("error") {
             once(error.is_some())?;
-            error = Some(meta.value()?.parse::<Ident>()?);
-        } else if meta.path.is_ident("what") {
+            error = Some(key.value()?.parse::<Ident>()?);
+        } else if key.path.is_ident("what") {
             once(what.is_some())?;
-            what = Some(meta.value()?.parse::<LitStr>()?);
-        } else if meta.path.is_ident("valid") {
+            what = Some(key.value()?.parse::<LitStr>()?);
+        } else if key.path.is_ident("valid") {
             once(valid.is_some())?;
-            valid = Some(closure(meta.value()?)?);
-        } else if meta.path.is_ident("bits") {
+            valid = Some(closure(key.value()?)?);
+        } else if key.path.is_ident("bits") {
             once(bits.is_some())?;
-            bits = Some(meta.value()?.parse::<LitInt>()?);
-        } else if meta.path.is_ident("min") {
+            bits = Some(key.value()?.parse::<LitInt>()?);
+        } else if key.path.is_ident("min") {
             once(min.is_some())?;
-            min = Some(Bound::parse(meta.value()?)?);
-        } else if meta.path.is_ident("max") {
+            min = Some(Bound::parse(key.value()?)?);
+        } else if key.path.is_ident("max") {
             once(max.is_some())?;
-            max = Some(Bound::parse(meta.value()?)?);
-        } else if meta.path.is_ident("neutral") {
+            max = Some(Bound::parse(key.value()?)?);
+        } else if key.path.is_ident("neutral") {
             once(neutral.is_some())?;
-            neutral = Some(Bound::parse(meta.value()?)?);
+            neutral = Some(Bound::parse(key.value()?)?);
         } else {
             return Err(
-                meta.error("expected `error`, `what`, `valid`, `bits`, `min`, `max` or `neutral`")
+                key.error("expected `error`, `what`, `valid`, `bits`, `min`, `max` or `neutral`")
             );
         }
         Ok(())
     })?;
     let Some(error) = error else {
         return Err(refusal(
-            attr,
+            span,
             ty,
-            "`#[ranged(error = Name)]` names its error type",
+            "`range(error = Name, ..)` names its error type",
         ));
     };
     let range = match (what, valid, bits, min, max, neutral) {
         (None, None, None, Some(min), Some(max), Some(neutral)) => {
             if !(min.value <= neutral.value && neutral.value <= max.value) {
-                return Err(refusal(attr, ty, "`neutral` lies within `min..=max`"));
+                return Err(refusal(span, ty, "`neutral` lies within `min..=max`"));
             }
             Range::Interval { min, max, neutral }
         }
@@ -177,14 +168,14 @@ fn attr_of(input: &DeriveInput) -> syn::Result<Attr> {
             (None, None, Some(width)) => Range::Bits(width),
             (_, _, Some(_)) => {
                 return Err(refusal(
-                    attr,
+                    span,
                     ty,
                     "`bits` states the range: it takes no `what` or `valid`",
                 ));
             }
             _ => {
                 return Err(refusal(
-                    attr,
+                    span,
                     ty,
                     "the range is `what = \"..\", valid = |raw| ..` together, or `bits = W`",
                 ));
@@ -192,47 +183,17 @@ fn attr_of(input: &DeriveInput) -> syn::Result<Attr> {
         },
         _ => {
             return Err(refusal(
-                attr,
+                span,
                 ty,
                 "the literal range is `min`, `max` and `neutral` together, and no other range key",
             ));
         }
     };
-    Ok(Attr { error, range })
-}
-
-/// The one private field's type of a non-generic tuple struct.
-fn raw_of(input: &DeriveInput) -> syn::Result<&Type> {
-    let ty = &input.ident;
-    let Data::Struct(data) = &input.data else {
-        return Err(refusal(ty, ty, "only a struct holds a raw value"));
-    };
-    if !input.generics.params.is_empty() {
-        return Err(refusal(
-            input.generics.span(),
-            ty,
-            "a generic type has no one raw value",
-        ));
-    }
-    let Fields::Unnamed(fields) = &data.fields else {
-        return Err(refusal(ty, ty, "it is a tuple struct `Name(Raw)`"));
-    };
-    let mut fields = fields.unnamed.iter();
-    let (Some(field), None) = (fields.next(), fields.next()) else {
-        return Err(refusal(ty, ty, "it holds exactly one raw field"));
-    };
-    if !matches!(field.vis, Visibility::Inherited) {
-        return Err(refusal(
-            &field.vis,
-            ty,
-            "its field is private: a public one lets a refused raw in",
-        ));
-    }
-    Ok(&field.ty)
+    Ok(RangeAttr { error, range })
 }
 
 /// The primitive a raw type is named by, when it is one identifier.
-fn primitive(raw: &Type) -> Option<String> {
+pub(crate) fn primitive(raw: &Type) -> Option<String> {
     let Type::Path(path) = raw else { return None };
     path.path
         .get_ident()
@@ -240,11 +201,8 @@ fn primitive(raw: &Type) -> Option<String> {
         .map(Ident::to_string)
 }
 
-pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
-    let input: DeriveInput = syn::parse2(input)?;
-    let ty = &input.ident;
-    let raw = raw_of(&input)?;
-    let attr = attr_of(&input)?;
+pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStream2> {
+    let Target { ty, raw, vis } = *target;
     let name = primitive(raw);
     let integer = name
         .as_deref()
@@ -299,7 +257,6 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
         }
     };
     let eq = (integer.is_some() || width.is_some()).then(|| quote!(Eq,));
-    let vis = &input.vis;
     let new_doc = format!("The value, or `None` unless the raw is {what}. Never clamps.");
     let err_doc = format!("A raw value that is not {what}.");
     // `raw + 0.0` holds -0.0 as +0.0 and leaves every other float as it is.

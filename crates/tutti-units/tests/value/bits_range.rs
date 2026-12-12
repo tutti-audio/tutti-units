@@ -1,17 +1,17 @@
-//! A `#[derive(Ranged)]` type declared `bits = W` keeps the range-checked contract
+//! A `#[derive(Unit)]` type declared `bits = W` keeps the range-checked contract
 //! over `0..=(1 << width) - 1`, and adds `MAX` and `masked`.
 
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::Ranged;
+use tutti_units::Unit;
 
 /// A 7-bit field.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = SevenOutOfRange, bits = 7)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = SevenOutOfRange, bits = 7))]
 pub struct Seven(u8);
 
 /// A 28-bit field.
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TwentyEightOutOfRange, bits = 28)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TwentyEightOutOfRange, bits = 28))]
 pub struct TwentyEight(u32);
 
 /// The range is the width's bits all clear to all set.

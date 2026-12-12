@@ -1,0 +1,65 @@
+//! `#[unit(..)]`, read: the abilities a unit lists and its `range(..)`.
+
+use proc_macro2::Span;
+use syn::{DeriveInput, Ident, parenthesized, spanned::Spanned};
+
+use crate::abilities::{Ability, NAMES};
+use crate::range::{self, RangeAttr, refusal};
+
+/// What `#[unit(..)]` states.
+pub(crate) struct Spec {
+    /// The abilities in the order they are listed, each with where it is written.
+    pub(crate) abilities: Vec<(Ability, Span)>,
+    pub(crate) range: Option<RangeAttr>,
+}
+
+pub(crate) fn parse(input: &DeriveInput) -> syn::Result<Spec> {
+    let ty = &input.ident;
+    let mut attrs = input.attrs.iter().filter(|a| a.path().is_ident("unit"));
+    let mut spec = Spec {
+        abilities: Vec::new(),
+        range: None,
+    };
+    let Some(attr) = attrs.next() else {
+        return Ok(spec);
+    };
+    if let Some(again) = attrs.next() {
+        return Err(refusal(again, ty, "`#[unit(..)]` is written once"));
+    }
+    attr.parse_nested_meta(|meta| {
+        let Some(name) = meta.path.get_ident().map(Ident::to_string) else {
+            return Err(refusal(meta.path.span(), ty, "expected an ability name or `range(..)`"));
+        };
+        if name == "range" {
+            if spec.range.is_some() {
+                return Err(refusal(meta.path.span(), ty, "`range(..)` is given once"));
+            }
+            spec.range = Some(range::parse(&meta, ty)?);
+            return Ok(());
+        }
+        let argument = if meta.input.peek(syn::token::Paren) {
+            let content;
+            parenthesized!(content in meta.input);
+            Some(content.parse::<Ident>()?)
+        } else {
+            None
+        };
+        let Some(ability) = Ability::named(&name, argument) else {
+            return Err(refusal(
+                meta.path.span(),
+                ty,
+                &format!("`{name}` is not an ability (or takes the wrong argument): `range(..)` or one of {NAMES}"),
+            ));
+        };
+        if spec.abilities.iter().any(|(had, _)| had.name() == ability.name()) {
+            return Err(refusal(
+                meta.path.span(),
+                ty,
+                &format!("`{name}` is listed once"),
+            ));
+        }
+        spec.abilities.push((ability, meta.path.span()));
+        Ok(())
+    })?;
+    Ok(spec)
+}

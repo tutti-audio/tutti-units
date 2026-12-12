@@ -29,42 +29,62 @@
 //! let _ = Chunks::new(1) + Chunks::new(1);
 //! ```
 
-unit! {
-    /// A count of audio blocks: how many of a processor's process calls
-    /// something happened to.
-    pub struct Blocks(u64): Display, Counted, Saturating;
-}
+use crate::Unit;
 
-unit! {
-    /// A count of calls: how many calls something happened to.
-    pub struct Calls(u64): Display, Counted, Saturating;
-}
+/// A count of audio blocks: how many of a processor's process calls
+/// something happened to.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted, Saturating)]
+pub struct Blocks(u64);
 
-unit! {
-    /// A count of transfer chunks: how many chunks of a pipelined transfer
-    /// something happened to.
-    pub struct Chunks(u64): Display, Counted;
-}
+/// A count of calls: how many calls something happened to.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted, Saturating)]
+pub struct Calls(u64);
 
-unit! {
-    /// A count of MIDI messages: how many messages something happened to (a
-    /// message that cannot be translated for a map entry).
-    pub struct Messages(u64): Display, Counted, Saturating;
-}
+/// A count of transfer chunks: how many chunks of a pipelined transfer
+/// something happened to.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted)]
+pub struct Chunks(u64);
 
-unit! {
-    /// A count of refused events a processor later wrote (a note-off sent again).
-    /// Subtracted from the refusals to give what never arrived, so it is no
-    /// [`Losses`](crate::Losses): a loss count would add it to them.
-    pub struct Recoveries(u64): Display, Counted, Saturating;
-}
+/// A count of MIDI messages: how many messages something happened to (a
+/// message that cannot be translated for a map entry).
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted, Saturating)]
+pub struct Messages(u64);
 
-unit! {
-    /// A count of re-anchors: how many times a MIDI input's clock map was set
-    /// again on a reading instead of following it (a reading too far off the
-    /// prediction, or one the map refused and was rebuilt on).
-    pub struct Resyncs(u64): Display, Counted;
-}
+/// A count of refused events a processor later wrote (a note-off sent again).
+/// Subtracted from the refusals to give what never arrived, so it is no
+/// [`Losses`](crate::Losses): a loss count would add it to them.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted, Saturating)]
+pub struct Recoveries(u64);
+
+/// A count of re-anchors: how many times a MIDI input's clock map was set
+/// again on a reading instead of following it (a reading too far off the
+/// prediction, or one the map refused and was rebuilt on).
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted)]
+pub struct Resyncs(u64);
 
 impl Chunks {
     /// Returns the chunks counted since `earlier`, a reading of the same

@@ -1,13 +1,13 @@
 use quote::quote;
 
-use crate::ranged;
+use crate::unit;
 
 fn ranged_out(input: proc_macro2::TokenStream) -> String {
-    ranged::expand(input).expect("expands").to_string()
+    unit::expand(input).expect("expands").to_string()
 }
 
 fn ranged_refusal(input: proc_macro2::TokenStream) -> String {
-    ranged::expand(input).expect_err("refused").to_string()
+    unit::expand(input).expect_err("refused").to_string()
 }
 
 /// An integer raw's error is `Eq`; an `f64` or a unit raw's is not.
@@ -15,7 +15,7 @@ fn ranged_refusal(input: proc_macro2::TokenStream) -> String {
 fn a_ranged_error_is_eq_only_for_an_integer_raw() {
     let eq = |raw: proc_macro2::TokenStream| {
         ranged_out(quote! {
-            #[ranged(error = E, what = "small", valid = |raw| raw.get() < 4)]
+            #[unit(range(error = E, what = "small", valid = |raw| raw.get() < 4))]
             struct S(#raw);
         })
         .contains("PartialEq , Eq ,")
@@ -29,7 +29,7 @@ fn a_ranged_error_is_eq_only_for_an_integer_raw() {
 fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
     let out = |raw: proc_macro2::TokenStream, flag: proc_macro2::TokenStream| {
         ranged_out(quote! {
-            #[ranged(error = E, what = "positive", valid = |raw| raw > 0 #flag)]
+            #[unit(range(error = E, what = "positive", valid = |raw| raw > 0 #flag))]
             struct S(#raw);
         })
         .contains("Quantity for S")
@@ -37,7 +37,7 @@ fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
     assert!(out(quote!(f64), quote!()));
     assert!(!out(quote!(u8), quote!()) && !out(quote!(Db), quote!()));
     let interval = ranged_out(quote! {
-        #[ranged(error = E, min = 0.0, max = 1.0, neutral = 0.5)]
+        #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.5))]
         struct S(f64);
     });
     assert!(interval.contains("Quantity for S"), "{interval}");
@@ -47,7 +47,7 @@ fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
 #[test]
 fn a_ranged_bits_form_adds_max_masked_and_the_width_assert() {
     let out = ranged_out(quote! {
-        #[ranged(error = E, bits = 7)]
+        #[unit(range(error = E, bits = 7))]
         struct Seven(u8);
     });
     assert!(
@@ -60,7 +60,7 @@ fn a_ranged_bits_form_adds_max_masked_and_the_width_assert() {
     );
     assert!(out.contains("within 7 bits"), "{out}");
     let plain = ranged_out(quote! {
-        #[ranged(error = E, what = "small", valid = |raw| raw < 4)]
+        #[unit(range(error = E, what = "small", valid = |raw| raw < 4))]
         struct S(u8);
     });
     assert!(
@@ -74,7 +74,7 @@ fn a_ranged_bits_form_adds_max_masked_and_the_width_assert() {
 #[test]
 fn a_ranged_interval_writes_every_ability() {
     let out = ranged_out(quote! {
-        #[ranged(error = E, min = -1.0, max = 1.0, neutral = 0.0)]
+        #[unit(range(error = E, min = -1.0, max = 1.0, neutral = 0.0))]
         struct S(f64);
     });
     for ability in [
@@ -105,7 +105,7 @@ fn a_ranged_interval_writes_every_ability() {
 fn a_ranged_interval_bound_is_a_literal_or_f64_max() {
     for max in [quote!(f64::MIN), quote!(f32::MAX), quote!(MAX)] {
         let msg = ranged_refusal(quote! {
-            #[ranged(error = E, min = 0.0, max = #max, neutral = 0.5)]
+            #[unit(range(error = E, min = 0.0, max = #max, neutral = 0.5))]
             struct S(f64);
         });
         assert!(
@@ -119,7 +119,7 @@ fn a_ranged_interval_bound_is_a_literal_or_f64_max() {
 #[test]
 fn a_ranged_interval_may_end_at_f64_max() {
     let out = ranged_out(quote! {
-        #[ranged(error = E, min = 0.0, max = f64::MAX, neutral = 0.0)]
+        #[unit(range(error = E, min = 0.0, max = f64::MAX, neutral = 0.0))]
         struct S(f64);
     });
     assert!(out.contains("raw <= f64 :: MAX"), "{out}");
@@ -141,7 +141,7 @@ fn a_ranged_f64_raw_is_stored_as_canonical_zero() {
         quote!(what = "w", valid = |raw| raw >= 0.0),
     ] {
         let out = ranged_out(quote! {
-            #[ranged(error = E, #attr)]
+            #[unit(range(error = E, #attr))]
             struct S(f64);
         });
         assert!(out.contains("Some (Self (raw + 0.0))"), "{out}");
@@ -150,7 +150,7 @@ fn a_ranged_f64_raw_is_stored_as_canonical_zero() {
         }
     }
     let int = ranged_out(quote! {
-        #[ranged(error = E, what = "w", valid = |raw| raw < 4)]
+        #[unit(range(error = E, what = "w", valid = |raw| raw < 4))]
         struct S(u8);
     });
     assert!(
@@ -164,7 +164,7 @@ fn a_ranged_f64_raw_is_stored_as_canonical_zero() {
 fn a_ranged_interval_negates_only_when_symmetric() {
     let neg = |min: proc_macro2::TokenStream, max: proc_macro2::TokenStream| {
         ranged_out(quote! {
-            #[ranged(error = E, min = #min, max = #max, neutral = 0.5)]
+            #[unit(range(error = E, min = #min, max = #max, neutral = 0.5))]
             struct S(f64);
         })
         .contains("Neg for S")
@@ -202,7 +202,7 @@ fn a_ranged_interval_refuses_a_partial_or_inconsistent_range() {
         ),
     ] {
         let msg = ranged_refusal(quote! {
-            #[ranged(error = E, #attr)]
+            #[unit(range(error = E, #attr))]
             struct S(#raw);
         });
         assert!(msg.contains("`S`") && msg.contains(want), "{msg}");
@@ -213,7 +213,7 @@ fn a_ranged_interval_refuses_a_partial_or_inconsistent_range() {
 #[test]
 fn a_ranged_predicate_keeps_its_binding_and_body() {
     let out = ranged_out(quote! {
-        #[ranged(error = E, what = "ok", valid = |k| k >= 1 && k <= f64 :: MAX as usize, )]
+        #[unit(range(error = E, what = "ok", valid = |k| k >= 1 && k <= f64 :: MAX as usize, ))]
         struct S(usize);
     });
     assert!(
@@ -225,8 +225,8 @@ fn a_ranged_predicate_keeps_its_binding_and_body() {
 /// Each shape that is not a one-field private tuple struct with its attribute is refused,
 /// naming the type.
 #[test]
-fn a_ranged_derive_refuses_what_it_cannot_write_naming_the_type() {
-    let ok = quote!(#[ranged(error = E, what = "w", valid = |raw| raw < 4)]);
+fn a_unit_derive_refuses_what_it_cannot_write_naming_the_type() {
+    let ok = quote!(#[unit(range(error = E, what = "w", valid = |raw| raw < 4))]);
     let cases = [
         (quote!(#ok enum T { A }), "only a struct"),
         (quote!(#ok union T { a: u8 }), "only a struct"),
@@ -235,72 +235,66 @@ fn a_ranged_derive_refuses_what_it_cannot_write_naming_the_type() {
         (quote!(#ok struct T(u8, u8);), "exactly one raw field"),
         (quote!(#ok struct T<A>(A);), "generic"),
         (quote!(#ok struct T(pub u8);), "private"),
+        (quote!(#ok #ok struct T(u8);), "written once"),
         (
             quote!(
-                struct T(u8);
-            ),
-            "exactly one",
-        ),
-        (quote!(#ok #ok struct T(u8);), "exactly one"),
-        (
-            quote!(
-                #[ranged(what = "w", valid = |raw| raw < 4)]
+                #[unit(range(what = "w", valid = |raw| raw < 4))]
                 struct T(u8);
             ),
             "names its error",
         ),
         (
             quote!(
-                #[ranged(error = E, bits = 3, valid = |raw| raw < 4)]
+                #[unit(range(error = E, bits = 3, valid = |raw| raw < 4))]
                 struct T(u8);
             ),
             "takes no `what` or `valid`",
         ),
         (
             quote!(
-                #[ranged(error = E, what = "w")]
+                #[unit(range(error = E, what = "w"))]
                 struct T(u8);
             ),
             "together",
         ),
         (
             quote!(
-                #[ranged(error = E, bits = 8)]
+                #[unit(range(error = E, bits = 8))]
                 struct T(u8);
             ),
             "narrower than its integer",
         ),
         (
             quote!(
-                #[ranged(error = E, bits = 0)]
+                #[unit(range(error = E, bits = 0))]
                 struct T(u8);
             ),
             "at least one bit",
         ),
         (
             quote!(
-                #[ranged(error = E, bits = 3)]
+                #[unit(range(error = E, bits = 3))]
                 struct T(f64);
             ),
             "integer raw",
         ),
         (
             quote!(
-                #[ranged(error = E, bits = 3)]
+                #[unit(range(error = E, bits = 3))]
                 struct T(i16);
             ),
             "unsigned raw",
         ),
         (
             quote!(
-                #[ranged(error = E, bits = 3, bits = 4)]
+                #[unit(range(error = E, bits = 3, bits = 4))]
                 struct T(u8);
             ),
             "once",
         ),
         (
             quote!(
-                #[ranged(error = E, min = 0.0, max = 1.0, neutral = 0.5)]
+                #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.5))]
                 struct T(u8);
             ),
             "`f64` raw",
@@ -310,6 +304,339 @@ fn a_ranged_derive_refuses_what_it_cannot_write_naming_the_type() {
         let msg = ranged_refusal(input);
         assert!(
             msg.contains(reason) && (msg.contains("`T`") || msg.contains("once")),
+            "{reason}: {msg}"
+        );
+    }
+}
+
+fn unit_out(input: proc_macro2::TokenStream) -> String {
+    unit::expand(input).expect("expands").to_string()
+}
+
+fn unit_refusal(input: proc_macro2::TokenStream) -> String {
+    unit::expand(input).expect_err("refused").to_string()
+}
+
+/// Every ability of an `f64` quantity writes the trait or method it names, and a quantity
+/// with no abilities has only the base: `new`, `get`, `Quantity`, `Unit`, `Display`, `finite_or`.
+#[test]
+fn a_quantity_writes_its_base_and_each_ability_it_lists() {
+    let base = unit_out(quote!(
+        struct S(f64);
+    ));
+    for written in [
+        "const fn new (v : f64) -> Self",
+        "const fn get (self) -> f64",
+        "fn finite_or",
+        "Quantity for S",
+        "Unit for S",
+        "Display for S",
+    ] {
+        assert!(base.contains(written), "missing `{written}` in {base}");
+    }
+    for absent in [
+        "Default for",
+        "PartialOrd for",
+        "Add for",
+        "Neg for",
+        "AtomicWord",
+        "Serialize",
+    ] {
+        assert!(
+            !base.contains(absent),
+            "`{absent}` written unasked in {base}"
+        );
+    }
+    for (ability, written) in [
+        (quote!(Default), "Default for S"),
+        (quote!(Ordered), "PartialOrd for S"),
+        (
+            quote!(Bounded),
+            "pub fn clamp (self , min : Self , max : Self) -> Self",
+        ),
+        (quote!(Additive), "Sum for S"),
+        (quote!(Additive), "SubAssign for S"),
+        (quote!(Signed), "Neg for S"),
+        (quote!(Scalable), "Mul < f64 > for S"),
+        (quote!(Scalable), "DivAssign < f64 > for S"),
+        (quote!(Ratio), "type Output = f64"),
+        (quote!(Modular), "Rem for S"),
+        (quote!(Affine(D)), "Sub < S > for S"),
+        (quote!(Affine(D)), "Add < D > for S"),
+        (quote!(Affine(D)), "SubAssign < D > for S"),
+        (quote!(Serde), "Serialize for S"),
+        (quote!(Serde), "Deserialize < 'de > for S"),
+        (quote!(Atomic), "AtomicWord for S"),
+    ] {
+        let out = unit_out(quote! {
+            #[unit(#ability)]
+            struct S(f64);
+        });
+        assert!(
+            out.contains(written),
+            "`{ability}` misses `{written}` in {out}"
+        );
+    }
+}
+
+/// The `Affine` ability writes no `pos + pos`.
+#[test]
+fn an_affine_position_does_not_add_to_a_position() {
+    let out = unit_out(quote! {
+        #[unit(Affine(D))]
+        struct S(f64);
+    });
+    assert!(
+        !out.contains("Add for S") && !out.contains("Add < S > for S"),
+        "{out}"
+    );
+}
+
+/// A float unit's serde refuses NaN by name, and is written only behind the `serde` feature.
+#[test]
+fn a_float_serde_is_gated_and_refuses_nan_naming_the_type() {
+    let out = unit_out(quote! {
+        #[unit(Serde)]
+        struct Tone(f64);
+    });
+    assert!(out.contains("a Tone is never NaN"), "{out}");
+    assert_eq!(out.matches("cfg (feature = \"serde\")").count(), 4, "{out}");
+}
+
+/// A count writes `Display`, and `ZERO`, `new` and `get` only with `Counted`, and the
+/// saturating sum only with `Saturating`.
+#[test]
+fn a_count_writes_display_and_only_the_abilities_it_lists() {
+    let bare = unit_out(quote!(
+        struct C(u64);
+    ));
+    assert!(bare.contains("Display for C") && !bare.contains("ZERO") && !bare.contains("fn new"));
+    let counted = unit_out(quote! {
+        #[unit(Counted)]
+        struct C(u32);
+    });
+    for written in [
+        "const ZERO : C = C (0)",
+        "const fn new (v : u32)",
+        "const fn get (self) -> u32",
+    ] {
+        assert!(
+            counted.contains(written),
+            "missing `{written}` in {counted}"
+        );
+    }
+    assert!(!counted.contains("saturating_add"), "{counted}");
+    let saturating = unit_out(quote! {
+        #[unit(Counted, Saturating)]
+        struct C(u32);
+    });
+    for written in [
+        "Add for C",
+        "AddAssign for C",
+        "Sum for C",
+        "saturating_add",
+    ] {
+        assert!(
+            saturating.contains(written),
+            "missing `{written}` in {saturating}"
+        );
+    }
+}
+
+/// `Atomic` writes `Count` of one `u64` tally, a `usize` reading as `usize::MAX` past its
+/// width, and, beside a range, an `AtomicWord` that decodes through `new`.
+#[test]
+fn an_atomic_ability_writes_the_word_of_its_form() {
+    let wide = unit_out(quote! {
+        #[unit(Counted, Atomic)]
+        struct C(u64);
+    });
+    assert!(
+        wide.contains("Count for C") && wide.contains("[self . 0]") && !wide.contains("try_from"),
+        "{wide}"
+    );
+    let narrow = unit_out(quote! {
+        #[unit(Counted, Atomic)]
+        struct C(usize);
+    });
+    assert!(
+        narrow.contains("self . 0 as u64") && narrow.contains("unwrap_or (usize :: MAX)"),
+        "{narrow}"
+    );
+    let float = unit_out(quote! {
+        #[unit(Atomic)]
+        struct F(f64);
+    });
+    assert!(
+        float.contains("Some (Self (f64 :: from_bits (word)))")
+            && float.contains("self . 0 . to_bits ()"),
+        "{float}"
+    );
+    let checked = unit_out(quote! {
+        #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+        struct R(f64);
+    });
+    assert!(
+        checked.contains("Self :: new (f64 :: from_bits (word))"),
+        "{checked}"
+    );
+}
+
+/// A refused attribute names the type and says why: an unknown or repeated ability, one
+/// that does not fit the raw, a `Saturating` without `Counted`, an operator beside a range,
+/// an `Atomic` over a raw it cannot store, and a raw that is neither `f64` nor an integer.
+#[test]
+fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
+    let cases = [
+        (
+            quote!(
+                #[unit(Bogus)]
+                struct T(f64);
+            ),
+            "not an ability",
+        ),
+        (
+            quote!(
+                #[unit(Display)]
+                struct T(f64);
+            ),
+            "not an ability",
+        ),
+        (
+            quote!(
+                #[unit(Affine)]
+                struct T(f64);
+            ),
+            "not an ability",
+        ),
+        (
+            quote!(
+                #[unit(Ordered(D))]
+                struct T(f64);
+            ),
+            "not an ability",
+        ),
+        (
+            quote!(
+                #[unit(Ordered, Ordered)]
+                struct T(f64);
+            ),
+            "listed once",
+        ),
+        (
+            quote!(
+                #[unit(Ordered)]
+                #[unit(Bounded)]
+                struct T(f64);
+            ),
+            "written once",
+        ),
+        (
+            quote!(
+                #[unit(Counted)]
+                struct T(f64);
+            ),
+            "`Counted` is not written here",
+        ),
+        (
+            quote!(
+                #[unit(Ordered)]
+                struct T(u64);
+            ),
+            "`Ordered` is not written here",
+        ),
+        (
+            quote!(
+                #[unit(Serde)]
+                struct T(u64);
+            ),
+            "`Serde` is not written here",
+        ),
+        (
+            quote!(
+                #[unit(Saturating)]
+                struct T(u64);
+            ),
+            "needs `Counted`",
+        ),
+        (
+            quote!(
+                #[unit(Atomic)]
+                struct T(u32);
+            ),
+            "`Atomic` is for",
+        ),
+        (
+            quote!(
+                #[unit(Counted, Atomic)]
+                struct T(i64);
+            ),
+            "`Atomic` is for",
+        ),
+        (
+            quote!(
+                #[unit(range(error = E, what = "w", valid = |raw| raw > 0), Atomic)]
+                struct T(u8);
+            ),
+            "`Atomic` is for",
+        ),
+        (
+            quote!(
+                #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.0), Ordered)]
+                struct T(f64);
+            ),
+            "`Ordered` is not written here",
+        ),
+        (
+            quote!(
+                #[unit(range(error = E, bits = 3), Serde)]
+                struct T(u8);
+            ),
+            "`Serde` is not written here",
+        ),
+        (
+            quote!(
+                #[unit(range(error = E, bits = 3), range(error = F, bits = 3))]
+                struct T(u8);
+            ),
+            "given once",
+        ),
+        (
+            quote!(
+                #[unit(Counted)]
+                struct T(f32);
+            ),
+            "`f64` or a primitive integer",
+        ),
+        (
+            quote!(
+                struct T(Db);
+            ),
+            "`f64` or a primitive integer",
+        ),
+        (
+            quote!(
+                #[unit(range(what = "w", valid = |raw| raw < 4))]
+                struct T(u8);
+            ),
+            "names its error",
+        ),
+        (
+            quote!(
+                #[unit(range(error = E, flavour = 3))]
+                struct T(u8);
+            ),
+            "expected `error`",
+        ),
+    ];
+    for (input, reason) in cases {
+        let msg = unit_refusal(input);
+        assert!(
+            msg.contains(reason)
+                && (msg.contains("`T`")
+                    || msg.contains("not an ability")
+                    || msg.contains("given once")
+                    || msg.contains("expected")),
             "{reason}: {msg}"
         );
     }

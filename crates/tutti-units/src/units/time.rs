@@ -1,37 +1,41 @@
 // Time and frequency.
 
 use super::*;
+use crate::Unit;
 
-unit! {
-    /// Frequency in Hertz. Used for filter cutoffs, LFO rates, EQ centers.
-    pub struct Hz(f64): Unit, Ordered, Bounded, Additive, Signed, Scalable, Ratio;
-}
+/// Frequency in Hertz. Used for filter cutoffs, LFO rates, EQ centers.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde)]
+pub struct Hz(f64);
 
-unit! {
-    /// Time in seconds, short or long: attack/release, delay times, lookahead,
-    /// and a position or duration in a project.
-    ///
-    /// `f64`-backed: 53 bits of mantissa keep the spacing below a
-    /// nanosecond out to an hour and about a microsecond at a thousand years,
-    /// far finer than a frame at any sample rate. (An `f32` second has 24 bits:
-    /// 0.24 ms apart at one hour, more than a frame at 48 kHz past about
-    /// 256 s.) A DSP kernel that runs in `f32` narrows once at its edge
-    /// (`secs.get() as f32`), where the value is a short control time.
-    pub struct Seconds(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio;
-}
+/// Time in seconds, short or long: attack/release, delay times, lookahead,
+/// and a position or duration in a project.
+///
+/// `f64`-backed: 53 bits of mantissa keep the spacing below a
+/// nanosecond out to an hour and about a microsecond at a thousand years,
+/// far finer than a frame at any sample rate. (An `f32` second has 24 bits:
+/// 0.24 ms apart at one hour, more than a frame at 48 kHz past about
+/// 256 s.) A DSP kernel that runs in `f32` narrows once at its edge
+/// (`secs.get() as f32`), where the value is a short control time.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde)]
+pub struct Seconds(f64);
 
-unit! {
-    /// A fractional count of SMPTE timecode frames: how many labelled frames
-    /// of an SMPTE ST 12-1 timecode frame rate a time spans, with the part of
-    /// a frame kept. Not an audio [`Frame`](crate::Frame),
-    /// which is one value per channel at the sample rate.
-    ///
-    /// The count is the frames elapsed, not a label: a drop-frame label skips
-    /// numbers, and the label of a count belongs to the timecode that owns
-    /// the rate. [`round`](Self::round) and [`floor`](Self::floor) are the
-    /// ways back to a whole count, named for the rounding.
-    pub struct TimecodeFrames(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable;
-}
+/// A fractional count of SMPTE timecode frames: how many labelled frames
+/// of an SMPTE ST 12-1 timecode frame rate a time spans, with the part of
+/// a frame kept. Not an audio [`Frame`](crate::Frame),
+/// which is one value per channel at the sample rate.
+///
+/// The count is the frames elapsed, not a label: a drop-frame label skips
+/// numbers, and the label of a count belongs to the timecode that owns
+/// the rate. [`round`](Self::round) and [`floor`](Self::floor) are the
+/// ways back to a whole count, named for the rounding.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+pub struct TimecodeFrames(f64);
 
 // Deliberately absent, and the omissions are load-bearing:
 //
@@ -328,8 +332,8 @@ impl Seconds {
 #[derive(PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
-#[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY))]
 pub struct SampleRate(f64);
 
 impl SampleRate {
