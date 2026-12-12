@@ -189,7 +189,7 @@ fn a_read_position_saturates_at_two_to_the_32_frames() {
         ReadPosition::MAX
     );
     assert_eq!(
-        ReadPosition::of(Seconds::new(1e12), SampleRate::SR_48K),
+        ReadPosition::from_time(Seconds::new(1e12), SampleRate::SR_48K),
         ReadPosition::MAX
     );
 }
@@ -199,13 +199,13 @@ fn a_read_position_of_a_time_is_its_frames_to_the_quantum() {
     // 9.9 s at 192 kHz is 1 900 800 frames; 0.3 of a frame is 3/10 * 2^32 counts, rounded.
     let rate = SampleRate::SR_192K;
     assert_eq!(
-        ReadPosition::of(Seconds::new(9.9), rate).frames(),
+        ReadPosition::from_time(Seconds::new(9.9), rate).frames(),
         Samples::new(1_900_800)
     );
-    let one_tenth = ReadPosition::of(Seconds::new(0.1 / 192_000.0), rate);
+    let one_tenth = ReadPosition::from_time(Seconds::new(0.1 / 192_000.0), rate);
     assert!((one_tenth.get() as f64 * QUANTUM - 0.1).abs() <= QUANTUM);
     assert_eq!(
-        ReadPosition::of(Seconds::new(0.25), SampleRate::SR_48K).get(),
+        ReadPosition::from_time(Seconds::new(0.25), SampleRate::SR_48K).get(),
         12_000_u64 << 32
     );
 }
@@ -214,12 +214,12 @@ fn a_read_position_of_a_time_is_its_frames_to_the_quantum() {
 fn a_read_position_of_a_negative_or_nan_time_is_the_start() {
     for t in [-1.0, -1e-30, f64::NAN, f64::NEG_INFINITY] {
         assert_eq!(
-            ReadPosition::of(Seconds::new(t), SampleRate::SR_48K),
+            ReadPosition::from_time(Seconds::new(t), SampleRate::SR_48K),
             ReadPosition::START
         );
     }
     assert_eq!(
-        ReadPosition::of(Seconds::new(f64::INFINITY), SampleRate::SR_48K),
+        ReadPosition::from_time(Seconds::new(f64::INFINITY), SampleRate::SR_48K),
         ReadPosition::MAX
     );
 }

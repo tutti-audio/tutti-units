@@ -32,42 +32,18 @@ use serde::{Deserialize, Serialize};
 /// pull?" — so a processor that passes its input through unchanged answers zero
 /// rather than one.
 ///
-/// # A sum type rather than a number, because four answers are not one
+/// # A sum type rather than a number
 ///
-/// Hosted plugins are where the disagreement is sharpest, and each format's is
-/// real:
-///
-/// - **AU** reports `kAudioUnitProperty_TailTime` in *seconds*, and rejects the
-///   property outright on units that have no tail concept — every Apple
-///   instrument, mixer and generator does (measured, macOS 15.6).
-/// - **CLAP** reports `clap_plugin_tail.get` in *samples*, where any value at
-///   or above `INT32_MAX` means infinite (`clap/ext/tail.h`).
-/// - **VST3** exposes `getTailSamples`, also in samples, where `0` means no
-///   tail and only `kInfiniteTail` (`u32::MAX`) means infinite.
-/// - **VST2** answers `effGetTailSize` inverted: `0` is "no information" and
-///   `1` is "no tail".
-///
-/// The two sample-based formats disagree on the infinite sentinel, so each has
-/// its own decode: [`from_clap_samples`](Self::from_clap_samples) and
-/// [`from_vst3_samples`](Self::from_vst3_samples). A CLAP plugin answering
-/// `INT32_MAX` through the VST3 decode would read as a 12-hour finite tail,
-/// and a bounce would try to render it. AU's seconds go through
-/// [`from_seconds`](Self::from_seconds). `clap-sys` and the VST3 bindings bind
-/// no named constant for either sentinel, so the decodes name them once here
-/// rather than each loader spelling the literal.
-///
-/// All four report latency through a separate query, and none folds it into
-/// the tail (VST3's own example: a 2-second reverb answers 2 seconds), so a
-/// plugin's figure already excludes latency and is taken as reported.
-///
-/// [`Unbounded`](Self::Unbounded) exists because a real plugin uses it and a
-/// number cannot carry it. A plugin may answer `f64::INFINITY` for its tail, and
+/// A source of tail figures may answer in seconds or in samples, with its own sentinel for
+/// "infinite", or not answer at all. [`Unbounded`](Self::Unbounded) exists because such a
+/// source can say it and a number cannot carry it: a source may answer `f64::INFINITY`, and
 /// [`Seconds::to_samples`](crate::Seconds::to_samples) maps every non-finite
 /// input to `Samples::ZERO` — deliberately, since that is the right answer for
 /// NaN and negatives. The consequence is that an *infinite* tail arrives
 /// bit-identical to a *no* tail, and a bounce sizing its render from that number
 /// truncates the reverb completely. The two want opposite handling: unbounded
-/// wants a caller-chosen fade, none wants nothing.
+/// wants a caller-chosen fade, none wants nothing. A caller decodes its own source's
+/// figure into a `Tail`; [`from_seconds`](Self::from_seconds) does it for a span in seconds.
 ///
 /// [`Unknown`](Self::Unknown) is not [`None`](Self::None). A processor that was never
 /// asked, or whose format has no tail query, has said nothing about its tail —
@@ -85,8 +61,7 @@ use serde::{Deserialize, Serialize};
 /// let reverb = Tail::Finite(Samples::new(96_000));
 /// assert_eq!(delay.then(reverb), Tail::Finite(Samples::new(120_000))); // cascade
 /// assert_eq!(delay.beside(reverb), reverb); // parallel
-/// assert_eq!(Tail::from_vst3_samples(u32::MAX), Tail::Unbounded);
-/// assert_eq!(Tail::from_clap_samples(i32::MAX as u32), Tail::Unbounded);
+/// assert_eq!(Tail::Unbounded.then(delay), Tail::Unbounded);
 /// assert_eq!(Tail::Unknown.samples(), None);
 /// ```
 // `Hash` and not `Ord`: hashing needs only that equal values hash equally, which
@@ -97,7 +72,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum Tail {
-    /// The format has no tail query, or this loader did not ask.
+    /// Nothing has said: the source has no tail query, or it was not asked.
     #[default]
     Unknown,
     /// The processor declared it produces nothing after its input stops.
@@ -126,34 +101,7 @@ impl Tail {
         }
     }
 
-    /// Decodes VST3's `IAudioProcessor::getTailSamples`: `0` is
-    /// [`None`](Self::None) and `kInfiniteTail` (`u32::MAX`) is
-    /// [`Unbounded`](Self::Unbounded). Every other count is finite, including
-    /// those at or above `INT32_MAX`, which only CLAP reads as infinite.
-    #[must_use]
-    pub fn from_vst3_samples(raw: u32) -> Self {
-        match raw {
-            0 => Self::None,
-            u32::MAX => Self::Unbounded,
-            n => Self::Finite(Samples::new(n as usize)),
-        }
-    }
-
-    /// Decodes CLAP's `clap_plugin_tail.get`: `0` is [`None`](Self::None),
-    /// and any value at or above `INT32_MAX` is [`Unbounded`](Self::Unbounded)
-    /// (`clap/ext/tail.h`: "any value greater or equal to INT32_MAX implies
-    /// infinite tail").
-    #[must_use]
-    pub fn from_clap_samples(raw: u32) -> Self {
-        match raw {
-            0 => Self::None,
-            n if n >= i32::MAX as u32 => Self::Unbounded,
-            n => Self::Finite(Samples::new(n as usize)),
-        }
-    }
-
-    /// Decodes a tail given in seconds (AU's `kAudioUnitProperty_TailTime`)
-    /// at `sample_rate`, rounding up so a render does not clip its last
+    /// Decodes a tail given in seconds at `sample_rate`, rounding up so a render does not clip its last
     /// partial frame.
     ///
     /// `+∞` is [`Unbounded`](Self::Unbounded) (a plugin may answer it); a
@@ -234,8 +182,8 @@ mod tests {
 
     /// An unbounded tail must stay distinguishable from no tail at all.
     ///
-    /// This is the whole reason [`Tail`] is a sum type. A plugin may answer
-    /// `f64::INFINITY` for `kAudioUnitProperty_TailTime`, and
+    /// This is the whole reason [`Tail`] is a sum type. A source may answer
+    /// `f64::INFINITY` for its tail, and
     /// `Seconds::to_samples` maps every non-finite input to `Samples::ZERO` —
     /// correct for NaN and negatives, exactly backwards for `+∞`. Carried as a
     /// number, "infinite reverb" and "no tail" arrive bit-identical, and a
@@ -253,43 +201,6 @@ mod tests {
         assert_eq!(
             Tail::Finite(Samples::new(512)).samples(),
             Some(Samples::new(512))
-        );
-    }
-
-    /// VST3's `kInfiniteTail` (`u32::MAX`) decodes to `Unbounded` and zero to
-    /// `None`; a count at `INT32_MAX`, CLAP's sentinel, stays finite.
-    #[test]
-    fn from_vst3_samples_decodes_the_vst3_sentinel() {
-        assert_eq!(Tail::from_vst3_samples(0), Tail::None);
-        assert_eq!(Tail::from_vst3_samples(u32::MAX), Tail::Unbounded);
-        assert_eq!(
-            Tail::from_vst3_samples(44_100),
-            Tail::Finite(Samples::new(44_100))
-        );
-        let int32_max = i32::MAX as u32;
-        assert_eq!(
-            Tail::from_vst3_samples(int32_max),
-            Tail::Finite(Samples::new(int32_max as usize))
-        );
-    }
-
-    /// CLAP reads every value at or above `INT32_MAX` as infinite, so
-    /// `INT32_MAX` itself and everything up to `u32::MAX` decode to
-    /// `Unbounded`, while one below stays finite.
-    #[test]
-    fn from_clap_samples_reads_int32_max_and_above_as_infinite() {
-        let int32_max = i32::MAX as u32;
-        assert_eq!(Tail::from_clap_samples(0), Tail::None);
-        assert_eq!(Tail::from_clap_samples(int32_max), Tail::Unbounded);
-        assert_eq!(Tail::from_clap_samples(int32_max + 1), Tail::Unbounded);
-        assert_eq!(Tail::from_clap_samples(u32::MAX), Tail::Unbounded);
-        assert_eq!(
-            Tail::from_clap_samples(int32_max - 1),
-            Tail::Finite(Samples::new(int32_max as usize - 1))
-        );
-        assert_eq!(
-            Tail::from_clap_samples(44_100),
-            Tail::Finite(Samples::new(44_100))
         );
     }
 

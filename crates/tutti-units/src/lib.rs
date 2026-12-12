@@ -1,17 +1,46 @@
 //! Numbers with units for audio code: hertz, decibels, seconds, beats, tempo and sample
 //! counts, each its own type.
 //!
+//! ```rust
+//! use tutti_units::{Db, Hz, SampleRate, Samples, Seconds};
+//!
+//! // A decibel gain converts to a linear amplitude by a named method, and stages add in dB.
+//! let trim = Db::new(-6.0);
+//! assert!((trim.to_amplitude().get() - 0.501_187).abs() < 1e-5);
+//! assert_eq!(trim + trim, Db::new(-12.0));
+//!
+//! // Seconds convert to frames with the rounding in the name.
+//! let block = Seconds::new(0.010_51); // 504.48 frames at 48 kHz
+//! assert_eq!(block.to_samples_ceil(SampleRate::SR_48K), Samples::new(505));
+//!
+//! // A checked quantity refuses what it cannot hold instead of clamping.
+//! assert_eq!(SampleRate::new(0.0), None);
+//! // A frequency is not a duration: `Hz::new(440.0) + Seconds::new(1.0)` does not compile.
+//! assert_eq!(Hz::new(440.0).period().map(Seconds::get), Some(1.0 / 440.0));
+//! ```
+//!
 //! ## What this is
 //!
-//! The measurement vocabulary an audio program shares rather than duplicating: the `Unit`
-//! marker trait, the quantities themselves (`Hz`, `Seconds`, `Db`, `Beat`, `Bpm`,
-//! `SampleRate`, ...), the integer frame count `Samples` and its partners `Frame` and `At`,
-//! the `Latency` and `Tail` a processor reports, the counts of things (`Blocks`, `Calls`,
-//! `Losses`, ...), and `UnitParam`, the name of the quantity a parameter carries.
+//! The measurement vocabulary an audio program shares rather than duplicating: the [`Unit`]
+//! trait, the quantities themselves ([`Hz`], [`Seconds`], [`Db`], [`Beat`], [`Bpm`],
+//! [`SampleRate`], ...), the integer frame count [`Samples`] and its partners [`Frame`] and
+//! [`At`], the [`Latency`] and [`Tail`] a processor reports, the counts of things
+//! ([`Blocks`], [`Calls`], [`Losses`], ...), and [`UnitParam`], the name of the quantity a
+//! parameter carries.
 //!
 //! **The root is the API.** Every name is exported there, so `tutti_units::Bpm` and
 //! `tutti_units::Samples` resolve directly; the modules are private.
-//! [`Ranged`] is the derive any crate writes a range-checked type of its own with.
+//! [`Ranged`] is the derive any crate writes a range-checked type of its own with; the
+//! deriving crate needs only `tutti-units`.
+//!
+//! ## Which trait do I use
+//!
+//! | Trait | What it is for | What you call |
+//! | --- | --- | --- |
+//! | [`Unit`] | Marks a unit newtype and names its raw number, so a cell or a table can be generic over units. | `from_raw` and `to_raw` in generic code; `new` and `get` on a concrete type. |
+//! | [`Quantity`] | A value readable as an `f64`: every unit over `f64` and every [`Ranged`] `f64` type. Counts and positions are not. | Rarely directly; it is the bound of [`Real::from_unit`]. |
+//! | [`Interval`] | The ordered units with no NaN: `min`, `max` and `clamp` in the unit's own type. | `a.min(b)`, `a.max(b)`, `x.clamp(lo, hi)`. |
+//! | [`Real`] | `f32` and `f64` as one generic type, with `libm` math, for DSP written over either width. | `R::from_unit(hz)`, `R::lit(0.5)`, `R::from_design(g)`, `R::from_count(n)`, and its math methods. |
 //!
 //! ## What this crate does not own
 //!
@@ -20,52 +49,20 @@
 //! are `libm` and `thiserror` (plus `serde` behind its feature), the derive crate
 //! `tutti-units-derive` and `tutti-rt-atomic-cell`, whose encoding traits `Count` and
 //! `AtomicWord` the counts and the float quantities implement; it holds no atomics itself.
-//! A crate that only needs `Beat` gets `Beat` and
-//! nothing else.
-//!
-//! ## Example: the measurement vocabulary
-//!
-//! Cross a family boundary with the **named converter**, never with arithmetic
-//! on the inner float.
-//!
-//! ```rust
-//! use tutti_units::{Cents, Db, SampleRate, Samples, Seconds, Semitones};
-//!
-//! // dB → linear gain. `Db` is logarithmic, so this is a conversion, not a cast.
-//! let trim = Db::new(-6.0);
-//! assert!((trim.to_amplitude().get() - 0.501_187).abs() < 1e-5);
-//!
-//! // Cascaded gain stages ADD in dB: that operator is opted in because it
-//! // means something. Multiplication is NOT: scaling the dB value squares the
-//! // amplitude, so `trim * 2.0` would be a quarter of the signal, not half of
-//! // it. `Db` has no `Mul`; a factor of two lives in the amplitude domain.
-//! assert_eq!(trim + trim, Db::new(-12.0));
-//! let quartered = Db::new(-12.0).to_amplitude().get();
-//! let squared = trim.to_amplitude().get() * trim.to_amplitude().get();
-//! assert!((quartered - squared).abs() < 1e-6);
-//!
-//! // Seconds → frames. The rounding is IN THE NAME because allocating a delay
-//! // line and counting elapsed frames want different answers from one span.
-//! let rate = SampleRate::SR_48K;
-//! let block = Seconds::new(0.010_51); // 504.48 frames
-//! assert_eq!(block.to_samples_floor(rate), Samples::new(504)); // frames elapsed
-//! assert_eq!(block.to_samples_ceil(rate), Samples::new(505)); // frames to allocate
-//!
-//! // Pitch offsets convert too: `cents.get() / 100.0` would compile and return
-//! // `Cents`, a value wrong by 100x whose type claims it is fine.
-//! assert_eq!(Cents::new(1200.0).to_semitones(), Semitones::new(12.0));
-//! ```
+//! A crate that only needs [`Beat`] gets [`Beat`] and nothing else.
 //!
 //! ## Some units are labels, some are checked
 //!
-//! A unit built with `unit!` is a name on a float, not a validated value: the range
-//! such a type documents is what its `new_clamped` or wrap produces, and
-//! `new_clamped` passes NaN through (see the `units` module docs). The checked
-//! types refuse a raw they cannot hold: `SampleRate`, `Bpm`, `Bipolar`, `Pan`,
-//! `Balance`, `Spread`, `Feedback`, `Mix`, `BitDepth`, `HoldFactor`, `Metres`, `Speed`,
-//! `FrequencyRatio` and `ModulationIndex`. `SampleRate::new` (finite and above zero)
-//! and `Pan::new` (finite, `-1..=1`) return `None` for one. A checked unit with a
-//! declared neutral also saturates through `Unit::from_raw`, a NaN reading the neutral.
+//! A label unit is a name on a float, not a validated value: `Velocity::new(-3.0)` builds,
+//! and the range such a type documents is only what its other constructors produce.
+//! Its `new_clamped` holds the documented range, saturating an infinity at the bound on its
+//! side, but passes a NaN through as NaN, so a caller that guards non-finite values
+//! downstream still sees one. The checked types refuse a raw they cannot hold:
+//! [`SampleRate`], [`Bpm`], [`Bipolar`], [`Pan`], [`Balance`], [`Spread`], [`Feedback`],
+//! [`Mix`], [`BitDepth`], [`HoldFactor`], [`Metres`], [`Speed`], [`FrequencyRatio`] and
+//! [`ModulationIndex`]. [`SampleRate::new`] (finite and above zero) and [`Pan::new`] (finite,
+//! `-1..=1`) return `None` for one, and never clamp. A checked unit with a declared neutral
+//! also saturates through [`Unit::from_raw`], a NaN reading the neutral.
 //!
 //! ## Operators are opt-in, and every omission is deliberate
 //!
@@ -74,15 +71,16 @@
 //! thing (a squared amplitude, two positions added with no origin, an ordering
 //! on a circle). Each type's docs name what it omits and the named method that
 //! replaces it, so the answer to a missing operator is always a method, never an
-//! escape to raw `f32`.
+//! escape to raw `f64`.
 //!
 //! ## Features
 //!
 //! Off by default (`default = []`).
 //!
-//! - `serde`: `Serialize`/`Deserialize` on the unit newtypes, `Samples`,
-//!   `Resyncs`, `Frame`, `Latency`, `Tail` and `Text`. Not `UnitParam`. A float
-//!   unit serializes and deserializes refusing NaN and keeping an infinity.
+//! - `serde`: `Serialize`/`Deserialize` on the unit newtypes (the range-checked ones read
+//!   back through their own check), [`Samples`], [`Resyncs`] and the other counts, [`Frame`],
+//!   [`Latency`], [`Tail`], [`Ballistics`], [`Normalized`] and [`ParamId`]. Not [`UnitParam`].
+//!   A float unit serializes and deserializes refusing NaN and keeping an infinity.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
 #![deny(missing_docs)]
@@ -126,8 +124,8 @@ pub use real::Real;
 pub use samples::Samples;
 pub use tail::Tail;
 /// Writes a range-checked type's `new`, const `of`, `get`, `TryFrom<Raw>`, `From<Self> for Raw`
-/// and refused-raw error (derives `thiserror::Error`, so the calling crate depends on
-/// `thiserror`), and [`Quantity`] over an `f64` raw. It emits no serde: a stored type adds
+/// and refused-raw error (with its `Display` and `Error` impls, so the calling crate needs
+/// only `tutti-units`), and [`Quantity`] over an `f64` raw. It emits no serde: a stored type adds
 /// `cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(try_from =
 /// "Raw", into = "Raw"))` itself, so a document cannot hold a refused raw. Test every type
 /// at its edges: a raw inside the range builds, and one outside it, NaN and the infinities

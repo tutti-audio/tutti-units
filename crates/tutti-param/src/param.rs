@@ -39,7 +39,8 @@ impl ParamCell {
         self.0.store(value, order);
     }
 
-    /// A fresh cell holding the value now: control thread (allocates).
+    /// A fresh private cell holding the current value, which no other holder shares:
+    /// the cell-level counterpart of [`Param::detach`]. Control thread only: it allocates.
     #[must_use]
     pub fn detached(&self) -> Self {
         Self(Arc::new(AtomicF64::new(self.0.load(Ordering::Acquire))))
@@ -160,7 +161,7 @@ impl<U: Unit<Raw = f64>> Param<U> {
     /// automation source) keeps it; this copy no longer sees their writes, and they no
     /// longer see this copy's.
     ///
-    /// A processor copied for an offline render calls this on each parameter it
+    /// A renderer copied for an offline bounce calls this on each parameter it
     /// reads, so the copy renders a snapshot of the parameters taken at copy time
     /// rather than following live knob moves while it runs. Keeping the value is the
     /// point: a copy that snapped to a default would render something nobody

@@ -23,8 +23,8 @@ use super::*;
 /// the second (the processor's output: the "wet" end). In between is
 /// `first * (1 - mix) + second * mix`, a linear interpolation.
 ///
-/// A host that wraps a processor in such a blend mixes the processor's output with
-/// its own input delayed by the processor's declared latency.
+/// A plugin host that blends a processor this way mixes the processor's output with
+/// the host's own input delayed by the processor's declared latency.
 ///
 /// A *position on a scale*, not a magnitude — which is why it does not
 /// scale: half of a 50% blend is not a meaningful quantity, and
@@ -256,7 +256,7 @@ impl Spread {
 /// Mid/side stereo width, `0..=12`. `0` collapses to mono, `1` leaves the image
 /// unchanged, and above `1` widens it past the source.
 ///
-/// The ceiling `12` is the widest figure an engine produces: a panner spreading a source
+/// The ceiling `12` is the widest figure a stereo widener produces: a panner spreading a source
 /// over `180` degrees in steps of `15`. A width above it is not a width, and
 /// [`new`](Self::new) refuses it; [`clamped`](Self::clamped) (`Unit::from_raw`) saturates,
 /// a NaN reading the neutral `1`.

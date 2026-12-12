@@ -6,7 +6,7 @@
 
 `#[derive(Stepped)]` for a fieldless enum that is a switch or a mode: its steps are its variants in declaration order, whatever their discriminants, and decoding an index past the end gives the last variant, so reading it on the audio thread cannot fail.
 
-The derive is re-exported by [`tutti-param`](https://crates.io/crates/tutti-param) and should be used through it: the code it writes names `::tutti_param`, so the deriving crate depends on it. A shape it cannot write (a struct, a generic enum, an empty enum, a variant with fields) is a compile error that names the type and the reason.
+Add [`tutti-param`](https://crates.io/crates/tutti-param), which re-exports the derive, and do not depend on this crate directly: the code it writes names `::tutti_param`. A shape it cannot write (a struct, a generic enum, an empty enum, a variant with fields) is a compile error that names the type and the reason.
 
 ## Example
 

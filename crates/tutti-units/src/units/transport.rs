@@ -159,7 +159,7 @@ unit! {
     ///
     /// `f64`-backed for the same reason as `Bpm`: an `f32` cannot resolve
     /// sub-beat detail past ~beat 16384 (its ULP exceeds 0.002 beats), which is
-    /// audible as automation stair-stepping in a long session.
+    /// audible as automation stair-stepping in a long project.
     pub struct Beat(f64): Unit, Ordered, Bounded, Affine(BeatDuration);
 }
 // NOT `Additive`: `Beat + Beat` has no meaning without an origin.

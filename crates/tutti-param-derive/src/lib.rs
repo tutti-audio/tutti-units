@@ -1,7 +1,10 @@
-//! `#[derive(Stepped)]` for `tutti-param`, which re-exports it.
+//! `#[derive(Stepped)]`, re-exported by [`tutti-param`](https://docs.rs/tutti-param).
 //!
-//! The code it writes names `::tutti_param`, so the deriving crate depends on `tutti-param`
-//! (named exactly that).
+//! Add `tutti-param` and derive through it; do not depend on this crate directly. The code the
+//! derive writes names `::tutti_param`, so the deriving crate depends on `tutti-param` (named
+//! exactly that).
+//!
+//! The derive is documented at [`tutti_param::Stepped`](https://docs.rs/tutti-param/latest/tutti_param/derive.Stepped.html).
 #![forbid(unsafe_code)]
 
 use proc_macro::TokenStream;

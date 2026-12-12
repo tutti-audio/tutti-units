@@ -92,13 +92,20 @@ impl Ballistics {
 /// The wire form of [`Ballistics`] is the pair `(attack, release)` in seconds, read back
 /// through [`Ballistics::new`], so a document cannot hold a refused time.
 #[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 impl From<Ballistics> for (f64, f64) {
     fn from(b: Ballistics) -> Self {
         (b.attack.get(), b.release.get())
     }
 }
 
+/// Reads an `(attack, release)` pair, as serde does.
+///
+/// # Errors
+///
+/// A text naming the rule when either time is negative, NaN or infinite.
 #[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 impl TryFrom<(f64, f64)> for Ballistics {
     type Error = &'static str;
 

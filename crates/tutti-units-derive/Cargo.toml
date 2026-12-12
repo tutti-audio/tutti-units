@@ -26,4 +26,3 @@ proc-macro2 = "1"
 [dev-dependencies]
 # The doctests derive `Ranged` through its parent, which the code the derive writes names.
 tutti-units = { path = "../tutti-units" }
-thiserror = { workspace = true }

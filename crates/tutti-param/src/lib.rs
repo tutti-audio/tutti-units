@@ -6,7 +6,14 @@
 //! given a `Param<Db>`'s value. [`Stepped`] is the other kind of parameter, a switch or a
 //! mode that is one of a fixed number of steps; `#[derive(Stepped)]` writes it for an enum.
 //!
-//! The crate is `no_std` with `alloc` (the cell is an `Arc`) and `#![forbid(unsafe_code)]`.
+//! Creating a cell allocates (`Param::new`, [`handle`](Param::handle), [`detach`](Param::detach)):
+//! do it on a control thread. Reads and writes never lock, allocate or wait.
+//! [`Param::as_atomic`] returns the shared cell as an [`atomic_float::AtomicF64`], re-exported
+//! here as [`atomic_float`]. [`Param::detach`] and [`ParamCell::detached`] both give a fresh
+//! private cell that holds the current value; the other holders keep the old one.
+//!
+//! The crate needs 64-bit atomics (the cell is an atomic `f64`), is `no_std` with `alloc`
+//! (the cell is an `Arc`) and `#![forbid(unsafe_code)]`.
 //!
 //! ```
 //! use tutti_param::Param;

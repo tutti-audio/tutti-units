@@ -6,7 +6,7 @@
 
 `#[derive(Ranged)]` for a range-checked value type: a one-field tuple struct whose `new` refuses a raw it cannot hold instead of clamping. It writes `new`, a const `of` for literals, `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the error type that carries the refused raw. For a closed `f64` interval it also writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
 
-The derive is re-exported by [`tutti-units`](https://crates.io/crates/tutti-units) and should be used through it: the code it writes names `::tutti_units` and `::thiserror`, so the deriving crate depends on both. A shape it cannot write (an enum, a generic type, a public field, a missing attribute) is a compile error that names the type and the reason.
+Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports the derive, and do not depend on this crate directly: the code it writes names `::tutti_units`, so the deriving crate needs only `tutti-units`. A shape it cannot write (an enum, a generic type, a public field, a missing attribute) is a compile error that names the type and the reason.
 
 ## Example
 

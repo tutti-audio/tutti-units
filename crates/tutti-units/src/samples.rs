@@ -143,8 +143,11 @@ impl core::ops::Mul<usize> for Samples {
     }
 }
 
-/// Splitting a span into `k` equal chunks. Truncates, like integer division,
-/// and panics when `k` is zero.
+/// Splitting a span into `k` equal chunks. Truncates, like integer division.
+///
+/// # Panics
+///
+/// Panics when `k` is zero.
 impl core::ops::Div<usize> for Samples {
     type Output = Self;
     #[inline]
@@ -155,6 +158,9 @@ impl core::ops::Div<usize> for Samples {
 
 /// How many of `rhs` fit in `self` — a bare number, not a count. This is the
 /// STFT overlap factor (`window / hop`), which is dimensionless by construction.
+///
+/// # Panics
+///
 /// Panics when `rhs` is zero.
 impl core::ops::Div for Samples {
     type Output = usize;
@@ -164,11 +170,14 @@ impl core::ops::Div for Samples {
     }
 }
 
-/// Position within a repeating span — ring-buffer wraparound. Panics when
-/// `rhs` is zero.
+/// Position within a repeating span — ring-buffer wraparound.
 ///
 /// Safe here in a way `Modular` is not for the float units: unsigned
 /// integer `%` has no sign to preserve, so there is no negative-input trap.
+///
+/// # Panics
+///
+/// Panics when `rhs` is zero.
 impl core::ops::Rem for Samples {
     type Output = Self;
     #[inline]

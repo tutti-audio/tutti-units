@@ -349,9 +349,16 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
     };
     Ok(quote! {
         #[doc = #err_doc]
-        #[derive(Clone, Copy, Debug, PartialEq, #eq ::thiserror::Error)]
-        #[error("{0:?} is not {what}", what = #what)]
+        #[derive(Clone, Copy, Debug, PartialEq, #eq)]
         #vis struct #err(pub #raw);
+
+        impl ::core::fmt::Display for #err {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                ::core::write!(f, "{:?} is not {}", self.0, #what)
+            }
+        }
+
+        impl ::core::error::Error for #err {}
 
         impl #ty {
             #[doc = #new_doc]
