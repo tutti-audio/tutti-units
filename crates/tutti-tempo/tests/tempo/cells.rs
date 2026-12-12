@@ -45,7 +45,7 @@ fn cells_seen(map: &TempoMap, grid: CellGrid, end: u64, blocks: &[u64]) -> BTree
 #[test]
 fn cells_do_not_depend_on_the_block_layout() {
     let map = mixed();
-    let grid = CellGrid::of(128);
+    let grid = CellGrid::new(128).unwrap();
     let end = map.view(R).frame_at_or_after(Beat::new(16.0)).get();
     let reference = cells_seen(&map, grid, end, &[grid.get()]);
     assert!(
@@ -115,7 +115,11 @@ fn cells_seat_on_the_map() {
     let map = mixed();
     let end = map.view(R).frame_at_or_after(Beat::new(16.0)).get();
     let one_frame = 240.0 / 60.0 / R.get();
-    for grid in [CellGrid::of(37), CellGrid::of(128), CellGrid::of(512)] {
+    for grid in [
+        CellGrid::new(37).unwrap(),
+        CellGrid::new(128).unwrap(),
+        CellGrid::new(512).unwrap(),
+    ] {
         let cells = cells_seen(&map, grid, end, &[grid.get()]);
         for c in cells.values() {
             let at_end = c.beat_at(c.end, R).get();
@@ -159,7 +163,7 @@ fn a_step_inside_a_grid_cell_cuts_it() {
         pt(10.0, 240.0, Transition::Step),
     ])
     .unwrap();
-    let grid = CellGrid::of(512);
+    let grid = CellGrid::new(512).unwrap();
     let before = on_frame.view(R).chord_cell(Frame::new(479_744), grid);
     assert_eq!(
         (before.start, before.end),
@@ -293,7 +297,7 @@ fn chord_error_stays_under_a_fraction_of_a_frame() {
         let map = TempoMap::new([pt(0.0, a, shape), pt(db, b, Transition::Step)]).unwrap();
         let end = map.view(R).frame_at_or_after(Beat::new(db)).get();
         for (g, ceiling) in grids {
-            let grid = CellGrid::of(g);
+            let grid = CellGrid::new(g).unwrap();
             let mut worst = 0.0f64;
             for f in (0..end).step_by(7) {
                 let c = map.view(R).chord_cell(Frame::new(f), grid);
@@ -321,7 +325,7 @@ fn a_step_cell_has_the_segments_exact_tempo() {
         for i in 0..100_000u64 {
             let c = map
                 .view(R)
-                .chord_cell(Frame::new(i * 128 + i % 97), CellGrid::of(128));
+                .chord_cell(Frame::new(i * 128 + i % 97), CellGrid::new(128).unwrap());
             assert_eq!(c.tempo.get().to_bits(), bpm.to_bits(), "{bpm} cell {i}");
         }
     }
@@ -332,7 +336,9 @@ fn a_step_cell_has_the_segments_exact_tempo() {
     .unwrap();
     let cut = map.view(R).next_change(Frame::new(0)).unwrap().get();
     for f in (0..cut + 20_000).step_by(61) {
-        let c = map.view(R).chord_cell(Frame::new(f), CellGrid::of(128));
+        let c = map
+            .view(R)
+            .chord_cell(Frame::new(f), CellGrid::new(128).unwrap());
         let want = if f < cut { 133.3f64 } else { 97.7 };
         assert_eq!(c.tempo.get().to_bits(), want.to_bits(), "frame {f}");
     }
@@ -378,7 +384,7 @@ fn cells_over_sub_frame_segments_stay_inside_the_map() {
         pt(4.3e-6, 351.0, Transition::Step),
     ])
     .unwrap();
-    let cells = check(&map, r44, CellGrid::of(64), 200, "ramp then step");
+    let cells = check(&map, r44, CellGrid::new(64).unwrap(), 200, "ramp then step");
     assert_eq!(cells[0].start, Frame::new(0));
     assert_eq!(cells[0].end, Frame::new(1));
     assert!((105.0..=351.0).contains(&cells[0].tempo.get()));
@@ -389,7 +395,13 @@ fn cells_over_sub_frame_segments_stay_inside_the_map() {
         pt(5.000_016, 51.0, Transition::Step),
     ])
     .unwrap();
-    let cells = check(&map, r44, CellGrid::of(1), 111_000, "step, ramp, step");
+    let cells = check(
+        &map,
+        r44,
+        CellGrid::new(1).unwrap(),
+        111_000,
+        "step, ramp, step",
+    );
     let c = cells
         .iter()
         .find(|c| c.start == Frame::new(110_250))
@@ -418,7 +430,7 @@ fn cells_over_sub_frame_segments_stay_inside_the_map() {
             })
             .collect();
         let map = TempoMap::new(pts).unwrap();
-        let grid = CellGrid::of(1 + (rng.next() * 300.0) as u64);
+        let grid = CellGrid::new(1 + (rng.next() * 300.0) as u64).unwrap();
         let end = map.view(R).frame_at_or_after(Beat::new(beat)).get() + 500;
         check(
             &map,

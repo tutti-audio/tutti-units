@@ -21,7 +21,7 @@ fn queries_do_not_allocate() {
         )
     }))
     .unwrap();
-    let grid = CellGrid::of(128);
+    let grid = CellGrid::new(128).unwrap();
     let mut acc = 0.0;
     assert_no_alloc(|| {
         let mut view = map.view(R);

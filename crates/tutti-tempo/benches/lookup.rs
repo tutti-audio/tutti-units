@@ -12,7 +12,7 @@ use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 const RATE: SampleRate = SampleRate::HZ_48000;
 
 fn lookup(c: &mut Criterion) {
-    let grid = CellGrid::of(128);
+    let grid = CellGrid::new(128).unwrap();
     let mut group = c.benchmark_group("lookup");
     for n in [1usize, 100, 10_000] {
         for shape in [

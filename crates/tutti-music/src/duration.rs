@@ -142,13 +142,17 @@ mod tests {
             (NoteValue::WHOLE, NoteModifier::Plain, 4.0),
             (NoteValue::HALF, NoteModifier::Plain, 2.0),
             (NoteValue::EIGHTH, NoteModifier::Plain, 1.0 / 2.0),
-            (NoteValue::of(64), NoteModifier::Plain, 1.0 / 16.0),
+            (NoteValue::new(64).unwrap(), NoteModifier::Plain, 1.0 / 16.0),
             (NoteValue::QUARTER, NoteModifier::Dotted, 3.0 / 2.0),
             (NoteValue::EIGHTH, NoteModifier::Dotted, 3.0 / 4.0),
             (NoteValue::HALF, NoteModifier::Triplet, 4.0 / 3.0),
             (NoteValue::QUARTER, NoteModifier::Triplet, 2.0 / 3.0),
             (NoteValue::EIGHTH, NoteModifier::Triplet, 1.0 / 3.0),
-            (NoteValue::of(64), NoteModifier::Triplet, 1.0 / 24.0),
+            (
+                NoteValue::new(64).unwrap(),
+                NoteModifier::Triplet,
+                1.0 / 24.0,
+            ),
         ];
         for (value, modifier, beats) in cases {
             let note = note(value, modifier);
@@ -164,7 +168,7 @@ mod tests {
                 NoteModifier::Dotted,
                 NoteModifier::Triplet,
             ] {
-                let note = note(NoteValue::of(1 << exponent), modifier);
+                let note = note(NoteValue::new(1 << exponent).unwrap(), modifier);
                 assert_eq!(BeatDuration::from(note), note.to_beat_duration());
             }
         }
@@ -184,7 +188,7 @@ mod tests {
     #[test]
     fn the_modifiers_scale_every_value_by_two_thirds_and_three_halves() {
         for exponent in 0..=6 {
-            let value = NoteValue::of(1 << exponent);
+            let value = NoteValue::new(1 << exponent).unwrap();
             let plain = NoteDuration::from(value).to_beat_duration().get();
             let dotted = NoteDuration::new(value).dotted().to_beat_duration();
             let triplet = NoteDuration::new(value).triplet().to_beat_duration();

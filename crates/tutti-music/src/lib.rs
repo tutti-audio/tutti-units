@@ -37,9 +37,9 @@
 //! use tutti_units::Beat;
 //!
 //! // In 4/4, beat 8.0 of the timeline opens the third bar.
-//! let pos = TimeSignature::of(4, 4).bar_at(Beat::new(8.0));
+//! let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(8.0));
 //! assert_eq!(pos.bar, BarNumber::new(3));
-//! assert_eq!(pos.beat, BeatsPerBar::of(1));
+//! assert_eq!(pos.beat, BeatsPerBar::new(1).unwrap());
 //! ```
 //!
 //! ## Features

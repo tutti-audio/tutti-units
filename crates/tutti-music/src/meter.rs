@@ -15,13 +15,13 @@
 //!
 //! // 4/4 for two bars, then 7/8.
 //! let map = MeterMap::new([
-//!     MeterChange::new(Beat::new(0.0), TimeSignature::of(4, 4)),
-//!     MeterChange::new(Beat::new(8.0), TimeSignature::of(7, 8)),
+//!     MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+//!     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
 //! ]);
 //!
 //! let pos = map.bar_at(Beat::new(9.0));
 //! assert_eq!(pos.bar, BarNumber::new(3));
-//! assert_eq!(pos.beat, BeatsPerBar::of(3)); // third eighth note of the bar
+//! assert_eq!(pos.beat, BeatsPerBar::new(3).unwrap()); // third eighth note of the bar
 //! assert_eq!(map.at(Beat::new(9.0)).bar_length(), BeatDuration::new(3.5));
 //! assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
 //! ```
@@ -57,7 +57,7 @@ use tutti_units::{Beat, BeatDuration};
 /// ([`BarPosition::beat`]) — the same `1..=MAX` domain, so comparing a position's
 /// beat against its signature's count is type-checked.
 ///
-/// The raw is the count itself: `new`, `of`, `clamped`, `TryFrom<u32>` and serde
+/// The raw is the count itself: `new`, `clamped`, `TryFrom<u32>` and serde
 /// all take a `u32` in `1..=`[`MAX_BEATS_PER_BAR`].
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -83,21 +83,6 @@ impl BeatsPerBar {
             None
         } else {
             Some(Self(beats))
-        }
-    }
-
-    /// A numerator, for a literal or a constant.
-    ///
-    /// # Panics
-    ///
-    /// If `beats` is outside `1..=`[`MAX_BEATS_PER_BAR`], at compile time in a
-    /// `const` context.
-    #[inline]
-    #[must_use]
-    pub const fn of(beats: u32) -> Self {
-        match Self::new(beats) {
-            Some(b) => b,
-            None => panic!("beats per bar must be in 1..=64"),
         }
     }
 
@@ -161,7 +146,7 @@ impl core::fmt::Display for BeatsPerBar {
 /// time signature, and a non-power-of-two here would break the
 /// [SMF exponent](Self::to_smf_exponent) round trip.
 ///
-/// The raw is the denominator itself: `new`, `of`, `TryFrom<u32>` and
+/// The raw is the denominator itself: `new`, `TryFrom<u32>` and
 /// serde all take a `u32`. Only the [SMF exponent](Self::to_smf_exponent) is a
 /// different raw, and it has its own constructor.
 #[repr(transparent)]
@@ -196,21 +181,6 @@ impl NoteValue {
             Some(Self(value))
         } else {
             None
-        }
-    }
-
-    /// A denominator, for a literal or a constant.
-    ///
-    /// # Panics
-    ///
-    /// If `value` is not a power of two in `1..=`[`MAX_NOTE_VALUE`], at compile
-    /// time in a `const` context.
-    #[inline]
-    #[must_use]
-    pub const fn of(value: u32) -> Self {
-        match Self::new(value) {
-            Some(v) => v,
-            None => panic!("a note value is a power of two from 1 to 64"),
         }
     }
 
@@ -320,9 +290,9 @@ impl TimeSignature {
 
     /// Creates a signature from raw numbers, if both are legal.
     ///
-    /// For the document/ABI edges, where the numbers arrive untyped. Prefer
-    /// [`new`](Self::new) in engine code, where the types make transposition a
-    /// compile error.
+    /// For the document/ABI edges, where the numbers arrive untyped, and for a
+    /// literal (`from_numbers(7, 8).unwrap()`). Prefer [`new`](Self::new) in
+    /// engine code, where the types make transposition a compile error.
     #[inline]
     #[must_use]
     pub const fn from_numbers(beats_per_bar: u32, note_value: u32) -> Option<Self> {
@@ -330,17 +300,6 @@ impl TimeSignature {
             (Some(b), Some(n)) => Some(Self::new(b, n)),
             _ => None,
         }
-    }
-
-    /// Creates a signature from raw numbers, for a literal or a constant.
-    ///
-    /// # Panics
-    ///
-    /// If either number is illegal, at compile time in a `const` context.
-    #[inline]
-    #[must_use]
-    pub const fn of(beats_per_bar: u32, note_value: u32) -> Self {
-        Self::new(BeatsPerBar::of(beats_per_bar), NoteValue::of(note_value))
     }
 
     /// Returns the numerator. **Not** a bar length — see
@@ -414,7 +373,7 @@ impl BarPosition {
     #[inline]
     #[must_use]
     pub fn is_downbeat(&self) -> bool {
-        self.beat == BeatsPerBar::of(1) && self.fraction.get().abs() < DOWNBEAT_EPSILON
+        self.beat.get() == 1 && self.fraction.get().abs() < DOWNBEAT_EPSILON
     }
 
     /// The timeline position of the onset of the notated beat this position
@@ -885,7 +844,7 @@ mod tests {
 
     /// 7/8 — the meter that exposes every "numerator is the bar length" bug.
     fn seven_eight() -> TimeSignature {
-        TimeSignature::new(BeatsPerBar::of(7), NoteValue::EIGHTH)
+        TimeSignature::new(BeatsPerBar::new(7).unwrap(), NoteValue::EIGHTH)
     }
 
     /// A position a hair before a bar line is in the bar before it, at its
@@ -896,7 +855,7 @@ mod tests {
         for tiny in [1e-20, 1e-17, 1e-16] {
             let p = sig.bar_at(Beat::new(-tiny));
             assert_eq!(p.bar, BarNumber::new(0), "{tiny:e}");
-            assert_eq!(p.beat, BeatsPerBar::of(4), "{tiny:e}");
+            assert_eq!(p.beat, BeatsPerBar::new(4).unwrap(), "{tiny:e}");
             assert!(
                 p.fraction >= BeatDuration::new(0.0) && p.fraction < sig.beat_length(),
                 "{tiny:e}: {:?}",
@@ -905,7 +864,10 @@ mod tests {
         }
         // The same just before a later bar line, and in a compound meter.
         let p = seven_eight().bar_at(Beat::new(3.5 - 1e-15));
-        assert_eq!((p.bar, p.beat), (BarNumber::new(1), BeatsPerBar::of(7)));
+        assert_eq!(
+            (p.bar, p.beat),
+            (BarNumber::new(1), BeatsPerBar::new(7).unwrap())
+        );
         assert!(p.fraction < seven_eight().beat_length());
         // A position a hair under a beat line (a quotient that rounds up).
         let p = sig.bar_at(Beat::new(3.0 - 1e-16));
@@ -919,7 +881,7 @@ mod tests {
         let sig = TimeSignature::default();
         let p = sig.bar_at(Beat::new(-5e-324));
         assert_eq!(p.bar, BarNumber::new(0));
-        assert_eq!(p.beat, BeatsPerBar::of(4));
+        assert_eq!(p.beat, BeatsPerBar::new(4).unwrap());
         assert!(p.fraction >= BeatDuration::new(0.0) && p.fraction < sig.beat_length());
     }
 
@@ -927,7 +889,7 @@ mod tests {
     #[test]
     fn the_beats_per_bar_ceiling_is_64() {
         assert_eq!(MAX_BEATS_PER_BAR, 64);
-        assert_eq!(BeatsPerBar::of(64).get(), 64);
+        assert_eq!(BeatsPerBar::new(64).unwrap().get(), 64);
         assert_eq!(BeatsPerBar::clamped(65).get(), 64);
         assert_eq!(BeatsPerBar::new(65), None);
     }
@@ -940,7 +902,7 @@ mod tests {
         );
         assert_eq!(seven_eight().bar_length(), BeatDuration::new(3.5));
         assert_eq!(
-            TimeSignature::new(BeatsPerBar::of(3), NoteValue::QUARTER).bar_length(),
+            TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER).bar_length(),
             BeatDuration::new(3.0)
         );
     }
@@ -989,8 +951,8 @@ mod tests {
         // 7/8 against 8/8 rather than 7/8 against a coerced 8/8 — the first
         // version picked a rounded 7, which is 8, making the
         // assertion hold for a reason unrelated to its name.
-        let seven_eight = TimeSignature::new(BeatsPerBar::of(7), NoteValue::EIGHTH);
-        let eight_eighths = TimeSignature::new(BeatsPerBar::of(8), NoteValue::EIGHTH);
+        let seven_eight = TimeSignature::new(BeatsPerBar::new(7).unwrap(), NoteValue::EIGHTH);
+        let eight_eighths = TimeSignature::new(BeatsPerBar::new(8).unwrap(), NoteValue::EIGHTH);
         assert_eq!(seven_eight.bar_length(), BeatDuration::new(3.5));
         assert_eq!(eight_eighths.bar_length(), BeatDuration::new(4.0));
         assert_ne!(seven_eight.bar_length(), eight_eighths.bar_length());
@@ -1013,7 +975,10 @@ mod tests {
         // The conversion SMF actually specifies: 3 means an eighth note.
         assert_eq!(NoteValue::EIGHTH.to_smf_exponent(), 3);
         assert_eq!(NoteValue::from_smf_exponent(3), Some(NoteValue::EIGHTH));
-        assert_eq!(NoteValue::from_smf_exponent(6), Some(NoteValue::of(64)));
+        assert_eq!(
+            NoteValue::from_smf_exponent(6),
+            Some(NoteValue::new(64).unwrap())
+        );
         // A corrupt file must not shift past the integer width, and is refused
         // rather than read as a sixty-fourth.
         assert_eq!(NoteValue::from_smf_exponent(7), None);
@@ -1026,16 +991,16 @@ mod tests {
         let at = |b: f64| m.bar_at(Beat::new(b));
 
         assert_eq!(at(0.0).bar, BarNumber::new(1));
-        assert_eq!(at(0.0).beat, BeatsPerBar::of(1));
+        assert_eq!(at(0.0).beat, BeatsPerBar::new(1).unwrap());
         assert!(at(0.0).is_downbeat());
 
         assert_eq!(at(2.5).bar, BarNumber::new(1));
-        assert_eq!(at(2.5).beat, BeatsPerBar::of(3));
+        assert_eq!(at(2.5).beat, BeatsPerBar::new(3).unwrap());
         assert_eq!(at(2.5).fraction, BeatDuration::new(0.5));
         assert!(!at(2.5).is_downbeat());
 
         assert_eq!(at(4.0).bar, BarNumber::new(2));
-        assert_eq!(at(4.0).beat, BeatsPerBar::of(1));
+        assert_eq!(at(4.0).beat, BeatsPerBar::new(1).unwrap());
         assert!(at(4.0).is_downbeat());
     }
 
@@ -1045,7 +1010,7 @@ mod tests {
         let m = seven_eight();
         assert_eq!(m.bar_at(Beat::new(0.0)).bar, BarNumber::new(1));
         assert_eq!(m.bar_at(Beat::new(3.0)).bar, BarNumber::new(1));
-        assert_eq!(m.bar_at(Beat::new(3.0)).beat, BeatsPerBar::of(7));
+        assert_eq!(m.bar_at(Beat::new(3.0)).beat, BeatsPerBar::new(7).unwrap());
         // The second bar starts at 3.5 quarters, not at 7.
         assert_eq!(m.bar_at(Beat::new(3.5)).bar, BarNumber::new(2));
         assert!(m.bar_at(Beat::new(3.5)).is_downbeat());
@@ -1057,9 +1022,9 @@ mod tests {
         // of bar 0 — NOT bar 0 beat -1, which is what truncating division gives.
         let m = TimeSignature::default();
         assert_eq!(m.bar_at(Beat::new(-1.0)).bar, BarNumber::new(0));
-        assert_eq!(m.bar_at(Beat::new(-1.0)).beat, BeatsPerBar::of(4));
+        assert_eq!(m.bar_at(Beat::new(-1.0)).beat, BeatsPerBar::new(4).unwrap());
         assert_eq!(m.bar_at(Beat::new(-4.0)).bar, BarNumber::new(0));
-        assert_eq!(m.bar_at(Beat::new(-4.0)).beat, BeatsPerBar::of(1));
+        assert_eq!(m.bar_at(Beat::new(-4.0)).beat, BeatsPerBar::new(1).unwrap());
         assert!(m.bar_at(Beat::new(-4.0)).is_downbeat());
         assert_eq!(m.bar_at(Beat::new(-5.0)).bar, BarNumber::new(-1));
     }
@@ -1082,8 +1047,9 @@ mod tests {
     /// in `bar_at` rounds a hair under the bar line.
     #[test]
     fn a_bar_start_is_the_downbeat_of_its_own_bar_at_any_change_beat() {
-        let sixty_fourth = TimeSignature::new(BeatsPerBar::of(1), NoteValue::of(64));
-        let three_four = TimeSignature::new(BeatsPerBar::of(3), NoteValue::QUARTER);
+        let sixty_fourth =
+            TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap());
+        let three_four = TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER);
         let signatures = [
             TimeSignature::default(),
             seven_eight(),
@@ -1114,7 +1080,8 @@ mod tests {
     /// segment, but the change begins the next bar number.
     #[test]
     fn a_position_just_under_a_change_stays_in_the_segment_before() {
-        let sixty_fourth = TimeSignature::new(BeatsPerBar::of(1), NoteValue::of(64));
+        let sixty_fourth =
+            TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap());
         for first in [0.1, 1.0 / 3.0, 4.1] {
             for signature in [sixty_fourth, seven_eight(), TimeSignature::default()] {
                 for bars in [1i64, 3, 7, 40] {
@@ -1161,7 +1128,7 @@ mod tests {
             MeterChange::new(Beat::new(0.0), TimeSignature::default()),
             MeterChange::new(
                 Beat::new(0.1),
-                TimeSignature::new(BeatsPerBar::of(1), NoteValue::of(64)),
+                TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap()),
             ),
         ]);
         assert_eq!(
@@ -1206,7 +1173,7 @@ mod tests {
             MeterChange::new(Beat::new(0.0), TimeSignature::default()),
             MeterChange::new(
                 Beat::new(8.0),
-                TimeSignature::new(BeatsPerBar::of(3), NoteValue::QUARTER),
+                TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
             ),
         ]);
 
@@ -1229,7 +1196,7 @@ mod tests {
             MeterChange::new(Beat::new(14.0), TimeSignature::default()),
             MeterChange::new(
                 Beat::new(30.0),
-                TimeSignature::new(BeatsPerBar::of(5), NoteValue::EIGHTH),
+                TimeSignature::new(BeatsPerBar::new(5).unwrap(), NoteValue::EIGHTH),
             ),
         ]);
 
@@ -1285,7 +1252,7 @@ mod tests {
                 MeterChange::new(Beat::new(0.0), TimeSignature::default()),
                 MeterChange::new(
                     Beat::new(offset),
-                    TimeSignature::new(BeatsPerBar::of(3), NoteValue::QUARTER),
+                    TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
                 ),
             ]);
             assert_eq!(
@@ -1321,7 +1288,7 @@ mod tests {
             // Exactly four 4/4 bars.
             MeterChange::new(
                 Beat::new(16.0),
-                TimeSignature::new(BeatsPerBar::of(3), NoteValue::QUARTER),
+                TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
             ),
         ]);
         assert_eq!(map.bar_at(Beat::new(16.0)).bar, BarNumber::new(5));
@@ -1429,7 +1396,7 @@ mod tests {
         assert_eq!(NoteValue::try_from(0u32), Err(InvalidNoteValue(0)));
         assert_eq!(NoteValue::try_from(6u32), Err(InvalidNoteValue(6)));
         // And the widths the three plugin ABIs actually want.
-        assert_eq!(u16::from(BeatsPerBar::of(7)), 7u16);
+        assert_eq!(u16::from(BeatsPerBar::new(7).unwrap()), 7u16);
         assert_eq!(i32::from(NoteValue::EIGHTH), 8i32);
         assert_eq!(i32::from(BarNumber::new(3)), 3i32);
     }
@@ -1452,7 +1419,7 @@ mod tests {
             MeterChange::new(Beat::new(8.0), seven_eight()),
             MeterChange::new(
                 Beat::new(22.0),
-                TimeSignature::new(BeatsPerBar::of(3), NoteValue::QUARTER),
+                TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
             ),
         ]);
 
@@ -1567,8 +1534,8 @@ mod tests {
     fn next_bar_line_agrees_with_bar_at_and_bar_start_after_a_change_at_seven_thirds() {
         let at = 7.0 / 3.0;
         let map = MeterMap::new([
-            MeterChange::new(Beat::new(0.0), TimeSignature::of(4, 4)),
-            MeterChange::new(Beat::new(at), TimeSignature::of(3, 4)),
+            MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+            MeterChange::new(Beat::new(at), TimeSignature::from_numbers(3, 4).unwrap()),
         ]);
         assert_eq!(map.next_bar_line(Beat::new(0.0)), Beat::new(0.0));
         assert_eq!(map.next_bar_line(Beat::new(0.5)), Beat::new(at));
@@ -1597,8 +1564,8 @@ mod tests {
         assert_eq!(m.next_bar_line(Beat::new(4.0)), Beat::new(4.0));
         assert_eq!(m.next_bar_line(Beat::new(7.99)), Beat::new(8.0));
         let three_four = MeterMap::new([
-            MeterChange::new(Beat::new(0.0), TimeSignature::of(4, 4)),
-            MeterChange::new(Beat::new(4.0), TimeSignature::of(3, 4)),
+            MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+            MeterChange::new(Beat::new(4.0), TimeSignature::from_numbers(3, 4).unwrap()),
         ]);
         assert_eq!(three_four.next_bar_line(Beat::new(5.0)), Beat::new(7.0));
     }
@@ -1608,27 +1575,27 @@ mod tests {
     #[test]
     fn with_change_at_truncates_and_a_repeat_is_nothing() {
         let project = MeterMap::new([
-            MeterChange::new(Beat::new(0.0), TimeSignature::of(4, 4)),
-            MeterChange::new(Beat::new(16.0), TimeSignature::of(5, 4)),
+            MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+            MeterChange::new(Beat::new(16.0), TimeSignature::from_numbers(5, 4).unwrap()),
         ]);
         let new = project
-            .with_change_at(Beat::new(8.0), TimeSignature::of(3, 4))
+            .with_change_at(Beat::new(8.0), TimeSignature::from_numbers(3, 4).unwrap())
             .unwrap();
         assert_eq!(
             new.changes(),
             [
-                MeterChange::new(Beat::new(0.0), TimeSignature::of(4, 4)),
-                MeterChange::new(Beat::new(8.0), TimeSignature::of(3, 4)),
+                MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+                MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(3, 4).unwrap()),
             ]
         );
         assert!(
             MeterMap::default()
-                .with_change_at(Beat::new(8.0), TimeSignature::of(4, 4))
+                .with_change_at(Beat::new(8.0), TimeSignature::from_numbers(4, 4).unwrap())
                 .is_none()
         );
         assert!(
             project
-                .with_change_at(Beat::new(8.0), TimeSignature::of(4, 4))
+                .with_change_at(Beat::new(8.0), TimeSignature::from_numbers(4, 4).unwrap())
                 .is_some(),
             "the change after it is dropped"
         );
@@ -1639,13 +1606,16 @@ mod tests {
     #[test]
     fn with_change_at_a_change_beat_replaces_it() {
         let project = MeterMap::new([
-            MeterChange::new(Beat::new(0.0), TimeSignature::of(4, 4)),
-            MeterChange::new(Beat::new(4.0), TimeSignature::of(3, 4)),
+            MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+            MeterChange::new(Beat::new(4.0), TimeSignature::from_numbers(3, 4).unwrap()),
         ]);
         let new = project
-            .with_change_at(Beat::new(4.0), TimeSignature::of(5, 4))
+            .with_change_at(Beat::new(4.0), TimeSignature::from_numbers(5, 4).unwrap())
             .unwrap();
-        assert_eq!(new.at(Beat::new(4.0)), TimeSignature::of(5, 4));
+        assert_eq!(
+            new.at(Beat::new(4.0)),
+            TimeSignature::from_numbers(5, 4).unwrap()
+        );
         assert_eq!(new.bar_start(BarNumber::new(2)), Beat::new(4.0));
         assert_eq!(new.bar_start(BarNumber::new(3)), Beat::new(9.0));
     }

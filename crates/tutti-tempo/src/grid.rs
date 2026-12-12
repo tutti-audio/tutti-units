@@ -3,7 +3,7 @@ use tutti_units::{Beat, Bpm, Frame, SampleRate};
 
 /// The length in frames of a [`Cell`]: how often a ramp's tempo is re-seated.
 ///
-/// Never zero. [`new`](Self::new) refuses 0; [`of`](Self::of) is for a literal.
+/// Never zero. [`new`](Self::new) refuses 0.
 /// A caller picks one value and keeps it, so a ramp lands on the same frames at
 /// any buffer size.
 ///
@@ -28,21 +28,6 @@ impl CellGrid {
             None
         } else {
             Some(Self(frames))
-        }
-    }
-
-    /// The grid for a literal or a constant. For a value that arrives from
-    /// outside, use [`new`](Self::new).
-    ///
-    /// # Panics
-    ///
-    /// When `frames` is 0; in a `const` that is a compile error.
-    #[must_use]
-    #[track_caller]
-    pub const fn of(frames: u64) -> Self {
-        match Self::new(frames) {
-            Some(g) => g,
-            None => panic!("a cell grid is at least one frame"),
         }
     }
 
