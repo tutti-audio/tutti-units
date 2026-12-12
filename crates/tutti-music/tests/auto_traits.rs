@@ -3,7 +3,7 @@
 //! compile here.
 
 use tutti_music::{
-    Adsr, BarCount, BarNumber, BarPosition, BeatsPerBar, MeterChange, MeterMap, Note, NoteDuration,
+    BarCount, BarNumber, BarPosition, BeatsPerBar, MeterChange, MeterMap, Note, NoteDuration,
     NoteModifier, NoteValue, PitchClass, SmpteFrameRate, SmpteTimecode, TimeSignature,
     TimecodeHours, TimecodeMinutes, TimecodeSeconds, TryFromBeatsPerBarError,
     TryFromNoteValueError, TryFromTimecodeHoursError, TryFromTimecodeMinutesError,
@@ -14,7 +14,6 @@ fn assert_send_sync<T: Send + Sync + 'static>() {}
 
 #[test]
 fn every_public_type_is_send_and_sync() {
-    assert_send_sync::<Adsr>();
     assert_send_sync::<BarCount>();
     assert_send_sync::<BarNumber>();
     assert_send_sync::<BarPosition>();

@@ -8,8 +8,7 @@
 //!
 //! - **Notes**: `Note` and `PitchClass`, twelve-tone equal temperament in
 //!   scientific pitch notation, ordered by pitch. A MIDI note number is a
-//!   conversion a MIDI crate writes, not this crate's. `Adsr` is the four stages
-//!   of an envelope.
+//!   conversion a MIDI crate writes, not this crate's.
 //! - **Durations**: `NoteDuration`, a note value with a plain, dotted or triplet
 //!   `NoteModifier`, converted to beats.
 //! - **Meter**: `TimeSignature` and the `MeterMap` timeline of changes, each
@@ -37,7 +36,7 @@
 //! Off by default (`default = []`).
 //!
 //! - `serde`: `Serialize`/`Deserialize` on the document- and wire-carried types:
-//!   `Note`, `NoteDuration`, the meter vocabulary, the timecode types and `Adsr`, and
+//!   `Note`, `NoteDuration`, the meter vocabulary, and the timecode types, and
 //!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
@@ -47,14 +46,12 @@ extern crate alloc;
 
 // Private: everything public in these is re-exported at the root below, so the
 // module path would be a second name for a type that already has one.
-mod adsr;
 mod bars;
 mod meter;
 mod pitch;
 mod rhythm;
 mod timecode;
 
-pub use adsr::Adsr;
 pub use bars::{BarCount, BarNumber};
 pub use meter::{BarPosition, MeterChange, MeterMap, TimeSignature};
 pub use pitch::{Note, PitchClass};
