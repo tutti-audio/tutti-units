@@ -45,6 +45,14 @@ sibling repository [tutti-rt](https://github.com/tutti-audio/tutti-rt).
 
 Rust 1.100, the toolchain `rust-toolchain.toml` pins. Raising it is a minor release.
 
+## Releasing
+
+`tutti-units` depends on `tutti-rt-atomic-cell` from the sibling repository
+[tutti-rt](https://github.com/tutti-audio/tutti-rt), a git dependency until that crate is
+published, and crates.io refuses a crate with a git dependency. tutti-rt's crates are published
+first; then `tutti-units`, and after it the crates that depend on it (release-plz publishes them in
+dependency order).
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
