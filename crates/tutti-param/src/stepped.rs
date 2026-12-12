@@ -39,20 +39,26 @@ impl Stepped for bool {
     }
 }
 
-macro_rules! stepped_words {
-    ($($word:ty),+) => {$(
-        impl Stepped for $word {
-            const COUNT: u32 = <$word>::MAX as u32 + 1;
+impl Stepped for u8 {
+    const COUNT: u32 = u8::MAX as u32 + 1;
 
-            fn to_step(self) -> u32 {
-                u32::from(self)
-            }
+    fn to_step(self) -> u32 {
+        u32::from(self)
+    }
 
-            fn from_step(index: u32) -> Self {
-                <$word>::try_from(index).unwrap_or(<$word>::MAX)
-            }
-        }
-    )+};
+    fn from_step(index: u32) -> Self {
+        u8::try_from(index).unwrap_or(u8::MAX)
+    }
 }
 
-stepped_words!(u8, u16);
+impl Stepped for u16 {
+    const COUNT: u32 = u16::MAX as u32 + 1;
+
+    fn to_step(self) -> u32 {
+        u32::from(self)
+    }
+
+    fn from_step(index: u32) -> Self {
+        u16::try_from(index).unwrap_or(u16::MAX)
+    }
+}
