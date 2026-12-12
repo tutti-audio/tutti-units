@@ -86,7 +86,7 @@ impl<U: Unit> Breakpoint<U> {
 
     /// How the value moves from here to the next breakpoint: the [`Law`] of its piece.
     #[must_use]
-    pub const fn piece_law(self) -> Law {
+    pub const fn get_law(self) -> Law {
         self.law
     }
 
