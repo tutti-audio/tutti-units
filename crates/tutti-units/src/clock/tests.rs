@@ -12,7 +12,7 @@ fn a_frame_or_a_beat_is_an_at() {
 /// **A frame is its count over the rate**: 24 000 frames at 48 kHz is half a second.
 #[test]
 fn a_frame_is_the_time_its_count_names() {
-    let rate = crate::SampleRate::new(48_000.0).unwrap();
+    let rate = crate::SampleRate::HZ_48000;
     assert_eq!(Frame::new(24_000).to_seconds(rate).get(), 0.5);
     assert_eq!(Frame::ZERO.to_seconds(rate).get(), 0.0);
 }
@@ -55,7 +55,7 @@ fn align_to_saturates_when_already_late() {
 #[test]
 fn frames_convert_to_a_span_and_back() {
     use crate::{SampleRate, Seconds};
-    let rate = SampleRate::new(48_000.0).unwrap();
+    let rate = SampleRate::HZ_48000;
     assert_eq!(Samples(48_000).to_seconds(rate), Seconds::new(1.0));
     assert_eq!(Samples(0).to_seconds(rate), Seconds::ZERO);
     // Round-trips through the forward direction it is the inverse of.
@@ -71,7 +71,7 @@ fn frames_convert_to_a_span_and_back() {
 #[test]
 fn a_long_frame_count_round_trips_through_seconds() {
     use crate::SampleRate;
-    let rate = SampleRate::new(48_000.0).unwrap();
+    let rate = SampleRate::HZ_48000;
     for frames in [Samples((1 << 24) + 1), Samples(48_000 * 3600 + 1)] {
         assert_eq!(frames.to_seconds(rate).to_samples(rate), frames);
     }

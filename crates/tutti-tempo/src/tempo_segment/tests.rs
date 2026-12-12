@@ -1,6 +1,6 @@
 use super::*;
 
-const SR: SampleRate = SampleRate::new(48_000.0).unwrap();
+const SR: SampleRate = SampleRate::HZ_48000;
 
 /// One frame's span of beats is `tempo / (60 * rate)`: 120 BPM at 48 kHz is exactly 1/24 000
 /// beat per frame, and 90 BPM at 48 kHz is 1/32 000.

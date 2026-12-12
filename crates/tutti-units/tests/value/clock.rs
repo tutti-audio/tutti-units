@@ -9,7 +9,7 @@ mod serde_values {
     /// A frame and its rate, a direction and a read position keep their fields.
     #[test]
     fn moment_direction_and_read_position_round_trip() {
-        let moment = Moment::new(Frame::new(48_000), SampleRate::new(48_000.0).unwrap());
+        let moment = Moment::new(Frame::new(48_000), SampleRate::HZ_48000);
         let json = serde_json::to_string(&moment).unwrap();
         assert_eq!(serde_json::from_str::<Moment>(&json).unwrap(), moment);
         assert!(serde_json::from_str::<Moment>(r#"{"frame":1,"rate":0.0}"#).is_err());

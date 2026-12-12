@@ -161,9 +161,9 @@ fn a_sample_rate_is_a_quantity_of_its_hertz() {
 /// so the result is `TAU / 4`, which is `FRAC_PI_2` bit for bit (`TAU` is `2 * PI`).
 #[test]
 fn a_quarter_rate_frequency_turns_a_quarter_turn_per_frame() {
-    let w = Hz(12_000.0).to_radians_per_frame(SampleRate::new(48_000.0).unwrap());
+    let w = Hz(12_000.0).to_radians_per_frame(SampleRate::HZ_48000);
     assert_eq!(w.get().to_bits(), core::f64::consts::FRAC_PI_2.to_bits());
-    let w = Hz(24_000.0).to_radians_per_frame(SampleRate::new(48_000.0).unwrap());
+    let w = Hz(24_000.0).to_radians_per_frame(SampleRate::HZ_48000);
     assert_eq!(w.get().to_bits(), core::f64::consts::PI.to_bits());
 }
 

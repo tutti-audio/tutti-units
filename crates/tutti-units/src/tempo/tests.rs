@@ -192,7 +192,7 @@ fn a_beat_from_outside_must_be_finite() {
 fn frames_per_beat_converts_beats_and_frames_at_rate_times_sixty_over_tempo() {
     let fpb = Bpm::new(120.0)
         .unwrap()
-        .to_frames_per_beat(SampleRate::new(48_000.0).unwrap())
+        .to_frames_per_beat(SampleRate::HZ_48000)
         .expect("a finite count");
     assert_eq!(fpb.get(), 24_000.0);
     assert_eq!(fpb.to_frames(BeatDuration(-0.5)), -12_000.0);
@@ -204,7 +204,7 @@ fn frames_per_beat_converts_beats_and_frames_at_rate_times_sixty_over_tempo() {
 /// beat: the clock does not move.
 #[test]
 fn the_slowest_tempo_has_no_frames_per_beat() {
-    let rate = SampleRate::new(48_000.0).unwrap();
+    let rate = SampleRate::HZ_48000;
     assert_eq!(
         Bpm::new(f64::MIN_POSITIVE)
             .unwrap()

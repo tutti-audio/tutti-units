@@ -23,7 +23,7 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 /// ```
 /// use tutti_units::{SamplePosition, SampleRate, SampleSpan, Seconds};
 ///
-/// let rate = SampleRate::new(48_000.0).unwrap();
+/// let rate = SampleRate::HZ_48000;
 /// let delay = SampleSpan::from_seconds(Seconds::new(0.25), rate).unwrap();
 /// assert_eq!(delay.get(), 12_000.0);
 /// assert_eq!(SamplePosition::new(20_000.0) - delay, SamplePosition::new(8_000.0));

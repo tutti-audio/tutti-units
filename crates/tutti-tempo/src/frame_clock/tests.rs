@@ -1,6 +1,6 @@
 use super::*;
 
-const SR: SampleRate = SampleRate::new(48_000.0).unwrap();
+const SR: SampleRate = SampleRate::HZ_48000;
 
 /// At 90 BPM / 48 kHz, 1 500 chunks of 64 frames
 /// is beat 3 and 500 is beat 1, exactly, where an accumulated playhead
@@ -246,7 +246,7 @@ fn every_discontinuity_and_nothing_else_moves_the_generation() {
 
     c.set_tempo(Bpm::new(90.0).unwrap());
     assert_eq!(g(&c), 2);
-    c.set_sample_rate(SampleRate::new(44_100.0).unwrap());
+    c.set_sample_rate(SampleRate::HZ_44100);
     assert_eq!(g(&c), 3);
     c.mark_play_start();
     assert_eq!(g(&c), 4);

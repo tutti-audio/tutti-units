@@ -41,7 +41,7 @@ fn unbounded_is_not_none() {
 /// NaN, negatives and `-∞` are unknown rather than unbounded or none.
 #[test]
 fn from_seconds_reads_only_plus_infinity_as_unbounded() {
-    let rate = SampleRate::new(48_000.0).unwrap();
+    let rate = SampleRate::HZ_48000;
     assert_eq!(
         Tail::from_seconds(Seconds::new(f64::INFINITY), rate),
         Tail::Unbounded

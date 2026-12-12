@@ -107,7 +107,7 @@ pub fn first_frame_at_or_after(frames_ahead: f64) -> i64 {
 /// ```
 /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
 /// use tutti_tempo::TempoSegment;
-/// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, Bpm::new(90.0).unwrap(), SampleRate::new(48_000.0).unwrap());
+/// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, Bpm::new(90.0).unwrap(), SampleRate::HZ_48000);
 /// // Exact, not 2.999999999999891: no accumulation.
 /// assert_eq!(seg.beat_at(Frame::new(96_000)), Beat::new(3.0));
 /// assert_eq!(seg.frame_of(Beat::new(3.0)), Some(Frame::new(96_000)));

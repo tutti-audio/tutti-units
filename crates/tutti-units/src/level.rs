@@ -243,7 +243,7 @@ impl From<Amplitude> for Gain {
 /// use tutti_units::{Ballistics, SampleRate, Seconds};
 ///
 /// let meter = Ballistics::new(Seconds::new(0.01), Seconds::new(0.1)).unwrap();
-/// let (attack, release) = meter.to_coefficients(SampleRate::new(48_000.0).unwrap());
+/// let (attack, release) = meter.to_coefficients(SampleRate::HZ_48000);
 /// assert!(attack > release, "the shorter time closes more of the gap per sample");
 /// assert!(Ballistics::new(Seconds::new(-1.0), Seconds::new(0.1)).is_none());
 /// ```

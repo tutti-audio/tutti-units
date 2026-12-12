@@ -159,7 +159,7 @@ impl Frame {
     ///
     /// ```
     /// use tutti_units::{Frame, SampleRate};
-    /// let (cd, dat) = (SampleRate::new(44_100.0).unwrap(), SampleRate::new(48_000.0).unwrap());
+    /// let (cd, dat) = (SampleRate::HZ_44100, SampleRate::HZ_48000);
     /// assert_eq!(Frame::new(44_100).rescaled(cd, dat), Frame::new(48_000));
     /// // 7 frames at 44.1 kHz are 7.619 at 48 kHz: the nearest is 8.
     /// assert_eq!(Frame::new(7).rescaled(cd, dat), Frame::new(8));
@@ -176,7 +176,7 @@ impl Frame {
     ///
     /// ```
     /// use tutti_units::{Frame, SampleRate, Seconds};
-    /// assert_eq!(Frame::new(24_000).to_seconds(SampleRate::new(48_000.0).unwrap()), Seconds::new(0.5));
+    /// assert_eq!(Frame::new(24_000).to_seconds(SampleRate::HZ_48000), Seconds::new(0.5));
     /// ```
     #[inline]
     #[must_use]
@@ -230,9 +230,9 @@ impl AddAssign<Samples> for Frame {
 ///
 /// ```
 /// use tutti_units::{Frame, Moment, SampleRate, Samples};
-/// let m = Moment::new(Frame::new(48_000), SampleRate::new(48_000.0).unwrap());
+/// let m = Moment::new(Frame::new(48_000), SampleRate::HZ_48000);
 /// let later = m.saturating_add(Samples::new(480));
-/// assert_eq!((later.frame(), later.rate()), (Frame::new(48_480), SampleRate::new(48_000.0).unwrap()));
+/// assert_eq!((later.frame(), later.rate()), (Frame::new(48_480), SampleRate::HZ_48000));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

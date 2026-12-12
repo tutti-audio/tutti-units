@@ -357,7 +357,7 @@ fn a_non_finite_increment_is_a_held_phase() {
 #[test]
 fn a_slow_lfo_step_is_exact_to_one_count_and_a_period_returns_to_the_start() {
     // 0.01 Hz at 192 kHz: a period is 19.2e6 samples.
-    let inc = PhaseIncrement::from_frequency(Hz::new(0.01), SampleRate::new(192_000.0).unwrap());
+    let inc = PhaseIncrement::from_frequency(Hz::new(0.01), SampleRate::HZ_192000);
     let step = PhaseStep::from(inc);
     // Within one count (2^-64 cycles, truncation) of the exact rational 1 / 19.2e6 of a cycle.
     let exact = CYCLE / 19_200_000.0;

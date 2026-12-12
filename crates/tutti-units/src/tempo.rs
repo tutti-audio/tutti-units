@@ -183,7 +183,7 @@ impl Bpm {
     ///
     /// ```
     /// use tutti_units::{Bpm, SampleRate};
-    /// let rate = SampleRate::new(48_000.0).unwrap();
+    /// let rate = SampleRate::HZ_48000;
     /// assert_eq!(Bpm::new(120.0).unwrap().to_frames_per_beat(rate).map(|f| f.get()), Some(24_000.0));
     /// assert_eq!(Bpm::new(f64::MIN_POSITIVE).unwrap().to_frames_per_beat(rate), None);
     /// ```
@@ -298,7 +298,7 @@ impl BeatDuration {
 /// ```
 /// use tutti_units::{BeatDuration, Bpm, FramesPerBeat, SampleRate};
 ///
-/// let fpb = Bpm::new(120.0).unwrap().to_frames_per_beat(SampleRate::new(48_000.0).unwrap()).unwrap();
+/// let fpb = Bpm::new(120.0).unwrap().to_frames_per_beat(SampleRate::HZ_48000).unwrap();
 /// assert_eq!(fpb.get(), 24_000.0);
 /// assert_eq!(fpb.to_frames(BeatDuration::new(-0.5)), -12_000.0);
 /// assert_eq!(fpb.to_beats(6_000.0), BeatDuration::new(0.25));

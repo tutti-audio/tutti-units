@@ -62,7 +62,7 @@ fn seconds_round_trip_through_a_span_at_a_rate() {
             .to_seconds(rate);
         assert!((back.get() - secs).abs() < 1e-12, "{secs}");
     }
-    let rate = SampleRate::new(44_100.0).unwrap();
+    let rate = SampleRate::HZ_44100;
     assert_eq!(
         SampleSpan::new(44_100.0).unwrap().to_seconds(rate),
         Seconds::new(1.0)
