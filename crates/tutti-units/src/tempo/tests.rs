@@ -359,3 +359,13 @@ fn a_wrap_never_lands_on_the_end() {
         assert!(tiny.contains(tiny.wrap(b)), "{b:?} wrapped outside");
     }
 }
+
+/// `BeatDuration::ZERO` is the span between a position and itself and the identity of addition.
+#[test]
+fn beat_duration_zero_is_the_span_between_a_beat_and_itself() {
+    let at = Beat::new(3.25);
+    assert_eq!(at - at, BeatDuration::ZERO);
+    let span = BeatDuration::new(1.5);
+    assert_eq!(span + BeatDuration::ZERO, span);
+    assert_eq!(BeatDuration::ZERO.get().to_bits(), 0.0f64.to_bits());
+}

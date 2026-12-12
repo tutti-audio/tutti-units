@@ -239,7 +239,8 @@ impl TempoMap {
     /// tempo).
     ///
     /// One query from a cold start. A caller that asks many nearby positions
-    /// takes a [`view`](Self::view) instead.
+    /// takes a [`view`](Self::view) instead, which answers the same query as
+    /// [`TempoView::seconds_at`](crate::TempoView::seconds_at) with a lookup hint.
     #[must_use]
     pub fn seconds_at(&self, beat: Beat) -> Seconds {
         self.seconds_at_from(beat, &mut Cursor::default())

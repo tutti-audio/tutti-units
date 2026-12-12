@@ -204,7 +204,7 @@ fn floor_div_rem(value: BeatDuration, unit: BeatDuration) -> (i64, BeatDuration)
     // representable offset.
     if rem >= unit {
         (quotient as i64, BeatDuration::new(unit.get().next_down()))
-    } else if rem < BeatDuration::new(0.0) {
+    } else if rem < BeatDuration::ZERO {
         (
             (quotient - 1.0) as i64,
             BeatDuration::new(unit.get().next_down()),

@@ -236,6 +236,9 @@ pub struct BeatDuration(f64);
 // converts to a sample count against a per-sample span.
 
 impl BeatDuration {
+    /// No span: the beats between a position and itself.
+    pub const ZERO: BeatDuration = BeatDuration(0.0);
+
     /// This span in seconds at `tempo`.
     ///
     /// For *duration* readouts — a clip length, a time display. It is
