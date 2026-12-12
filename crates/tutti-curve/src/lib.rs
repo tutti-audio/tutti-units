@@ -17,7 +17,7 @@
 //! A [`FadeLaw`] is the gain pair of a fade between two signals ([`FadeLaw::EqualAmplitude`] for
 //! signals in phase, [`FadeLaw::EqualPower`] for signals that are not), and [`DECLICK`] is the
 //! length in time of a fade; [`declick_frames`] turns it into frames at a rate. A ramp, continuous
-//! interpolation chained block after block, is a linear piece ([`Piece::ramp_at`]).
+//! interpolation chained block after block, is a linear [`Piece`] read at `(k + 1) / n` for frame `k` of `n`.
 //! A [`FrameProgress`] is how far a move of some frames has got, the counter a glide steps.
 //!
 //! ```

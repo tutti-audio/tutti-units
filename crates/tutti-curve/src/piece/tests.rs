@@ -1,5 +1,5 @@
 use super::*;
-use tutti_units::{Azimuth, Normalized, Samples};
+use tutti_units::{Azimuth, Normalized};
 
 use crate::Exponent;
 
@@ -59,17 +59,4 @@ fn an_azimuth_piece_across_the_seam_passes_through_180_never_0() {
 #[test]
 fn a_line_piece_ignores_the_circular_rule() {
     assert_eq!(Piece::new(170.0, -170.0).value(false, at(0.5)), 0.0);
-}
-
-/// An azimuth ramp lands exactly on its target on its last frame, and takes
-/// the short arc on the frames before.
-#[test]
-fn an_azimuth_ramp_takes_the_short_arc_and_lands_on_its_target() {
-    let n = 4;
-    let got: Vec<f64> = (0..n)
-        .map(|k| Piece::ramp_at(true, 170.0, -170.0, Samples::new(k), Samples::new(n)))
-        .collect();
-    assert_eq!(got[3], -170.0);
-    assert_eq!(got[1], -180.0);
-    assert_eq!(got[0], Azimuth::new(175.0).wrap().get());
 }

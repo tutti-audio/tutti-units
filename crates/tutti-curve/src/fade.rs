@@ -5,7 +5,7 @@ use crate::Law;
 /// How long a fade lasts in time: 5 ms, so a fade sounds the same at every
 /// rate. [`declick_frames`] turns it into frames at a rate. A fade is the one
 /// move between two states (a connection made, a mode changed, a source
-/// replaced, playback stopped, a loop seam); a [ramp](crate::Piece::ramp_at) is
+/// replaced, playback stopped, a loop seam); a ramp is
 /// continuous interpolation chained block after block and has a length of its
 /// own, never this one.
 pub const DECLICK: Seconds = Seconds::new(0.005);

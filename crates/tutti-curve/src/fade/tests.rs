@@ -2,7 +2,6 @@
 //! figures are the smootherstep and the sine/cosine pair written out here.
 
 use super::*;
-use crate::Piece;
 
 const LENGTHS: [usize; 8] = [1, 2, 3, 7, 64, 240, 1000, 4800];
 
@@ -132,38 +131,4 @@ fn declick_is_five_milliseconds_in_frames_at_least_one() {
             "{rate}"
         );
     }
-}
-
-/// A ramp is the linear piece at `(k + 1) / n`: its last frame is its target
-/// exactly, and the frame before it is `n - 1` of `n` of the way.
-#[test]
-fn a_ramp_lands_on_its_target_at_the_last_frame() {
-    for n in [1usize, 2, 3, 7, 64, 240, 4800] {
-        assert_eq!(
-            Piece::ramp_at(false, 0.3, -0.7, Samples::new(n - 1), Samples::new(n)),
-            -0.7,
-            "n = {n}"
-        );
-        assert_eq!(
-            Piece::ramp_at(false, 0.3, 0.3, Samples::new(n - 1), Samples::new(n)),
-            0.3,
-            "n = {n}"
-        );
-    }
-    assert_eq!(
-        Piece::ramp_at(false, 0.0, 8.0, Samples::new(0), Samples::new(4)),
-        2.0
-    );
-    assert_eq!(
-        Piece::ramp_at(false, 0.0, 8.0, Samples::new(1), Samples::new(4)),
-        4.0
-    );
-    assert_eq!(
-        Piece::ramp_at(false, 0.0, 8.0, Samples::new(2), Samples::new(4)),
-        6.0
-    );
-    assert_eq!(
-        Piece::ramp_at(false, 8.0, 0.0, Samples::new(0), Samples::new(4)),
-        6.0
-    );
 }

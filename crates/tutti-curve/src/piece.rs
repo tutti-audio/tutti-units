@@ -1,4 +1,4 @@
-use tutti_units::{Azimuth, Normalized, Samples};
+use tutti_units::{Azimuth, Normalized};
 
 use crate::Law;
 
@@ -49,26 +49,6 @@ impl Piece {
                 .get()
         } else {
             self.from + (self.to - self.from) * g
-        }
-    }
-
-    /// Frame `k` of an `n`-frame ramp from `from` to `to`: the
-    /// linear piece at `t = (k + 1) / n` ([`value`](Self::value)), so the last
-    /// frame lands exactly on `to` and the next block starts from the exact
-    /// value. A ramp is chained block after block, so it is linear (a shape
-    /// flat at its ends would stall the slope at every block boundary); a
-    /// one-off move between two states is a [`FadeLaw`](crate::FadeLaw).
-    #[inline]
-    #[must_use]
-    pub fn ramp_at(circular: bool, from: f64, to: f64, k: Samples, n: Samples) -> f64 {
-        let (k, n) = (k.get(), n.get());
-        if k + 1 >= n {
-            to
-        } else {
-            Self::new(from, to).value(
-                circular,
-                Normalized::from_ratio(Samples::new(k + 1), Samples::new(n)),
-            )
         }
     }
 }
