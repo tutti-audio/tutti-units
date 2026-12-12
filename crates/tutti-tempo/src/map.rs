@@ -15,6 +15,30 @@ pub struct TempoMap {
     segs: Vec<Seg>,
 }
 
+/// A map crosses as its points, in order, and is read back through
+/// [`TempoMap::new`]: the segment table is derived, never written, so a document
+/// cannot hold a map whose points and segments disagree, and a point list `new`
+/// refuses is refused on the way in with its reason.
+#[cfg(feature = "serde")]
+mod serde_map {
+    use super::TempoMap;
+    use crate::point::TempoPoint;
+    use alloc::vec::Vec;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+
+    impl Serialize for TempoMap {
+        fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            self.pts.serialize(s)
+        }
+    }
+
+    impl<'de> Deserialize<'de> for TempoMap {
+        fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            Self::new(Vec::<TempoPoint>::deserialize(d)?).map_err(D::Error::custom)
+        }
+    }
+}
+
 /// The tempo a segment out of a point with `transition` reaches at the beat of
 /// `next`: the ramp's own end, else `next`'s tempo.
 fn reached(transition: Transition, next: &TempoPoint) -> Bpm {

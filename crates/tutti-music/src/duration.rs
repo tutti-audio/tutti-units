@@ -6,6 +6,7 @@ use crate::NoteValue;
 
 /// What a note value is lengthened or shortened by.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum NoteModifier {
     /// The note value as written.
     #[default]
@@ -33,6 +34,7 @@ pub enum NoteModifier {
 /// assert_eq!(dotted_eighth.to_beat_duration(), BeatDuration::new(0.75));
 /// ```
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct NoteDuration {
     value: NoteValue,
     modifier: NoteModifier,
@@ -128,6 +130,19 @@ mod tests {
             NoteModifier::Dotted => NoteDuration::new(value).dotted(),
             NoteModifier::Triplet => NoteDuration::new(value).triplet(),
         }
+    }
+
+    /// A duration crosses as its value and modifier, and a modifier no variant names
+    /// is refused.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_duration_round_trips_serde() {
+        let d = NoteDuration::new(NoteValue::EIGHTH).dotted();
+        let json = serde_json::to_string(&d).unwrap();
+        assert_eq!(json, r#"{"value":8,"modifier":"Dotted"}"#);
+        assert_eq!(serde_json::from_str::<NoteDuration>(&json).unwrap(), d);
+        assert!(serde_json::from_str::<NoteDuration>(r#"{"value":5,"modifier":"Plain"}"#).is_err());
+        assert!(serde_json::from_str::<NoteDuration>(r#"{"value":8,"modifier":"Swung"}"#).is_err());
     }
 
     /// The beats are the score's fractions exactly, as `f64` rounds them, including the

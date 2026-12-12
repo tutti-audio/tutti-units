@@ -344,6 +344,14 @@ mod tests {
     }
 
     #[test]
+    fn a_pitch_class_displays_its_sharp_name() {
+        for class in PitchClass::ALL {
+            assert_eq!(class.to_string(), class.sharp_name());
+        }
+        assert_eq!(PitchClass::CSharp.to_string(), "C#");
+    }
+
+    #[test]
     fn a4_is_440_hz_by_definition() {
         assert!((Note::A4.frequency().get() - 440.0).abs() < 1e-3);
         assert_eq!(Note::A4.to_string(), "A4");

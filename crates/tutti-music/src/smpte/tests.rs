@@ -292,6 +292,44 @@ fn timecode_seconds_keep_the_range_contract() {
     });
 }
 
+/// A rate prints as its figure, with `DF` where the labels drop and `NDF` for the
+/// non-drop 29.97, so the two 29.97 rates read apart.
+#[test]
+fn a_rate_displays_its_figure_and_its_counting() {
+    let want = [
+        "24",
+        "23.976",
+        "25",
+        "24.976",
+        "29.97 DF",
+        "29.97 NDF",
+        "30",
+        "30 DF",
+        "50",
+        "59.94",
+        "60",
+    ];
+    for (rate, text) in SmpteFrameRate::ALL.into_iter().zip(want) {
+        assert_eq!(rate.to_string(), text);
+        assert_eq!(text.ends_with(" DF"), rate.is_drop_frame(), "{rate:?}");
+    }
+}
+
+/// The three label ranges default to 0, and the timecode at zero is `00:00:00:00`
+/// at every rate.
+#[test]
+fn the_label_ranges_default_to_zero_and_zero_is_the_origin() {
+    assert_eq!(TimecodeHours::default(), TimecodeHours::new(0).unwrap());
+    assert_eq!(TimecodeMinutes::default(), TimecodeMinutes::new(0).unwrap());
+    assert_eq!(TimecodeSeconds::default(), TimecodeSeconds::new(0).unwrap());
+    for rate in SmpteFrameRate::ALL {
+        let zero = SmpteTimecode::zero(rate);
+        assert_eq!(zero.to_string(), "00:00:00:00");
+        assert_eq!(zero.frame_count(), 0);
+        assert_eq!(zero, SmpteTimecode::from_frame_count(0, rate));
+    }
+}
+
 #[cfg(feature = "serde")]
 mod persisted {
     use super::*;

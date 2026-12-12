@@ -47,8 +47,8 @@
 //! Off by default (`default = []`).
 //!
 //! - `serde`: `Serialize`/`Deserialize` on the document- and wire-carried types:
-//!   `Note`, the meter vocabulary and the timecode types, and `tutti-units`' `serde` with
-//!   them. Not `Adsr`.
+//!   `Note`, `NoteDuration`, the meter vocabulary, the timecode types and `Adsr`, and
+//!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
 #![deny(missing_docs)]

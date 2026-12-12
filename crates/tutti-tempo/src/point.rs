@@ -5,6 +5,7 @@ use tutti_units::{Beat, Bpm};
 /// Named for the transition between two points (a segment of the map), not for
 /// a drawing: it is the law of the tempo across that segment.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Transition {
     /// Hold this tempo until the next point.
     Step,
@@ -40,6 +41,7 @@ pub enum Transition {
 /// whose last point ramps is refused by the map
 /// ([`TempoError::RampWithoutEnd`](crate::TempoError::RampWithoutEnd)).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TempoPoint {
     /// Where it starts.
     pub beat: Beat,

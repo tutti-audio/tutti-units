@@ -16,6 +16,7 @@ use tutti_units::{Amplitude, Seconds};
 ///
 /// Equality is bitwise, so it is [`Eq`].
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Adsr {
     /// Note-on to the peak. `0.0` is an instant click; a few milliseconds is a
     /// percussive edge; a second or more is a pad swell.
@@ -33,17 +34,18 @@ pub struct Adsr {
 
 impl Adsr {
     /// An envelope from attack, decay, sustain and release.
-    pub fn new(
-        attack: impl Into<Seconds>,
-        decay: impl Into<Seconds>,
-        sustain: impl Into<Amplitude>,
-        release: impl Into<Seconds>,
+    #[must_use]
+    pub const fn new(
+        attack: Seconds,
+        decay: Seconds,
+        sustain: Amplitude,
+        release: Seconds,
     ) -> Self {
         Self {
-            attack: attack.into(),
-            decay: decay.into(),
-            sustain: sustain.into(),
-            release: release.into(),
+            attack,
+            decay,
+            sustain,
+            release,
         }
     }
 
@@ -77,6 +79,12 @@ impl PartialEq for Adsr {
 
 impl Eq for Adsr {}
 
+impl core::hash::Hash for Adsr {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.bits().hash(state);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +113,39 @@ mod tests {
             Seconds::new(0.2),
         );
         assert_eq!(nan, nan);
+    }
+
+    /// Equal envelopes hash equal, and one differing by a bit does not collide
+    /// with it in a set.
+    #[test]
+    fn equal_envelopes_hash_equal() {
+        use core::hash::{Hash, Hasher};
+        fn hash(a: &Adsr) -> u64 {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            a.hash(&mut h);
+            h.finish()
+        }
+        let a = Adsr::default();
+        assert_eq!(hash(&a), hash(&Adsr::default()));
+        let b = Adsr {
+            release: Seconds::new(0.2000001),
+            ..a
+        };
+        assert_ne!(a, b);
+        assert_ne!(hash(&a), hash(&b));
+    }
+
+    /// An envelope crosses as its four stages by name and reads back equal.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn an_envelope_round_trips_serde() {
+        let a = Adsr::default();
+        let json = serde_json::to_string(&a).unwrap();
+        assert_eq!(
+            json,
+            r#"{"attack":0.01,"decay":0.1,"sustain":0.7,"release":0.2}"#
+        );
+        assert_eq!(serde_json::from_str::<Adsr>(&json).unwrap(), a);
     }
 
     /// The default is 10 ms attack, 100 ms decay, 0.7 sustain, 200 ms release.

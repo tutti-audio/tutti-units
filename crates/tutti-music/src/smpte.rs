@@ -171,6 +171,74 @@ impl SmpteFrameRate {
     }
 }
 
+impl TimecodeHours {
+    /// Hour 0.
+    pub const ZERO: Self = Self(0);
+
+    /// `raw` reduced into the hours of a day, for a value already counted in hours.
+    const fn wrapped(raw: u64) -> Self {
+        Self((raw % 24) as u8)
+    }
+}
+
+impl TimecodeMinutes {
+    /// Minute 0.
+    pub const ZERO: Self = Self(0);
+
+    /// `raw` reduced into the minutes of an hour.
+    const fn wrapped(raw: u64) -> Self {
+        Self((raw % 60) as u8)
+    }
+}
+
+impl TimecodeSeconds {
+    /// Second 0.
+    pub const ZERO: Self = Self(0);
+
+    /// `raw` reduced into the seconds of a minute.
+    const fn wrapped(raw: u64) -> Self {
+        Self((raw % 60) as u8)
+    }
+}
+
+impl Default for TimecodeHours {
+    fn default() -> Self {
+        Self::ZERO
+    }
+}
+
+impl Default for TimecodeMinutes {
+    fn default() -> Self {
+        Self::ZERO
+    }
+}
+
+impl Default for TimecodeSeconds {
+    fn default() -> Self {
+        Self::ZERO
+    }
+}
+
+impl core::fmt::Display for SmpteFrameRate {
+    /// The rate as a figure of frames a second, with `DF` for a drop-frame count
+    /// and `NDF` for the non-drop 29.97: `24`, `23.976`, `29.97 DF`, `30 DF`.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::Fps24 => "24",
+            Self::Fps2398 => "23.976",
+            Self::Fps25 => "25",
+            Self::Fps2498 => "24.976",
+            Self::Fps2997Df => "29.97 DF",
+            Self::Fps2997Ndf => "29.97 NDF",
+            Self::Fps30 => "30",
+            Self::Fps30Df => "30 DF",
+            Self::Fps50 => "50",
+            Self::Fps5994 => "59.94",
+            Self::Fps60 => "60",
+        })
+    }
+}
+
 /// The frames in ten minutes of drop-frame labels: the first minute keeps all
 /// 1800 labels and the other nine drop two.
 const DROP_FRAMES_PER_TEN_MINUTES: u64 = 17_982;
@@ -246,15 +314,11 @@ impl TryFrom<SmpteTimecodeRaw> for SmpteTimecode {
 impl SmpteTimecode {
     /// `00:00:00:00` at `frame_rate`.
     #[must_use]
-    #[expect(
-        clippy::missing_panics_doc,
-        reason = "every field is reduced below its bound, so no unwrap fails"
-    )]
     pub const fn zero(frame_rate: SmpteFrameRate) -> Self {
         Self {
-            hours: TimecodeHours::new(0).unwrap(),
-            minutes: TimecodeMinutes::new(0).unwrap(),
-            seconds: TimecodeSeconds::new(0).unwrap(),
+            hours: TimecodeHours::ZERO,
+            minutes: TimecodeMinutes::ZERO,
+            seconds: TimecodeSeconds::ZERO,
             frames: 0,
             frame_rate,
         }
@@ -402,10 +466,6 @@ impl SmpteTimecode {
     /// The label of frame number `count` since `00:00:00:00` at `frame_rate`;
     /// the inverse of [`frame_count`](Self::frame_count). Hours wrap at 24.
     #[must_use]
-    #[expect(
-        clippy::missing_panics_doc,
-        reason = "every field is reduced below its bound, so no unwrap fails"
-    )]
     pub fn from_frame_count(count: u64, frame_rate: SmpteFrameRate) -> Self {
         let per_sec = frame_rate.labels_per_second();
         let labelled = if frame_rate.is_drop_frame() {
@@ -420,10 +480,9 @@ impl SmpteTimecode {
         };
         let secs = labelled / per_sec;
         Self {
-            // Each is reduced below its bound, so the casts are exact.
-            hours: TimecodeHours::new(((secs / 3600) % 24) as u8).unwrap(),
-            minutes: TimecodeMinutes::new(((secs / 60) % 60) as u8).unwrap(),
-            seconds: TimecodeSeconds::new((secs % 60) as u8).unwrap(),
+            hours: TimecodeHours::wrapped(secs / 3600),
+            minutes: TimecodeMinutes::wrapped(secs / 60),
+            seconds: TimecodeSeconds::wrapped(secs),
             frames: (labelled % per_sec) as u8,
             frame_rate,
         }
