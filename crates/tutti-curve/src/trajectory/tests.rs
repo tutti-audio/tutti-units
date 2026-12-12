@@ -8,13 +8,14 @@ use super::{Breakpoint, Trajectory};
 use crate::Law;
 
 fn point(beat: f64, value: f64) -> Breakpoint<Db> {
-    Breakpoint::new(Beat::new(beat), Db::new(value))
+    Breakpoint::new(Beat::new(beat), Db::new(value)).unwrap()
 }
 
 fn ramp() -> Trajectory<Db> {
     let mut e = Trajectory::new();
     e.add_breakpoint(
         Breakpoint::new(Beat::new(1.0), Db::new(0.0))
+            .unwrap()
             .law(Law::PowerIn(Exponent::new(2.0).unwrap())),
     );
     e.add_breakpoint(point(3.0, 1.0));
@@ -62,8 +63,16 @@ fn a_linear_piece_is_the_straight_line() {
 #[test]
 fn a_breakpoint_reads_its_own_value() {
     let mut e = Trajectory::new();
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Db::new(0.0)).law(Law::Hold));
-    e.add_breakpoint(Breakpoint::new(Beat::new(2.0), Db::new(5.0)).law(Law::Hold));
+    e.add_breakpoint(
+        Breakpoint::new(Beat::new(0.0), Db::new(0.0))
+            .unwrap()
+            .law(Law::Hold),
+    );
+    e.add_breakpoint(
+        Breakpoint::new(Beat::new(2.0), Db::new(5.0))
+            .unwrap()
+            .law(Law::Hold),
+    );
     e.add_breakpoint(point(4.0, 9.0));
     assert_eq!(e.value_at(Beat::new(1.999)), Some(Db::new(0.0)));
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Db::new(5.0)));
@@ -119,8 +128,8 @@ fn a_range_clamps_what_is_read() {
 #[test]
 fn a_bipolar_trajectory_reads_in_its_unit() {
     let mut e = Trajectory::new();
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Bipolar::MIN))
-        .add_breakpoint(Breakpoint::new(Beat::new(4.0), Bipolar::MAX));
+    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Bipolar::MIN).unwrap())
+        .add_breakpoint(Breakpoint::new(Beat::new(4.0), Bipolar::MAX).unwrap());
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Bipolar::NEUTRAL));
     assert_eq!(
         e.value_at(Beat::new(1.0)),
@@ -144,8 +153,8 @@ fn an_f64_unit_is_read_at_its_own_width() {
     use tutti_units::Azimuth;
     let tiny = 90.0 + 1e-9;
     let mut e = Trajectory::new();
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Azimuth::new(10.0)))
-        .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(tiny)));
+    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Azimuth::new(10.0)).unwrap())
+        .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(tiny)).unwrap());
     assert_eq!(e.value_at(Beat::new(4.0)), Some(Azimuth::new(tiny)));
     assert_ne!(tiny as f32 as f64, tiny, "the figure needs more than f32");
     let mid = e.value_at(Beat::new(2.0)).unwrap().get();
@@ -158,8 +167,8 @@ fn an_f64_unit_is_read_at_its_own_width() {
 fn a_bearing_trajectory_crosses_the_seam() {
     use tutti_units::Azimuth;
     let mut e = Trajectory::new();
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Azimuth::new(170.0)))
-        .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(-170.0)));
+    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Azimuth::new(170.0)).unwrap())
+        .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(-170.0)).unwrap());
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Azimuth::new(-180.0)));
     assert_eq!(e.value_at(Beat::new(1.0)), Some(Azimuth::new(175.0)));
 }
@@ -171,8 +180,12 @@ fn a_bearing_trajectory_crosses_the_seam() {
 #[test]
 fn a_trajectory_reads_back_through_add_breakpoint() {
     let mut e = Trajectory::new().with_range(LineRange::new(Db::new(-6.0), Db::new(6.0)).unwrap());
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Db::new(0.0)).law(Law::Hold))
-        .add_breakpoint(Breakpoint::new(Beat::new(2.0), Db::new(3.0)));
+    e.add_breakpoint(
+        Breakpoint::new(Beat::new(0.0), Db::new(0.0))
+            .unwrap()
+            .law(Law::Hold),
+    )
+    .add_breakpoint(Breakpoint::new(Beat::new(2.0), Db::new(3.0)).unwrap());
     let json = serde_json::to_string(&e).unwrap();
     assert_eq!(serde_json::from_str::<Trajectory<Db>>(&json).unwrap(), e);
 
@@ -187,4 +200,47 @@ fn a_trajectory_reads_back_through_add_breakpoint() {
         .map(|p| (p.time.get(), p.value.get()))
         .collect();
     assert_eq!(beats, [(0.0, 0.0), (2.0, 4.0)]);
+}
+
+/// **A breakpoint's time is finite**: a NaN or an infinite beat has no place in the order and
+/// no piece to start, so `new` refuses it; the finite extremes are accepted.
+#[test]
+fn a_breakpoint_refuses_a_time_that_is_not_finite() {
+    for raw in [f64::NAN, -f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(Breakpoint::new(Beat::new(raw), Db::new(0.0)), None, "{raw}");
+    }
+    for raw in [f64::MIN, -0.0, 0.0, f64::MAX] {
+        assert!(
+            Breakpoint::new(Beat::new(raw), Db::new(0.0)).is_some(),
+            "{raw}"
+        );
+    }
+}
+
+/// **A trajectory built from finite breakpoints reads at any beat**, a NaN or infinite one
+/// included, without a panic: before the first and from the last, the value is theirs.
+#[test]
+fn value_at_is_total_over_every_beat() {
+    let mut e = Trajectory::new();
+    e.add_breakpoint(point(0.0, 0.0))
+        .add_breakpoint(point(4.0, 8.0));
+    assert_eq!(e.value_at(Beat::new(f64::INFINITY)), Some(Db::new(8.0)));
+    assert_eq!(e.value_at(Beat::new(f64::NEG_INFINITY)), Some(Db::new(0.0)));
+    assert!(e.value_at(Beat::new(f64::NAN)).is_some());
+}
+
+/// **A document with a non-finite breakpoint time does not read back**: serde's `null` for a
+/// NaN or an infinity is refused where a trajectory is read.
+#[cfg(feature = "serde")]
+#[test]
+fn a_document_with_a_non_finite_time_is_refused() {
+    let nan = r#"{"time":null,"value":0.0,"law":"Linear"}"#;
+    assert!(serde_json::from_str::<Breakpoint<Db>>(nan).is_err());
+    let lane = format!(r#"{{"breakpoints":[{nan}],"range":null}}"#);
+    assert!(serde_json::from_str::<Trajectory<Db>>(&lane).is_err());
+    let ok = r#"{"time":1.0,"value":0.0,"law":"Linear"}"#;
+    assert_eq!(
+        serde_json::from_str::<Breakpoint<Db>>(ok).unwrap(),
+        point(1.0, 0.0)
+    );
 }

@@ -16,9 +16,9 @@ use tutti_units::{Beat, Hz};
 
 let mut lane = Trajectory::new();
 lane.add_breakpoint(
-    Breakpoint::new(Beat::new(0.0), Hz::new(0.0)).law(Law::PowerIn(Exponent::new(2.0).unwrap())),
+    Breakpoint::new(Beat::new(0.0), Hz::new(0.0)).unwrap().law(Law::PowerIn(Exponent::new(2.0).unwrap())),
 );
-lane.add_breakpoint(Breakpoint::new(Beat::new(4.0), Hz::new(1.0)));
+lane.add_breakpoint(Breakpoint::new(Beat::new(4.0), Hz::new(1.0)).unwrap());
 // A quadratic ease-in: a quarter of the way up at the halfway beat.
 assert_eq!(lane.value_at(Beat::new(2.0)), Some(Hz::new(0.25)));
 ```

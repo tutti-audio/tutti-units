@@ -6,10 +6,22 @@ use crate::{Law, Piece};
 /// A breakpoint of a [`Trajectory`]: a value in the trajectory's unit at a beat,
 /// and the [`Law`] of the piece that starts there and runs to the next
 /// breakpoint.
+///
+/// Its time is finite: [`new`](Self::new) refuses a NaN or an infinite beat, and a
+/// document with one does not read back. Build a breakpoint through `new`; a struct literal
+/// with a non-finite `time` is outside the contract and a trajectory's reads are then
+/// unspecified.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(
+        try_from = "BreakpointParts<U>",
+        bound(deserialize = "U: Unit + serde::Deserialize<'de>")
+    )
+)]
 pub struct Breakpoint<U: Unit> {
-    /// Where the breakpoint is.
+    /// Where the breakpoint is: finite.
     pub time: Beat,
     /// The value there.
     pub value: U,
@@ -17,15 +29,52 @@ pub struct Breakpoint<U: Unit> {
     pub law: Law,
 }
 
+/// A breakpoint as a document holds it, checked on the way in: its time is finite.
+#[cfg(feature = "serde")]
+#[derive(serde::Deserialize)]
+#[serde(bound(deserialize = "U: Unit + serde::Deserialize<'de>"))]
+struct BreakpointParts<U: Unit> {
+    time: Beat,
+    value: U,
+    law: Law,
+}
+
+/// The time of a breakpoint a document holds is not finite.
+#[cfg(feature = "serde")]
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct NonFiniteTime(f64);
+
+#[cfg(feature = "serde")]
+impl core::fmt::Display for NonFiniteTime {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "a breakpoint's time must be finite, got {}", self.0)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<U: Unit> TryFrom<BreakpointParts<U>> for Breakpoint<U> {
+    type Error = NonFiniteTime;
+
+    fn try_from(parts: BreakpointParts<U>) -> Result<Self, NonFiniteTime> {
+        Breakpoint::new(parts.time, parts.value)
+            .map(|breakpoint| breakpoint.law(parts.law))
+            .ok_or(NonFiniteTime(parts.time.get()))
+    }
+}
+
 impl<U: Unit> Breakpoint<U> {
-    /// A breakpoint whose piece is [`Law::Linear`].
+    /// A breakpoint whose piece is [`Law::Linear`], or `None` when `time` is NaN or infinite
+    /// (a position that sorts nowhere and has no piece to start).
     #[must_use]
-    pub const fn new(time: Beat, value: U) -> Self {
-        Self {
+    pub const fn new(time: Beat, value: U) -> Option<Self> {
+        if !time.get().is_finite() {
+            return None;
+        }
+        Some(Self {
             time,
             value,
             law: Law::Linear,
-        }
+        })
     }
 
     /// The breakpoint whose piece follows `law`.
@@ -143,14 +192,16 @@ impl<U: Unit> Trajectory<U> {
         self
     }
 
-    /// The value at `beat`, or `None` for an empty trajectory. Allocation-free:
+    /// The value at `beat`, or `None` for an empty trajectory. A NaN beat reads the first
+    /// breakpoint's value; an infinite one reads the first or the last. Allocation-free:
     /// a real-time callback can read it.
     #[must_use]
     #[inline]
     pub fn value_at(&self, beat: Beat) -> Option<U> {
         let (first, last) = (self.breakpoints.first()?, self.breakpoints.last()?);
         let time = beat.get();
-        if time <= first.time.get() {
+        // A NaN beat compares with nothing: it reads the first breakpoint's value.
+        if time.is_nan() || time <= first.time.get() {
             return Some(self.clamped(first.value.get()));
         }
         if time >= last.time.get() {
