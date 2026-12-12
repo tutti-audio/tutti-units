@@ -289,6 +289,80 @@ impl ParamId {
     }
 }
 
+impl ParamId {
+    /// The id a declared param's name hashes to, with lane 0.
+    ///
+    /// The name is hashed with FNV-1a (32 bit, offset basis `0x811c9dc5`, prime `0x01000193`) over
+    /// its UTF-8 bytes, and the hash is xor-folded to 24 bits (`h >> 24 ^ h & 0xffffff`). The id is
+    /// that 24-bit hash in the high bits and the lane in the low 8 bits, so `of(name)` has lane 0
+    /// and [`at`](Self::at) picks another.
+    ///
+    /// The function is part of the id's contract: a saved id is this number, so it never changes.
+    /// Two names can fold to the same 24 bits; [`collides`](Self::collides) tests for that, and
+    /// code that declares several ids asserts it in a `const`.
+    ///
+    /// ```
+    /// use tutti_units::ParamId;
+    ///
+    /// const CUTOFF: ParamId = ParamId::of("cutoff");
+    /// assert_eq!(CUTOFF.get(), 0x62f1_4b00);
+    /// assert_eq!(ParamId::of("gain").at(3).get(), 0x5426_e503);
+    /// ```
+    #[must_use]
+    pub const fn of(name: &str) -> Self {
+        let bytes = name.as_bytes();
+        let mut hash: u32 = 0x811c_9dc5;
+        let mut i = 0;
+        while i < bytes.len() {
+            hash ^= bytes[i] as u32;
+            hash = hash.wrapping_mul(0x0100_0193);
+            i += 1;
+        }
+        Self(((hash >> 24) ^ (hash & 0x00ff_ffff)) << 8)
+    }
+
+    /// The id with its low 8 bits set to `index`: lane `index` of a counted param, whose rows
+    /// share the name's 24-bit hash.
+    ///
+    /// ```
+    /// use tutti_units::ParamId;
+    ///
+    /// let gains = ParamId::of("gains");
+    /// assert_eq!(gains.at(0), gains);
+    /// assert_eq!(gains.at(30).get() & 0xff, 30);
+    /// assert_eq!(gains.at(30).get() >> 8, gains.get() >> 8);
+    /// ```
+    #[must_use]
+    pub const fn at(self, index: u8) -> Self {
+        Self((self.0 & !0xff) | index as u32)
+    }
+
+    /// Whether the two ids share a 24-bit hash, so that no lane of one can be told from a lane
+    /// of the other.
+    ///
+    /// It is the check for ids made by [`of`](Self::of): a declaration asserts it per pair in a
+    /// `const`, so a collision is a compile error.
+    ///
+    /// ```
+    /// use tutti_units::ParamId;
+    ///
+    /// const _: () = assert!(!ParamId::of("cutoff").collides(ParamId::of("gain")));
+    /// assert!(ParamId::of("cutoff").collides(ParamId::of("cutoff").at(7)));
+    /// ```
+    ///
+    /// A pair that collides fails to compile:
+    ///
+    /// ```compile_fail
+    /// use tutti_units::ParamId;
+    ///
+    /// const _: () = assert!(!ParamId::of("same").collides(ParamId::of("same")));
+    /// ```
+    #[must_use]
+    pub const fn collides(self, other: Self) -> bool {
+        self.0 >> 8 == other.0 >> 8
+    }
+}
+
 impl core::fmt::Display for ParamId {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.0)
