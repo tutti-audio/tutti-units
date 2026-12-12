@@ -63,8 +63,6 @@ mod bars;
 mod duration;
 mod meter;
 mod note;
-mod play;
-mod play_grid;
 #[cfg(test)]
 mod range_contract;
 mod smpte;
@@ -73,8 +71,6 @@ pub use adsr::Adsr;
 pub use bars::{BarCount, BarNumber};
 pub use duration::{NoteDuration, NoteModifier};
 pub use note::{Note, PitchClass};
-pub use play::PlayReading;
-pub use play_grid::{CONTROL_GRID, PlayGrid};
 #[cfg(feature = "serde")]
 pub use smpte::InvalidSmpteTimecode;
 pub use smpte::{
