@@ -139,54 +139,6 @@ impl<S: Stepped> ParamValue for S {
     type Encoding = ByStep;
 }
 
-/// A type that holds a `U` a param is written in, and reads back as one: what a field stores
-/// when the app sees the param as `U` (`#[param(as = Db)]` on a field of a range-checked type
-/// built over `Db`).
-///
-/// A `U` holds itself, so every field is a `Held<U>` of its own unit and one path reads and
-/// writes them all.
-///
-/// ```
-/// use tutti_param::Held;
-/// use tutti_units::Db;
-///
-/// /// A drive of at least 0 dB.
-/// #[derive(Clone, Copy, Debug, PartialEq)]
-/// struct Drive(Db);
-///
-/// impl Held<Db> for Drive {
-///     fn held(unit: Db) -> Self {
-///         Drive(Db::new(unit.get().max(0.0)))
-///     }
-///     fn to_unit(self) -> Db {
-///         self.0
-///     }
-/// }
-///
-/// assert_eq!(Drive::held(Db::new(-6.0)).to_unit(), Db::new(0.0));
-/// assert_eq!(<Db as Held<Db>>::held(Db::new(-6.0)), Db::new(-6.0));
-/// ```
-pub trait Held<U: ParamValue>: Copy {
-    /// The value that holds `unit`, as a live value that has no caller to refuse it to: one
-    /// out of range is changed, to the nearest the type holds.
-    #[must_use]
-    fn held(unit: U) -> Self;
-
-    /// The `U` this value holds.
-    #[must_use]
-    fn to_unit(self) -> U;
-}
-
-impl<U: ParamValue> Held<U> for U {
-    fn held(unit: U) -> Self {
-        unit
-    }
-
-    fn to_unit(self) -> U {
-        self
-    }
-}
-
 /// The unit a param's value is in, erased: how code that reaches a param by address names a
 /// cell's `f64` as the value of the unit the param is declared in.
 ///

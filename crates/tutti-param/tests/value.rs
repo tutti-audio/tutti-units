@@ -1,8 +1,8 @@
-//! `ParamValue`, `DeclaredUnit` and `Held`: how a cell's `f64` stands for a unit and a step.
+//! `ParamValue` and `DeclaredUnit`: how a cell's `f64` stands for a unit and a step.
 
 use std::any::TypeId;
 
-use tutti_param::{ByUnit, DeclaredUnit, Held, ParamValue, Stepped};
+use tutti_param::{ByUnit, DeclaredUnit, ParamValue, Stepped};
 use tutti_units::{
     Amplitude, Azimuth, Balance, Bipolar, BitDepth, Cents, CentsSpan, CompressionRatio, Db, Drive,
     Elevation, Feedback, Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, Normalized, Pan, Q,
@@ -192,25 +192,4 @@ fn a_declared_unit_answers_for_its_unit() {
     let wave = DeclaredUnit::of::<Wave>();
     assert!(wave.accepts(2.0) && !wave.accepts(3.0));
     assert_eq!(wave.value(1.0).downcast_ref::<Wave>(), Some(&Wave::Saw));
-}
-
-/// A unit holds itself; a type that holds a `U` reads and writes through `Held<U>`.
-#[test]
-fn held_is_the_identity_for_a_unit_and_the_types_own_hold_for_a_wrapper() {
-    /// A drive of at least 0 dB and at most 40 dB.
-    #[derive(Clone, Copy, Debug, PartialEq)]
-    struct Drive0(Db);
-    impl Held<Db> for Drive0 {
-        fn held(unit: Db) -> Self {
-            Drive0(Db::new(unit.get().clamp(0.0, 40.0)))
-        }
-        fn to_unit(self) -> Db {
-            self.0
-        }
-    }
-    assert_eq!(<Db as Held<Db>>::held(Db::new(-3.0)), Db::new(-3.0));
-    assert_eq!(Db::new(-3.0).to_unit(), Db::new(-3.0));
-    assert_eq!(Drive0::held(Db::new(90.0)).to_unit(), Db::new(40.0));
-    assert_eq!(Drive0::held(Db::new(-9.0)).to_unit(), Db::new(0.0));
-    assert_eq!(Drive0::held(Db::new(12.0)), Drive0(Db::new(12.0)));
 }

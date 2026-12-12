@@ -1,5 +1,5 @@
-//! Params: the cell a control thread sets and audio code reads, and the description of a
-//! struct's params as data.
+//! Params: the cell a control thread sets and audio code reads, the value a param holds and
+//! the typed key that addresses it.
 //!
 //! # The cell
 //!
@@ -15,23 +15,15 @@
 //! [`atomic_float::AtomicF64`], re-exported here as [`atomic_float`]. [`Param::make_unique`] and [`ParamCell::to_unshared`] both give a fresh
 //! private cell that holds the current value; the other holders keep the old one.
 //!
-//! # A struct's params as data
-//!
-//! A struct whose fields are params describes itself with [`Params`]: a table of [`Row`]s
-//! (name, [`ParamId`](tutti_units::ParamId), the [`DeclaredUnit`] its value is in and how it is
-//! [`Reading`] read) and the struct's conversion to and from the `f64` cells those rows name.
-//! Nothing in it names a graph, a node or a port: a consumer turns the rows into whatever it
-//! reads them with.
+//! # What a param's value is
 //!
 //! - [`ParamValue`] is what a param's value is: a [`Unit`](tutti_units::Unit) or a [`Stepped`]
 //!   value, and how its cell's `f64` stands for it, a write judged
 //!   ([`from_cell_checked`](ParamValue::from_cell_checked)) apart from a cell already held
-//!   ([`from_cell`](ParamValue::from_cell)). A bearing is [circular](ParamValue::CIRCULAR). [`Held`] is a
-//!   field that stores a wrapper over the unit the param is written in.
-//! - [`ParamKey<D, U>`](ParamKey) is the typed address a struct `D` declares for a param in
-//!   the unit `U`, a const made from the param's name; [`Hosts<D>`](Hosts) says that a type
-//!   carries the params `D` declares, so a key addresses only what hosts it.
-//! - [`Ids`] is the tree of ids a struct declares, checked in a `const` for collisions.
+//!   ([`from_cell`](ParamValue::from_cell)). A bearing is [circular](ParamValue::CIRCULAR).
+//! - [`DeclaredUnit`] is a param's unit, erased, for code that holds params of mixed units.
+//! - [`ParamKey<D, U>`](ParamKey) is the typed address a type `D` declares for a param in
+//!   the unit `U`, a const made from the param's name.
 //!
 //! The crate needs 64-bit atomics (the cell is an atomic `f64`), is `no_std` with `alloc`
 //! (the cell is an `Arc`) and `#![forbid(unsafe_code)]`.
@@ -51,16 +43,16 @@
 
 extern crate alloc;
 
+mod key;
 mod param;
-mod params;
 mod stepped;
 mod value;
 
 // `ParamCell`'s conversions name `atomic_float`'s type,
 // so the dependency is part of this crate's API.
 pub use atomic_float;
+pub use key::ParamKey;
 pub use param::{Param, ParamCell};
-pub use params::{Hosts, Ids, ParamKey, Params, Read, Reading, Ring, Row, Valid};
 pub use stepped::Stepped;
 /// `#[derive(Stepped)]` for a fieldless enum: its steps are its variants in declaration
 /// order, whatever their discriminants, and the last variant holds for any index past it.
@@ -85,7 +77,7 @@ pub use stepped::Stepped;
 /// assert_eq!(Wave::from_step(40), Wave::Square); // holds at the last step
 /// ```
 pub use tutti_param_derive::Stepped;
-pub use value::{ByStep, ByUnit, DeclaredUnit, Encoding, Held, ParamValue};
+pub use value::{ByStep, ByUnit, DeclaredUnit, Encoding, ParamValue};
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
