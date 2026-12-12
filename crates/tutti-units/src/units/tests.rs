@@ -52,21 +52,20 @@ fn clamp_stays_in_the_unit_type() {
 /// lands on the bound on its side, and an unbounded side stays infinite.
 #[test]
 fn every_clamped_passes_nan_and_saturates_infinity() {
-    // Each unit is checked at its own width.
-    macro_rules! check {
-        ($t:ident, $lo:expr, $hi:expr) => {
-            check!($t, $lo, $hi, f32)
-        };
-        ($t:ident, $lo:expr, $hi:expr, $raw:ident) => {
-            assert!($t::clamped($raw::NAN).get().is_nan(), stringify!($t));
-            assert_eq!($t::clamped($raw::INFINITY).get(), $hi, stringify!($t));
-            assert_eq!($t::clamped($raw::NEG_INFINITY).get(), $lo, stringify!($t));
-        };
+    fn check<U: Quantity>(name: &str, clamped: fn(f64) -> U, lo: f64, hi: f64) {
+        assert!(clamped(f64::NAN).get().is_nan(), "{name}");
+        assert_eq!(clamped(f64::INFINITY).get(), hi, "{name}");
+        assert_eq!(clamped(f64::NEG_INFINITY).get(), lo, "{name}");
     }
-    check!(Velocity, 0.0, 1.0, f64);
+    check("Velocity", Velocity::clamped, 0.0, 1.0);
     // The unbounded side stays infinite.
-    check!(CompressionRatio, 1.0, f64::INFINITY, f64);
-    check!(Q, f64::MIN_POSITIVE, f64::INFINITY, f64);
+    check(
+        "CompressionRatio",
+        CompressionRatio::clamped,
+        1.0,
+        f64::INFINITY,
+    );
+    check("Q", Q::clamped, f64::MIN_POSITIVE, f64::INFINITY);
     // In-range values pass untouched.
     assert_eq!(CompressionRatio::clamped(4.0), CompressionRatio::new(4.0));
     assert_eq!(Q::clamped(0.7), Q::new(0.7));
