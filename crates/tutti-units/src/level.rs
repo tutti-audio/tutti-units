@@ -251,9 +251,19 @@ pub struct Ballistics {
 }
 
 /// A pair of times [`Ballistics`] refuses: the attack or the release is negative, NaN or
-/// infinite. Carries the refused `(attack, release)` in seconds.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TryFromBallisticsError(pub (f64, f64));
+/// infinite. Carries the refused times.
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
+#[error(
+    "({:?}, {:?}) is not an attack and release that are finite and not negative",
+    .attack.get(),
+    .release.get()
+)]
+pub struct TryFromBallisticsError {
+    /// The attack given.
+    pub attack: Seconds,
+    /// The release given.
+    pub release: Seconds,
+}
 
 /// A time that is finite and not negative.
 fn valid(t: Seconds) -> bool {
@@ -323,18 +333,6 @@ impl From<Ballistics> for (f64, f64) {
     }
 }
 
-impl core::fmt::Display for TryFromBallisticsError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "{:?} is not an attack and release that are finite and not negative",
-            self.0
-        )
-    }
-}
-
-impl core::error::Error for TryFromBallisticsError {}
-
 /// Reads an `(attack, release)` pair in seconds, as serde does.
 ///
 /// # Errors
@@ -344,7 +342,8 @@ impl TryFrom<(f64, f64)> for Ballistics {
     type Error = TryFromBallisticsError;
 
     fn try_from(pair: (f64, f64)) -> Result<Self, Self::Error> {
-        Self::new(Seconds::new(pair.0), Seconds::new(pair.1)).ok_or(TryFromBallisticsError(pair))
+        let (attack, release) = (Seconds::new(pair.0), Seconds::new(pair.1));
+        Self::new(attack, release).ok_or(TryFromBallisticsError { attack, release })
     }
 }
 

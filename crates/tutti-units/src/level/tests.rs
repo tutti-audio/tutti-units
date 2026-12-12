@@ -89,7 +89,13 @@ fn a_negative_or_non_finite_time_is_refused() {
 fn try_from_a_pair_refuses_what_new_refuses_and_names_it() {
     assert_eq!(Ballistics::try_from((0.01, 0.1)), Ok(pair(0.01, 0.1)));
     let refused = Ballistics::try_from((-1.0, 0.1)).unwrap_err();
-    assert_eq!(refused, TryFromBallisticsError((-1.0, 0.1)));
+    assert_eq!(
+        refused,
+        TryFromBallisticsError {
+            attack: Seconds::new(-1.0),
+            release: Seconds::new(0.1),
+        }
+    );
     assert_eq!(
         refused.to_string(),
         "(-1.0, 0.1) is not an attack and release that are finite and not negative"

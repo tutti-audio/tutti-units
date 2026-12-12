@@ -770,6 +770,7 @@ dependencies = [
  "libm",
  "serde",
  "serde_json",
+ "thiserror",
  "tutti-rt-atomic-cell",
  "tutti-rt-gauge",
  "tutti-test-support",

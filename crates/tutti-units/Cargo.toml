@@ -26,7 +26,9 @@ serde = ["dep:serde"]
 libm = "0.2.15"
 serde = { version = "1", optional = true, default-features = false, features = ["derive"] }
 # `#[derive(Unit)]`, re-exported, and used by every unit type of this crate.
-tutti-units-derive = { version = "0.1.0", path = "../tutti-units-derive" }
+tutti-units-derive = { version = "=0.1.0", path = "../tutti-units-derive" }
+# The `Error` derive of the crate's error types, with core's `Error`.
+thiserror = { workspace = true }
 # The counts and the float units are stored in an atomic word: this crate implements
 # the traits that say how (`Count`, `AtomicWord`) for its own types.
 tutti-rt-atomic-cell = { git = "https://github.com/tutti-audio/tutti-rt", version = "0.1.0" }
