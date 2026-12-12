@@ -122,20 +122,11 @@ fn saturation_is_named_and_new_refuses() {
     assert!(TimeSignature::from_numbers(0, 5).is_none());
     assert!(TimeSignature::from_numbers(4, 5).is_none());
     assert!(TimeSignature::from_numbers(65, 4).is_none());
-    assert_eq!(
-        TimeSignature::from_numbers(7, 8),
-        Some(TimeSignature::new(
-            BeatsPerBar::new(7).unwrap(),
-            NoteValue::EIGHTH
-        ))
-    );
+    let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
+    assert_eq!(seven_eight.beats_per_bar(), BeatsPerBar::new(7).unwrap());
+    assert_eq!(seven_eight.note_value(), NoteValue::EIGHTH);
     assert_eq!(BeatsPerBar::clamped(u32::MAX).get(), MAX_BEATS_PER_BAR);
-    assert!(
-        TimeSignature::new(BeatsPerBar::clamped(0), NoteValue::QUARTER)
-            .bar_length()
-            .get()
-            > 0.0
-    );
+    assert_eq!(BeatsPerBar::clamped(0).get(), 1);
 }
 
 #[test]

@@ -12,7 +12,7 @@ use {
 /// How many notated beats are in a bar — the upper number of a time signature.
 ///
 /// A separate type from [`NoteValue`] because the two are trivially transposable
-/// and the compiler should catch it: `TimeSignature::new(4, 8)` and `new(8, 4)`
+/// and the compiler should catch it: `TimeSignature::from_numbers(4, 8)` and `from_numbers(8, 4)`
 /// are both plausible-looking and only one is what you meant.
 ///
 /// Also serves as the 1-based ordinal of a beat *within* a bar

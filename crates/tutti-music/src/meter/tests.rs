@@ -26,7 +26,7 @@ fn change_after_is_the_first_change_strictly_after_the_beat() {
 
 /// 7/8 — the meter that exposes every "numerator is the bar length" bug.
 fn seven_eight() -> TimeSignature {
-    TimeSignature::new(BeatsPerBar::new(7).unwrap(), NoteValue::EIGHTH)
+    TimeSignature::from_numbers(7, 8).unwrap()
 }
 
 /// A position a hair before a bar line is in the bar before it, at its
@@ -75,7 +75,7 @@ fn bar_length_handles_compound_meter() {
     );
     assert_eq!(seven_eight().bar_length(), BeatDuration::new(3.5));
     assert_eq!(
-        TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER).bar_length(),
+        TimeSignature::from_numbers(3, 4).unwrap().bar_length(),
         BeatDuration::new(3.0)
     );
 }
@@ -99,8 +99,8 @@ fn signature_components_do_not_transpose() {
     // 7/8 against 8/8 rather than 7/8 against a coerced 8/8 — the first
     // version picked a rounded 7, which is 8, making the
     // assertion hold for a reason unrelated to its name.
-    let seven_eight = TimeSignature::new(BeatsPerBar::new(7).unwrap(), NoteValue::EIGHTH);
-    let eight_eighths = TimeSignature::new(BeatsPerBar::new(8).unwrap(), NoteValue::EIGHTH);
+    let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
+    let eight_eighths = TimeSignature::from_numbers(8, 8).unwrap();
     assert_eq!(seven_eight.bar_length(), BeatDuration::new(3.5));
     assert_eq!(eight_eighths.bar_length(), BeatDuration::new(4.0));
     assert_ne!(seven_eight.bar_length(), eight_eighths.bar_length());
@@ -177,9 +177,8 @@ fn bar_start_inverts_bar_at() {
 /// in `bar_at` rounds a hair under the bar line.
 #[test]
 fn a_bar_start_is_the_downbeat_of_its_own_bar_at_any_change_beat() {
-    let sixty_fourth =
-        TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap());
-    let three_four = TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER);
+    let sixty_fourth = TimeSignature::from_numbers(1, 64).unwrap();
+    let three_four = TimeSignature::from_numbers(3, 4).unwrap();
     let signatures = [
         TimeSignature::default(),
         seven_eight(),
@@ -211,8 +210,7 @@ fn a_bar_start_is_the_downbeat_of_its_own_bar_at_any_change_beat() {
 /// segment, but the change begins the next bar number.
 #[test]
 fn a_position_just_under_a_change_stays_in_the_segment_before() {
-    let sixty_fourth =
-        TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap());
+    let sixty_fourth = TimeSignature::from_numbers(1, 64).unwrap();
     for first in [0.1, 1.0 / 3.0, 4.1] {
         for signature in [sixty_fourth, seven_eight(), TimeSignature::default()] {
             for bars in [1i64, 3, 7, 40] {
@@ -259,10 +257,7 @@ fn bars_after_a_change_at_beat_0_1_start_where_bar_start_says() {
     );
     let sixty_fourth = MeterMap::new([
         MeterChange::new(Beat::ZERO, TimeSignature::default()),
-        MeterChange::new(
-            Beat::new(0.1),
-            TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap()),
-        ),
+        MeterChange::new(Beat::new(0.1), TimeSignature::from_numbers(1, 64).unwrap()),
     ])
     .unwrap();
     assert_eq!(
@@ -305,10 +300,7 @@ fn map_numbers_bars_continuously_across_a_change() {
     // 4/4 for 2 bars (8 quarters), then 3/4.
     let map = MeterMap::new([
         MeterChange::new(Beat::ZERO, TimeSignature::default()),
-        MeterChange::new(
-            Beat::new(8.0),
-            TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
-        ),
+        MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(3, 4).unwrap()),
     ])
     .unwrap();
 
@@ -329,10 +321,7 @@ fn map_bar_start_inverts_bar_at_across_changes() {
     let map = MeterMap::new([
         MeterChange::new(Beat::ZERO, seven_eight()),
         MeterChange::new(Beat::new(14.0), TimeSignature::default()),
-        MeterChange::new(
-            Beat::new(30.0),
-            TimeSignature::new(BeatsPerBar::new(5).unwrap(), NoteValue::EIGHTH),
-        ),
+        MeterChange::new(Beat::new(30.0), TimeSignature::from_numbers(5, 8).unwrap()),
     ])
     .unwrap();
 
@@ -464,7 +453,7 @@ fn map_starts_a_new_bar_at_an_off_grid_change() {
             MeterChange::new(Beat::ZERO, TimeSignature::default()),
             MeterChange::new(
                 Beat::new(offset),
-                TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
+                TimeSignature::from_numbers(3, 4).unwrap(),
             ),
         ])
         .unwrap();
@@ -499,10 +488,7 @@ fn map_does_not_over_count_an_exact_segment() {
     let map = MeterMap::new([
         MeterChange::new(Beat::ZERO, TimeSignature::default()),
         // Exactly four 4/4 bars.
-        MeterChange::new(
-            Beat::new(16.0),
-            TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
-        ),
+        MeterChange::new(Beat::new(16.0), TimeSignature::from_numbers(3, 4).unwrap()),
     ])
     .unwrap();
     assert_eq!(map.bar_at(Beat::new(16.0)).bar, BarNumber::new(5));
@@ -589,10 +575,7 @@ fn map_round_trips_and_rederives_its_cache() {
     let map = MeterMap::new([
         MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(Beat::new(8.0), seven_eight()),
-        MeterChange::new(
-            Beat::new(22.0),
-            TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
-        ),
+        MeterChange::new(Beat::new(22.0), TimeSignature::from_numbers(3, 4).unwrap()),
     ])
     .unwrap();
 

@@ -54,29 +54,18 @@ pub struct TimeSignature {
 }
 
 impl TimeSignature {
-    /// Creates a signature from its two halves.
-    ///
-    /// Total: each half is already checked by its own type.
-    #[inline]
-    #[must_use]
-    pub const fn new(beats_per_bar: BeatsPerBar, note_value: NoteValue) -> Self {
-        Self {
-            beats_per_bar,
-            note_value,
-        }
-    }
-
     /// Creates a signature from raw numbers, if both are legal.
     ///
-    /// For the document/ABI edges, where the numbers arrive untyped, and for a
-    /// literal (`from_numbers(7, 8).unwrap()`). Prefer [`new`](Self::new) in
-    /// code that holds the two halves, where the types make transposition a
-    /// compile error.
+    /// The one constructor: for the document/ABI edges, where the numbers arrive
+    /// untyped, and for a literal (`from_numbers(7, 8).unwrap()`).
     #[inline]
     #[must_use]
     pub const fn from_numbers(beats_per_bar: u32, note_value: u32) -> Option<Self> {
         match (BeatsPerBar::new(beats_per_bar), NoteValue::new(note_value)) {
-            (Some(b), Some(n)) => Some(Self::new(b, n)),
+            (Some(beats_per_bar), Some(note_value)) => Some(Self {
+                beats_per_bar,
+                note_value,
+            }),
             _ => None,
         }
     }
