@@ -117,9 +117,7 @@ pub use rhythm::{
 };
 #[cfg(feature = "serde")]
 pub use timecode::TryFromSmpteTimecodeError;
-pub use timecode::{
-    SmpteFrameRate, SmpteTimecode, TimecodeHours, TimecodeMinutes, TimecodeSeconds,
-};
+pub use timecode::{SmpteFrameRate, SmpteTimecode};
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

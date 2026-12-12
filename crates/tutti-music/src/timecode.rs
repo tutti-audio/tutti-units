@@ -4,26 +4,7 @@
 //! any timecode is arriving, and MIDI Time Code, LTC and a clock's
 //! time information all read it rather than owning it.
 
-use tutti_units::{Seconds, TimecodeFrames, Unit};
-
-/// The hours of a timecode: `0` to `23`, the hour of a day (M1 p.53 gives it
-/// five bits, of which a clock reads 24 values).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(what = "an hour of the day (0 to 23)", valid = |raw| raw < 24))]
-pub struct TimecodeHours(u8);
-
-/// The minutes of a timecode: `0` to `59`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(what = "a minute of the hour (0 to 59)", valid = |raw| raw < 60))]
-pub struct TimecodeMinutes(u8);
-
-/// The seconds of a timecode: `0` to `59`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(what = "a second of the minute (0 to 59)", valid = |raw| raw < 60))]
-pub struct TimecodeSeconds(u8);
+use tutti_units::{Seconds, TimecodeFrames};
 
 /// A SMPTE frame rate: the speed of the frames and how the labels count them.
 ///
@@ -174,54 +155,6 @@ impl SmpteFrameRate {
     }
 }
 
-impl TimecodeHours {
-    /// Hour 0.
-    pub const ZERO: Self = Self(0);
-
-    /// `raw` reduced into the hours of a day, for a value already counted in hours.
-    const fn wrapped(raw: u64) -> Self {
-        Self((raw % 24) as u8)
-    }
-}
-
-impl TimecodeMinutes {
-    /// Minute 0.
-    pub const ZERO: Self = Self(0);
-
-    /// `raw` reduced into the minutes of an hour.
-    const fn wrapped(raw: u64) -> Self {
-        Self((raw % 60) as u8)
-    }
-}
-
-impl TimecodeSeconds {
-    /// Second 0.
-    pub const ZERO: Self = Self(0);
-
-    /// `raw` reduced into the seconds of a minute.
-    const fn wrapped(raw: u64) -> Self {
-        Self((raw % 60) as u8)
-    }
-}
-
-impl Default for TimecodeHours {
-    fn default() -> Self {
-        Self::ZERO
-    }
-}
-
-impl Default for TimecodeMinutes {
-    fn default() -> Self {
-        Self::ZERO
-    }
-}
-
-impl Default for TimecodeSeconds {
-    fn default() -> Self {
-        Self::ZERO
-    }
-}
-
 impl core::fmt::Display for SmpteFrameRate {
     /// The rate as a figure of frames a second, with `DF` for a drop-frame count
     /// and `NDF` for the non-drop 29.97: `24`, `23.976`, `29.97 DF`, `30 DF`.
@@ -272,9 +205,9 @@ const DROP_FRAMES_PER_TEN_MINUTES: u64 = 17_982;
     serde(try_from = "SmpteTimecodeRaw", into = "SmpteTimecodeRaw")
 )]
 pub struct SmpteTimecode {
-    hours: TimecodeHours,
-    minutes: TimecodeMinutes,
-    seconds: TimecodeSeconds,
+    hours: u8,
+    minutes: u8,
+    seconds: u8,
     frames: u8,
     frame_rate: SmpteFrameRate,
 }
@@ -284,9 +217,9 @@ pub struct SmpteTimecode {
 #[cfg(feature = "serde")]
 #[derive(serde::Serialize, serde::Deserialize)]
 struct SmpteTimecodeRaw {
-    hours: TimecodeHours,
-    minutes: TimecodeMinutes,
-    seconds: TimecodeSeconds,
+    hours: u8,
+    minutes: u8,
+    seconds: u8,
     frames: u8,
     frame_rate: SmpteFrameRate,
 }
@@ -331,31 +264,35 @@ impl SmpteTimecode {
     #[must_use]
     pub const fn zero(frame_rate: SmpteFrameRate) -> Self {
         Self {
-            hours: TimecodeHours::ZERO,
-            minutes: TimecodeMinutes::ZERO,
-            seconds: TimecodeSeconds::ZERO,
+            hours: 0,
+            minutes: 0,
+            seconds: 0,
             frames: 0,
             frame_rate,
         }
     }
 
     /// The position `hours:minutes:seconds:frames` counted at `frame_rate`, or
-    /// `None` when `frames` is not below the rate's label count
-    /// ([`SmpteFrameRate::labels_per_second`]). The other fields are in range by
-    /// their types.
+    /// `None` when `hours` is not below 24 (M1 p.53 gives it five bits, of which a
+    /// clock reads 24 values), `minutes` or `seconds` is not below 60, or `frames`
+    /// is not below the rate's label count ([`SmpteFrameRate::labels_per_second`]).
     ///
     /// The labels a drop-frame minute omits (`;00` and `;01`) are accepted:
     /// they are in range, and [`frame_count`](Self::frame_count) reads each as
     /// the next label that occurs.
     #[must_use]
     pub const fn new(
-        hours: TimecodeHours,
-        minutes: TimecodeMinutes,
-        seconds: TimecodeSeconds,
+        hours: u8,
+        minutes: u8,
+        seconds: u8,
         frames: u8,
         frame_rate: SmpteFrameRate,
     ) -> Option<Self> {
-        if (frames as u64) < frame_rate.labels_per_second() {
+        if hours < 24
+            && minutes < 60
+            && seconds < 60
+            && (frames as u64) < frame_rate.labels_per_second()
+        {
             Some(Self {
                 hours,
                 minutes,
@@ -370,19 +307,19 @@ impl SmpteTimecode {
 
     /// Hours, 0..=23.
     #[must_use]
-    pub const fn hours(self) -> TimecodeHours {
+    pub const fn hours(self) -> u8 {
         self.hours
     }
 
     /// Minutes, 0..=59.
     #[must_use]
-    pub const fn minutes(self) -> TimecodeMinutes {
+    pub const fn minutes(self) -> u8 {
         self.minutes
     }
 
     /// Seconds, 0..=59.
     #[must_use]
-    pub const fn seconds(self) -> TimecodeSeconds {
+    pub const fn seconds(self) -> u8 {
         self.seconds
     }
 
@@ -406,10 +343,7 @@ impl core::fmt::Display for SmpteTimecode {
         write!(
             f,
             "{:02}:{:02}:{:02}:{:02}",
-            self.hours.get(),
-            self.minutes.get(),
-            self.seconds.get(),
-            self.frames
+            self.hours, self.minutes, self.seconds, self.frames
         )
     }
 }
@@ -433,16 +367,16 @@ impl SmpteTimecode {
     /// that cannot occur in drop-frame are counted as the next label that does.
     pub fn frame_count(self) -> u64 {
         let per_sec = self.frame_rate.labels_per_second();
-        let minutes = u64::from(self.hours.get()) * 60 + u64::from(self.minutes.get());
+        let minutes = u64::from(self.hours) * 60 + u64::from(self.minutes);
         let mut frames = u64::from(self.frames);
         // `;00` and `;01` do not exist in a minute not divisible by ten: they
         // count as `;02`, the next label that does.
         let dropped_label =
-            self.frame_rate.is_drop_frame() && self.seconds.get() == 0 && minutes % 10 != 0;
+            self.frame_rate.is_drop_frame() && self.seconds == 0 && minutes % 10 != 0;
         if dropped_label {
             frames = frames.max(2);
         }
-        let labelled = (minutes * 60 + u64::from(self.seconds.get())) * per_sec + frames;
+        let labelled = (minutes * 60 + u64::from(self.seconds)) * per_sec + frames;
         if self.frame_rate.is_drop_frame() {
             labelled.saturating_sub(2 * (minutes - minutes / 10))
         } else {
@@ -495,9 +429,9 @@ impl SmpteTimecode {
         };
         let secs = labelled / per_sec;
         Self {
-            hours: TimecodeHours::wrapped(secs / 3600),
-            minutes: TimecodeMinutes::wrapped(secs / 60),
-            seconds: TimecodeSeconds::wrapped(secs),
+            hours: (secs / 3600 % 24) as u8,
+            minutes: (secs / 60 % 60) as u8,
+            seconds: (secs % 60) as u8,
             frames: (labelled % per_sec) as u8,
             frame_rate,
         }
@@ -515,12 +449,12 @@ impl SmpteTimecode {
     /// atomic cell can hold; [`from_bits`](Self::from_bits) is its inverse.
     #[must_use]
     pub const fn to_bits(self) -> u32 {
-        let minutes = (self.minutes.get() as u32) << HOURS_BITS;
-        let seconds = (self.seconds.get() as u32) << (HOURS_BITS + MINUTES_BITS);
+        let minutes = (self.minutes as u32) << HOURS_BITS;
+        let seconds = (self.seconds as u32) << (HOURS_BITS + MINUTES_BITS);
         let frames = (self.frames as u32) << (HOURS_BITS + MINUTES_BITS + SECONDS_BITS);
         let rate =
             (self.frame_rate as u32) << (HOURS_BITS + MINUTES_BITS + SECONDS_BITS + FRAMES_BITS);
-        self.hours.get() as u32 | minutes | seconds | frames | rate
+        self.hours as u32 | minutes | seconds | frames | rate
     }
 
     /// The position `bits` encodes, or `None` for a word
@@ -535,13 +469,9 @@ impl SmpteTimecode {
         if rate as usize >= SmpteFrameRate::ALL.len() {
             return None;
         }
-        let (Some(hours), Some(minutes), Some(seconds)) = (
-            TimecodeHours::new(field(bits, 0, HOURS_BITS)),
-            TimecodeMinutes::new(field(bits, HOURS_BITS, MINUTES_BITS)),
-            TimecodeSeconds::new(field(bits, HOURS_BITS + MINUTES_BITS, SECONDS_BITS)),
-        ) else {
-            return None;
-        };
+        let hours = field(bits, 0, HOURS_BITS);
+        let minutes = field(bits, HOURS_BITS, MINUTES_BITS);
+        let seconds = field(bits, HOURS_BITS + MINUTES_BITS, SECONDS_BITS);
         let frames = field(bits, HOURS_BITS + MINUTES_BITS + SECONDS_BITS, FRAMES_BITS);
         Self::new(
             hours,

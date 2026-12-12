@@ -1,5 +1,4 @@
 use super::*;
-use tutti_test_support::range_contract::{RangeContract, check_range_contract};
 
 use SmpteFrameRate::*;
 
@@ -89,13 +88,7 @@ const RATES: [Row; 11] = [
 ];
 
 fn timecode(h: u8, m: u8, s: u8, f: u8, rate: SmpteFrameRate) -> Option<SmpteTimecode> {
-    SmpteTimecode::new(
-        TimecodeHours::new(h).unwrap(),
-        TimecodeMinutes::new(m).unwrap(),
-        TimecodeSeconds::new(s).unwrap(),
-        f,
-        rate,
-    )
+    SmpteTimecode::new(h, m, s, f, rate)
 }
 
 /// **The rate table is the spec's**: each rate's ratio, label count and drop
@@ -296,7 +289,7 @@ fn a_timecode_round_trips_its_bits_and_a_word_no_position_writes_reads_none() {
 }
 
 /// `new` refuses a frame label at or past the rate's count and accepts the last
-/// in-range one; the other fields are in range by type.
+/// in-range one.
 #[test]
 fn new_refuses_a_frame_label_out_of_range() {
     for Row { rate, labels, .. } in RATES {
@@ -308,35 +301,26 @@ fn new_refuses_a_frame_label_out_of_range() {
 
 /// The hours of a timecode are `0..=23`, so a clock's 24th hour is unwritable.
 #[test]
-fn timecode_hours_keep_the_range_contract() {
-    check_range_contract(&RangeContract {
-        new: TimecodeHours::new,
-        get: TimecodeHours::get,
-        valid: &[0, 1, 22, 23],
-        invalid: &[24, 31, 255],
-    });
+fn new_keeps_the_hours_below_24() {
+    for h in [0, 1, 22, 23] {
+        assert!(timecode(h, 0, 0, 0, Fps30).is_some(), "{h}");
+    }
+    for h in [24, 31, 255] {
+        assert_eq!(timecode(h, 0, 0, 0, Fps30), None, "{h}");
+    }
 }
 
-/// The minutes of a timecode are `0..=59`.
+/// The minutes and the seconds of a timecode are `0..=59`.
 #[test]
-fn timecode_minutes_keep_the_range_contract() {
-    check_range_contract(&RangeContract {
-        new: TimecodeMinutes::new,
-        get: TimecodeMinutes::get,
-        valid: &[0, 1, 58, 59],
-        invalid: &[60, 63, 255],
-    });
-}
-
-/// The seconds of a timecode are `0..=59`.
-#[test]
-fn timecode_seconds_keep_the_range_contract() {
-    check_range_contract(&RangeContract {
-        new: TimecodeSeconds::new,
-        get: TimecodeSeconds::get,
-        valid: &[0, 1, 58, 59],
-        invalid: &[60, 63, 255],
-    });
+fn new_keeps_the_minutes_and_seconds_below_60() {
+    for v in [0, 1, 58, 59] {
+        assert!(timecode(0, v, 0, 0, Fps30).is_some(), "{v}");
+        assert!(timecode(0, 0, v, 0, Fps30).is_some(), "{v}");
+    }
+    for v in [60, 63, 255] {
+        assert_eq!(timecode(0, v, 0, 0, Fps30), None, "{v}");
+        assert_eq!(timecode(0, 0, v, 0, Fps30), None, "{v}");
+    }
 }
 
 /// A rate prints as its figure, with `DF` where the labels drop and `NDF` for the
@@ -362,13 +346,9 @@ fn a_rate_displays_its_figure_and_its_counting() {
     }
 }
 
-/// The three label ranges default to 0, and the timecode at zero is `00:00:00:00`
-/// at every rate.
+/// The timecode at zero is `00:00:00:00` at every rate.
 #[test]
-fn the_label_ranges_default_to_zero_and_zero_is_the_origin() {
-    assert_eq!(TimecodeHours::default(), TimecodeHours::new(0).unwrap());
-    assert_eq!(TimecodeMinutes::default(), TimecodeMinutes::new(0).unwrap());
-    assert_eq!(TimecodeSeconds::default(), TimecodeSeconds::new(0).unwrap());
+fn zero_is_the_origin() {
     for rate in SmpteFrameRate::ALL {
         let zero = SmpteTimecode::zero(rate);
         assert_eq!(zero.to_string(), "00:00:00:00");
