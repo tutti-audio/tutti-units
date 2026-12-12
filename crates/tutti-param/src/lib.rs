@@ -73,29 +73,7 @@ pub use atomic_float;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
 pub use stepped::Stepped;
-/// `#[derive(Stepped)]` for a fieldless enum: its steps are its variants in declaration
-/// order, whatever their discriminants, and the last variant holds for any index past it.
-///
-/// A struct, a union, a generic enum, an empty enum and a variant with fields are compile
-/// errors that name the type and the reason. The enum must be `Copy`, `PartialEq`, `Send`
-/// and `Sync`, which [`Stepped`] requires.
-///
-/// ```
-/// use tutti_param::Stepped;
-///
-/// #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
-/// enum Wave {
-///     Sine,
-///     Saw,
-///     Square,
-/// }
-///
-/// assert_eq!(Wave::COUNT, 3);
-/// assert_eq!(Wave::Saw.to_step(), 1);
-/// assert_eq!(Wave::from_step(2), Wave::Square);
-/// assert_eq!(Wave::from_step(40), Wave::Square); // holds at the last step
-/// ```
-pub use tutti_param_derive::Stepped;
+pub use tutti_units_derive::Stepped;
 pub use value::{ByStep, ByUnit, DeclaredUnit, Encoding, ParamValue};
 
 #[cfg(doctest)]

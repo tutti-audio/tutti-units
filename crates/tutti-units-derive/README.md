@@ -6,7 +6,9 @@
 
 `#[derive(Unit)]` for a unit of measure: a one-field tuple struct whose `#[unit(..)]` lists the algebra it has and nothing more. An `f64` quantity gets `new`, `get`, `Quantity`, `Unit` and `Display`, and each ability it names (`Ordered`, `Bounded`, `Additive`, `Signed`, `Scalable`, `Ratio`, `Modular`, `Affine(Dur)`, `Default`, `Serde`, `Atomic`; several `#[unit(..)]` attributes merge, so `#[cfg_attr(feature = "serde", unit(Serde))]` gates one). An integer count gets `Display` and `Counted`, `Saturating` and `Atomic` where it lists them. With `range(..)` it is a range-checked value type instead: `new` refuses a raw it cannot hold instead of clamping, and the derive writes `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the error type that carries the refused raw. For a closed `f64` interval it also writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
 
-Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports the derive, and do not depend on this crate directly: the code it writes names `::tutti_units`, so the deriving crate needs only `tutti-units`. A shape it cannot write (an enum, a generic type, a public field, an unknown ability, an ability that does not fit the raw) is a compile error that names the type and the reason.
+`#[derive(Stepped)]` for a fieldless enum that is a switch or a mode: its steps are its variants in declaration order, whatever their discriminants, and decoding an index past the end gives the last variant, so reading it on the audio thread cannot fail.
+
+Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports `Unit`, or [`tutti-param`](https://crates.io/crates/tutti-param), which re-exports `Stepped`, and do not depend on this crate directly: the code `Unit` writes names `::tutti_units`, so the deriving crate needs only `tutti-units`, and the code `Stepped` writes names `::tutti_param`. A shape `Unit` cannot write (an enum, a generic type, a public field, an unknown ability, an ability that does not fit the raw) is a compile error that names the type and the reason.
 
 ## Example
 
@@ -34,6 +36,24 @@ assert_eq!(Cycles::new(440.0) / Cycles::new(220.0), 2.0);
 ```
 
 See the [documentation](https://docs.rs/tutti-units) of the re-export for the whole attribute grammar.
+
+### Stepped
+
+```rust
+use tutti_param::Stepped;
+
+#[derive(Clone, Copy, Debug, PartialEq, Stepped)]
+enum Filter {
+    LowPass,
+    HighPass,
+    BandPass,
+}
+
+assert_eq!(Filter::COUNT, 3);
+assert_eq!(Filter::HighPass.to_step(), 1);
+assert_eq!(Filter::from_step(2), Filter::BandPass);
+assert_eq!(Filter::from_step(99), Filter::BandPass);
+```
 
 Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.
 

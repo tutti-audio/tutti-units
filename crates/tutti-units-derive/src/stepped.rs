@@ -1,29 +1,45 @@
-//! `#[derive(Stepped)]`, re-exported by [`tutti-param`](https://docs.rs/tutti-param).
-//!
-//! Add `tutti-param` and derive through it; do not depend on this crate directly. The code the
-//! derive writes names `::tutti_param`, so the deriving crate depends on `tutti-param` (named
-//! exactly that).
-//!
-//! The derive is documented at [`tutti_param::Stepped`](https://docs.rs/tutti-param/latest/tutti_param/derive.Stepped.html).
-#![forbid(unsafe_code)]
+//! `#[derive(Stepped)]`.
 
-use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, spanned::Spanned};
 
-/// Implements `tutti_param::Stepped` for a fieldless enum: its steps are its variants in
-/// declaration order, whatever their discriminants.
-///
-/// A struct, a union, a generic enum, an empty enum and a variant with fields are compile
-/// errors that name the type and the reason. The enum must be `Copy`, `PartialEq`, `Send` and
-/// `Sync`, which `Stepped` requires. The last variant is the catch-all: a step index past
-/// the count decodes to it.
-#[proc_macro_derive(Stepped)]
-pub fn derive_stepped(input: TokenStream) -> TokenStream {
-    stepped::expand(input.into())
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
+#[cfg(test)]
+mod tests;
+
+pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
+    let input: DeriveInput = syn::parse2(input)?;
+    let ty = &input.ident;
+    let names: Vec<&syn::Ident> = fieldless_variants(&input, "Stepped", "step index")?
+        .into_iter()
+        .map(|v| &v.ident)
+        .collect();
+    let count = u32::try_from(names.len()).expect("an enum has fewer than 2^32 variants");
+    let steps: Vec<u32> = (0..count).collect();
+    // The last variant is the catch-all: an index past the count holds at the last step.
+    let (last, rest) = names
+        .split_last()
+        .expect("`fieldless_variants` refuses an empty enum");
+    let rest_steps = &steps[..rest.len()];
+    let param = param_crate();
+    Ok(quote! {
+        impl #param::Stepped for #ty {
+            const COUNT: u32 = #count;
+
+            fn to_step(self) -> u32 {
+                match self {
+                    #(#ty::#names => #steps,)*
+                }
+            }
+
+            fn from_step(index: u32) -> Self {
+                match index {
+                    #(#rest_steps => #ty::#rest,)*
+                    _ => #ty::#last,
+                }
+            }
+        }
+    })
 }
 
 /// The variants of a fieldless, non-generic, non-empty enum, in declaration order; else an
@@ -71,8 +87,3 @@ fn fieldless_variants<'a>(
 fn param_crate() -> TokenStream2 {
     quote!(::tutti_param)
 }
-
-mod stepped;
-
-#[cfg(test)]
-mod tests;

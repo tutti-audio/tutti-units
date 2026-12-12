@@ -1,8 +1,10 @@
-//! `#[derive(Unit)]`, re-exported by [`tutti-units`](https://docs.rs/tutti-units).
+//! `#[derive(Unit)]`, re-exported by [`tutti-units`](https://docs.rs/tutti-units), and
+//! `#[derive(Stepped)]`, re-exported by [`tutti-param`](https://docs.rs/tutti-param).
 //!
 //! Add `tutti-units` and derive through it; do not depend on this crate directly. The code the
-//! derive writes names `::tutti_units` and `::core`, so the deriving crate needs only
-//! `tutti-units` (named exactly that).
+//! `Unit` derive writes names `::tutti_units` and `::core`, so the deriving crate needs only
+//! `tutti-units` (named exactly that). The code the `Stepped` derive writes names `::tutti_param`,
+//! so a crate that derives it depends on `tutti-param` (named exactly that).
 //!
 //! The grammar of `#[unit(..)]` is documented on the derive, which `tutti-units` re-exports as
 //! [`tutti_units::Unit`](https://docs.rs/tutti-units/latest/tutti_units/derive.Unit.html).
@@ -209,6 +211,35 @@ pub fn derive_unit(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// `#[derive(Stepped)]` for a fieldless enum: its steps are its variants in declaration
+/// order, whatever their discriminants, and the last variant holds for any index past it.
+///
+/// A struct, a union, a generic enum, an empty enum and a variant with fields are compile
+/// errors that name the type and the reason. The enum must be `Copy`, `PartialEq`, `Send`
+/// and `Sync`, which `Stepped` requires.
+///
+/// ```
+/// use tutti_param::Stepped;
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
+/// enum Wave {
+///     Sine,
+///     Saw,
+///     Square,
+/// }
+///
+/// assert_eq!(Wave::COUNT, 3);
+/// assert_eq!(Wave::Saw.to_step(), 1);
+/// assert_eq!(Wave::from_step(2), Wave::Square);
+/// assert_eq!(Wave::from_step(40), Wave::Square); // holds at the last step
+/// ```
+#[proc_macro_derive(Stepped)]
+pub fn derive_stepped(input: TokenStream) -> TokenStream {
+    stepped::expand(input.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// The units crate's path as derived code names it: the one place the derive spells the
 /// crate that owns `Quantity`.
 fn units_crate() -> TokenStream2 {
@@ -218,6 +249,7 @@ fn units_crate() -> TokenStream2 {
 mod abilities;
 mod attr;
 mod range;
+mod stepped;
 mod unit;
 
 #[cfg(test)]

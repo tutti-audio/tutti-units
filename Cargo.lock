@@ -691,18 +691,8 @@ name = "tutti-param"
 version = "0.1.0"
 dependencies = [
  "atomic_float",
- "tutti-param-derive",
  "tutti-units",
-]
-
-[[package]]
-name = "tutti-param-derive"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
- "tutti-param",
+ "tutti-units-derive",
 ]
 
 [[package]]
@@ -783,6 +773,7 @@ dependencies = [
  "serde",
  "serde_json",
  "syn 2.0.119",
+ "tutti-param",
  "tutti-units",
 ]
 
