@@ -130,7 +130,7 @@ fn bipolar_refuses_what_is_outside_minus_one_to_one() {
 /// `Unit::from_raw`) saturates, and NaN is the middle.
 #[test]
 fn bipolar_orders_negates_and_saturates_only_by_name() {
-    assert!(Bipolar::MIN < Bipolar::ZERO && Bipolar::ZERO < Bipolar::MAX);
+    assert!(Bipolar::MIN < Bipolar::NEUTRAL && Bipolar::NEUTRAL < Bipolar::MAX);
     assert_eq!(-Bipolar::MAX, Bipolar::MIN);
     assert_eq!(
         Bipolar::new(0.25).unwrap().min(Bipolar::new(-0.5).unwrap()),
@@ -148,7 +148,7 @@ fn bipolar_orders_negates_and_saturates_only_by_name() {
     );
     assert_eq!(Bipolar::clamped(-2.0), Bipolar::MIN);
     assert_eq!(Bipolar::clamped(2.0), Bipolar::MAX);
-    assert_eq!(Bipolar::clamped(f64::NAN), Bipolar::ZERO);
+    assert_eq!(Bipolar::clamped(f64::NAN), Bipolar::NEUTRAL);
     assert_eq!(Bipolar::clamped(f64::INFINITY), Bipolar::MAX);
     assert_eq!(Bipolar::clamped(f64::NEG_INFINITY), Bipolar::MIN);
     assert_eq!(<Bipolar as Unit>::from_raw(9.0), Bipolar::MAX);

@@ -203,10 +203,7 @@ pub struct Bipolar(f64);
 // NOT `Additive` and NOT `Scalable`: a sum or a scaled amount can leave
 // `-1..=1`. Do the arithmetic on the raw number and call `new` (or
 // `clamped`, where saturating is meant).
-impl Bipolar {
-    /// The middle.
-    pub const ZERO: Bipolar = Bipolar::NEUTRAL;
-}
+impl Bipolar {}
 
 unit! {
     /// Waveshaper drive — how hard a signal is pushed into a nonlinearity.

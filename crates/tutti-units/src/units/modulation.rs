@@ -73,9 +73,6 @@ impl FrequencyRatio {
 }
 
 impl ModulationIndex {
-    /// No modulation.
-    pub const ZERO: Self = Self::NEUTRAL;
-
     /// The index scaled by `factor`, or `None` when the product is not an index: a
     /// negative or NaN factor, or an overflow.
     #[inline]

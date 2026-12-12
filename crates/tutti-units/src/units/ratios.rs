@@ -179,7 +179,7 @@ impl Cents {
 ///
 /// assert_eq!(CentsSpan::new(12.0).map(CentsSpan::get), Some(12.0));
 /// assert_eq!(CentsSpan::new(-1.0), None);
-/// assert_eq!(CentsSpan::clamped(-1.0), CentsSpan::ZERO);
+/// assert_eq!(CentsSpan::clamped(-1.0), CentsSpan::NEUTRAL);
 /// ```
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -192,9 +192,6 @@ pub struct CentsSpan(f64);
 // the range. Do the arithmetic on the raw number and call `new` (or
 // `clamped`, where saturating is meant).
 impl CentsSpan {
-    /// No distance.
-    pub const ZERO: CentsSpan = CentsSpan::NEUTRAL;
-
     /// This distance as a signed offset upward.
     #[inline]
     #[must_use]

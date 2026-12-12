@@ -29,7 +29,7 @@ fn a_distance_over_the_speed_of_sound_is_its_delay() {
         Metres::new(171.5).unwrap() / Speed::SOUND_IN_AIR_20C,
         Seconds::new(0.5)
     );
-    assert_eq!(Metres::ZERO / Speed::SOUND_IN_AIR_20C, Seconds::new(0.0));
+    assert_eq!(Metres::NEUTRAL / Speed::SOUND_IN_AIR_20C, Seconds::new(0.0));
 }
 
 /// **The ratio of two distances is the bare number `a / b`**, the `1 / r` of an
@@ -46,7 +46,7 @@ fn abs_diff_is_the_gap_and_add_keeps_the_range() {
     let (a, b) = (Metres::new(5.0).unwrap(), Metres::new(2.0).unwrap());
     assert_eq!(a.abs_diff(b), Metres::new(3.0).unwrap());
     assert_eq!(b.abs_diff(a), Metres::new(3.0).unwrap());
-    assert_eq!(a.abs_diff(a), Metres::ZERO);
+    assert_eq!(a.abs_diff(a), Metres::NEUTRAL);
     assert_eq!(a + b, Metres::new(7.0).unwrap());
     let mut c = a;
     c += b;
@@ -65,7 +65,7 @@ fn scaled_refuses_a_product_that_is_not_a_distance() {
         Metres::new(2.0).unwrap().scaled(1.5),
         Some(Metres::new(3.0).unwrap())
     );
-    assert_eq!(Metres::new(2.0).unwrap().scaled(0.0), Some(Metres::ZERO));
+    assert_eq!(Metres::new(2.0).unwrap().scaled(0.0), Some(Metres::NEUTRAL));
     assert_eq!(Metres::new(2.0).unwrap().scaled(-1.0), None);
     assert_eq!(Metres::new(2.0).unwrap().scaled(f64::NAN), None);
     assert_eq!(Metres::new(f64::MAX).unwrap().scaled(2.0), None);
@@ -76,5 +76,5 @@ fn scaled_refuses_a_product_that_is_not_a_distance() {
 fn a_distance_and_a_speed_order() {
     assert!(Metres::new(1.0).unwrap() < Metres::new(3.0).unwrap());
     assert!(Speed::new(300.0).unwrap() < Speed::SOUND_IN_AIR_20C);
-    assert_eq!(Metres::default(), Metres::ZERO);
+    assert_eq!(Metres::default(), Metres::NEUTRAL);
 }

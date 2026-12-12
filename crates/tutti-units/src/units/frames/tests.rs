@@ -74,7 +74,7 @@ fn floor_and_ceil_land_on_the_frames_around_the_span() {
     assert_eq!(whole.to_samples_ceil(), Samples::new(504));
     assert_eq!(whole.fract(), 0.0);
 
-    assert_eq!(SampleSpan::ZERO.to_samples_ceil(), Samples::ZERO);
+    assert_eq!(SampleSpan::NEUTRAL.to_samples_ceil(), Samples::ZERO);
     // The largest span saturates rather than wrapping.
     assert_eq!(
         SampleSpan::new(f64::MAX).unwrap().to_samples_floor(),
@@ -94,7 +94,7 @@ fn a_count_is_a_span_of_that_many_frames() {
         SampleSpan::from_samples(Samples::new(512)).to_samples_floor(),
         Samples::new(512)
     );
-    assert_eq!(SampleSpan::from_samples(Samples::ZERO), SampleSpan::ZERO);
+    assert_eq!(SampleSpan::from_samples(Samples::ZERO), SampleSpan::NEUTRAL);
 }
 
 #[test]
@@ -114,14 +114,14 @@ fn spans_add_and_scale_and_subtract_by_name() {
     assert_eq!(a.checked_sub(b), Some(SampleSpan::new(80.5).unwrap()));
     assert_eq!(b.checked_sub(a), None);
     assert_eq!(a.saturating_sub(b), SampleSpan::new(80.5).unwrap());
-    assert_eq!(b.saturating_sub(a), SampleSpan::ZERO);
+    assert_eq!(b.saturating_sub(a), SampleSpan::NEUTRAL);
 
     assert_eq!(b.scaled(0.5), Some(SampleSpan::new(10.0).unwrap()));
-    assert_eq!(b.scaled(0.0), Some(SampleSpan::ZERO));
+    assert_eq!(b.scaled(0.0), Some(SampleSpan::NEUTRAL));
     assert_eq!(b.scaled(-1.0), None);
     // Nothing scaled by a negative factor is still nothing, with a positive zero.
     assert!(
-        SampleSpan::ZERO
+        SampleSpan::NEUTRAL
             .scaled(-1.0)
             .unwrap()
             .get()
@@ -145,7 +145,7 @@ fn a_span_and_a_position_form_an_affine_pair() {
     assert_eq!(read + delay, write);
     assert_eq!(write.checked_span_since(read), Some(delay));
     assert_eq!(read.checked_span_since(write), None);
-    assert_eq!(write.checked_span_since(write), Some(SampleSpan::ZERO));
+    assert_eq!(write.checked_span_since(write), Some(SampleSpan::NEUTRAL));
     assert_eq!(SamplePosition::new(f64::NAN).checked_span_since(read), None);
 
     let mut cursor = SamplePosition::new(10.0);

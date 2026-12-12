@@ -44,7 +44,7 @@ fn a_span_is_within_zero_and_f64_max() {
 #[test]
 fn from_raw_saturates_and_a_nan_reads_the_neutral() {
     assert_eq!(SampleSpan::from_raw(-1.0), SampleSpan::MIN);
-    assert_eq!(SampleSpan::from_raw(-1e300), SampleSpan::ZERO);
+    assert_eq!(SampleSpan::from_raw(-1e300), SampleSpan::NEUTRAL);
     assert_eq!(SampleSpan::from_raw(f64::MAX), SampleSpan::MAX);
     assert_eq!(SampleSpan::from_raw(f64::INFINITY), SampleSpan::MAX);
     assert_eq!(SampleSpan::from_raw(f64::NEG_INFINITY), SampleSpan::MIN);
@@ -58,7 +58,7 @@ fn from_raw_saturates_and_a_nan_reads_the_neutral() {
 fn the_default_is_the_valid_neutral() {
     assert_eq!(SampleSpan::default(), SampleSpan::NEUTRAL);
     assert_eq!(SampleSpan::new(0.0), Some(SampleSpan::default()));
-    assert_eq!(SampleSpan::ZERO, SampleSpan::NEUTRAL);
+    assert_eq!(SampleSpan::NEUTRAL, SampleSpan::NEUTRAL);
 }
 
 /// A negative zero is accepted and held as positive zero, so no value reads its sign.

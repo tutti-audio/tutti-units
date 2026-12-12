@@ -57,9 +57,6 @@ use crate::{Ranged, Seconds};
 //   a parameter cell holds any float.
 // - `Speed * Seconds -> Metres` and `Metres / Seconds -> Speed` — not yet used.
 impl Metres {
-    /// No distance.
-    pub const ZERO: Self = Self::NEUTRAL;
-
     /// The distance scaled by `factor`, or `None` when the product is not a
     /// distance: a negative or NaN factor, or an overflow.
     #[inline]
@@ -109,7 +106,7 @@ impl core::ops::AddAssign for Metres {
 /// The distance of several, from zero.
 impl core::iter::Sum for Metres {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-        iter.fold(Metres::ZERO, |a, b| a + b)
+        iter.fold(Metres::NEUTRAL, |a, b| a + b)
     }
 }
 

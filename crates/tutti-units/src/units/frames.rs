@@ -37,9 +37,6 @@ pub struct SampleSpan(f64);
 // NOT `Sub`, `Neg`, `Mul<f64>`, `Div<f64>`: each can leave the range. The
 // replacements are `checked_sub`, `saturating_sub` and `scaled`.
 impl SampleSpan {
-    /// No frames.
-    pub const ZERO: SampleSpan = SampleSpan::NEUTRAL;
-
     /// The span of a whole number of frames, exact up to 2^53 frames.
     #[inline]
     #[must_use]
@@ -95,7 +92,7 @@ impl SampleSpan {
         SampleSpan::new(self.0 - rhs.0)
     }
 
-    /// `self - rhs`, [`ZERO`](Self::ZERO) when `rhs` is longer.
+    /// `self - rhs`, [`NEUTRAL`](Self::NEUTRAL) when `rhs` is longer.
     #[inline]
     #[must_use]
     pub fn saturating_sub(self, rhs: SampleSpan) -> SampleSpan {
@@ -131,7 +128,7 @@ impl core::ops::AddAssign for SampleSpan {
 /// The span of several, from zero.
 impl core::iter::Sum for SampleSpan {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-        iter.fold(SampleSpan::ZERO, |a, b| a + b)
+        iter.fold(SampleSpan::NEUTRAL, |a, b| a + b)
     }
 }
 

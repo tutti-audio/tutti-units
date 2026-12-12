@@ -40,7 +40,7 @@ fn a_distance_is_within_zero_and_f64_max() {
 #[test]
 fn from_raw_saturates_and_a_nan_reads_the_neutral() {
     assert_eq!(Metres::from_raw(-1.0), Metres::MIN);
-    assert_eq!(Metres::from_raw(-1e300), Metres::ZERO);
+    assert_eq!(Metres::from_raw(-1e300), Metres::NEUTRAL);
     assert_eq!(Metres::from_raw(f64::MAX), Metres::MAX);
     assert_eq!(Metres::from_raw(f64::INFINITY), Metres::MAX);
     assert_eq!(Metres::from_raw(f64::NEG_INFINITY), Metres::MIN);
@@ -54,7 +54,7 @@ fn from_raw_saturates_and_a_nan_reads_the_neutral() {
 fn the_default_is_the_valid_neutral() {
     assert_eq!(Metres::default(), Metres::NEUTRAL);
     assert_eq!(Metres::new(0.0), Some(Metres::default()));
-    assert_eq!(Metres::ZERO, Metres::NEUTRAL);
+    assert_eq!(Metres::NEUTRAL, Metres::NEUTRAL);
 }
 
 /// A negative zero is accepted and held as positive zero, so no value reads its sign.

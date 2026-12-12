@@ -45,7 +45,7 @@ fn scaled_refuses_a_product_that_is_not_an_index() {
     );
     assert_eq!(
         ModulationIndex::new(2.0).unwrap().scaled(0.0),
-        Some(ModulationIndex::ZERO)
+        Some(ModulationIndex::NEUTRAL)
     );
     assert_eq!(ModulationIndex::new(2.0).unwrap().scaled(-1.0), None);
     assert_eq!(ModulationIndex::new(2.0).unwrap().scaled(f64::NAN), None);
@@ -59,5 +59,5 @@ fn to_radians_keeps_the_value() {
         ModulationIndex::new(2.5).unwrap().to_radians(),
         Radians::new(2.5)
     );
-    assert_eq!(ModulationIndex::ZERO.to_radians(), Radians::new(0.0));
+    assert_eq!(ModulationIndex::NEUTRAL.to_radians(), Radians::new(0.0));
 }

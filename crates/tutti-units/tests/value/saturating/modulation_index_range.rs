@@ -43,7 +43,7 @@ fn a_modulation_index_is_within_zero_and_f64_max() {
 #[test]
 fn from_raw_saturates_and_a_nan_reads_the_neutral() {
     assert_eq!(ModulationIndex::from_raw(-1.0), ModulationIndex::MIN);
-    assert_eq!(ModulationIndex::from_raw(-1e300), ModulationIndex::ZERO);
+    assert_eq!(ModulationIndex::from_raw(-1e300), ModulationIndex::NEUTRAL);
     assert_eq!(ModulationIndex::from_raw(f64::MAX), ModulationIndex::MAX);
     assert_eq!(
         ModulationIndex::from_raw(f64::INFINITY),
@@ -66,7 +66,7 @@ fn from_raw_saturates_and_a_nan_reads_the_neutral() {
 fn the_default_is_the_valid_neutral() {
     assert_eq!(ModulationIndex::default(), ModulationIndex::NEUTRAL);
     assert_eq!(ModulationIndex::new(0.0), Some(ModulationIndex::default()));
-    assert_eq!(ModulationIndex::ZERO, ModulationIndex::NEUTRAL);
+    assert_eq!(ModulationIndex::NEUTRAL, ModulationIndex::NEUTRAL);
 }
 
 /// A negative zero is accepted and held as positive zero, so no value reads its sign.

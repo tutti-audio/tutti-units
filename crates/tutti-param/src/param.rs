@@ -272,7 +272,7 @@ mod tests {
         // A cell written by `f64`.
         let cell = time.to_cell();
         cell.store(-3.0, core::sync::atomic::Ordering::Relaxed);
-        assert_eq!(time.load(), SampleSpan::ZERO);
+        assert_eq!(time.load(), SampleSpan::NEUTRAL);
         cell.store(100.0, core::sync::atomic::Ordering::Relaxed);
         assert_eq!(time.load(), SampleSpan::new(100.0).unwrap());
     }
