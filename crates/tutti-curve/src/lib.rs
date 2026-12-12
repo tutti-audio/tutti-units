@@ -28,11 +28,11 @@
 //!
 //! // A piece from 0 to 8, halfway along a quadratic ease-in.
 //! let half = Normalized::new(0.5).unwrap();
-//! assert_eq!(Piece::new(0.0, 8.0).law(ease_in).value(false, half), 2.0);
+//! assert_eq!(Piece::new(0.0, 8.0).with_law(ease_in).value(false, half), 2.0);
 //!
 //! // The same move over four beats, read at beat 2.
 //! let mut lane = Trajectory::new();
-//! lane.add_breakpoint(Breakpoint::new(Beat::new(0.0), Hz::new(0.0)).unwrap().law(ease_in));
+//! lane.add_breakpoint(Breakpoint::new(Beat::new(0.0), Hz::new(0.0)).unwrap().with_law(ease_in));
 //! lane.add_breakpoint(Breakpoint::new(Beat::new(4.0), Hz::new(1.0)).unwrap());
 //! assert_eq!(lane.value_at(Beat::new(2.0)), Some(Hz::new(0.25)));
 //! ```

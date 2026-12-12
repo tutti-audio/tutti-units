@@ -14,22 +14,26 @@ fn value_scales_the_law_onto_the_endpoints() {
     assert_eq!(Piece::new(2.0, 6.0).value(false, at(0.25)), 3.0);
     assert_eq!(
         Piece::new(2.0, 6.0)
-            .law(Law::PowerIn(Exponent::new(2.0).unwrap()))
+            .with_law(Law::PowerIn(Exponent::new(2.0).unwrap()))
             .value(false, at(0.5)),
         3.0
     );
     assert_eq!(
         Piece::new(6.0, 2.0)
-            .law(Law::PowerIn(Exponent::new(2.0).unwrap()))
+            .with_law(Law::PowerIn(Exponent::new(2.0).unwrap()))
             .value(false, at(0.5)),
         5.0
     );
     assert_eq!(
-        Piece::new(2.0, 6.0).law(Law::Hold).value(false, at(0.5)),
+        Piece::new(2.0, 6.0)
+            .with_law(Law::Hold)
+            .value(false, at(0.5)),
         2.0
     );
     assert_eq!(
-        Piece::new(2.0, 6.0).law(Law::Hold).value(false, at(1.0)),
+        Piece::new(2.0, 6.0)
+            .with_law(Law::Hold)
+            .value(false, at(1.0)),
         6.0
     );
 }
@@ -50,7 +54,7 @@ fn an_azimuth_piece_across_the_seam_passes_through_180_never_0() {
         -180.0,
         "the midpoint is the seam itself"
     );
-    let eased = Piece::new(170.0, -170.0).law(Law::PowerIn(Exponent::new(2.0).unwrap()));
+    let eased = Piece::new(170.0, -170.0).with_law(Law::PowerIn(Exponent::new(2.0).unwrap()));
     let want = Azimuth::new(170.0 + 20.0 * 0.25).wrap().get();
     assert!((eased.value(true, at(0.5)) - want).abs() < 1e-12);
 }

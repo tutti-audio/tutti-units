@@ -16,7 +16,7 @@ fn ramp() -> Trajectory<Db> {
     e.add_breakpoint(
         Breakpoint::new(Beat::new(1.0), Db::new(0.0))
             .unwrap()
-            .law(Law::PowerIn(Exponent::new(2.0).unwrap())),
+            .with_law(Law::PowerIn(Exponent::new(2.0).unwrap())),
     );
     e.add_breakpoint(point(3.0, 1.0));
     e
@@ -66,12 +66,12 @@ fn a_breakpoint_reads_its_own_value() {
     e.add_breakpoint(
         Breakpoint::new(Beat::new(0.0), Db::new(0.0))
             .unwrap()
-            .law(Law::Hold),
+            .with_law(Law::Hold),
     );
     e.add_breakpoint(
         Breakpoint::new(Beat::new(2.0), Db::new(5.0))
             .unwrap()
-            .law(Law::Hold),
+            .with_law(Law::Hold),
     );
     e.add_breakpoint(point(4.0, 9.0));
     assert_eq!(e.value_at(Beat::new(1.999)), Some(Db::new(0.0)));
@@ -183,7 +183,7 @@ fn a_trajectory_reads_back_through_add_breakpoint() {
     e.add_breakpoint(
         Breakpoint::new(Beat::new(0.0), Db::new(0.0))
             .unwrap()
-            .law(Law::Hold),
+            .with_law(Law::Hold),
     )
     .add_breakpoint(Breakpoint::new(Beat::new(2.0), Db::new(3.0)).unwrap());
     let json = serde_json::to_string(&e).unwrap();

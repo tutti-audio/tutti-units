@@ -29,7 +29,7 @@ impl Piece {
 
     /// The piece along `law`.
     #[must_use]
-    pub const fn law(mut self, law: Law) -> Self {
+    pub const fn with_law(mut self, law: Law) -> Self {
         self.law = law;
         self
     }

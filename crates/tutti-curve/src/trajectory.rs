@@ -52,7 +52,7 @@ impl<U: Unit> TryFrom<BreakpointParts<U>> for Breakpoint<U> {
 
     fn try_from(parts: BreakpointParts<U>) -> Result<Self, NonFiniteTime> {
         Breakpoint::new(parts.time, parts.value)
-            .map(|breakpoint| breakpoint.law(parts.law))
+            .map(|breakpoint| breakpoint.with_law(parts.law))
             .ok_or(NonFiniteTime(parts.time.get()))
     }
 }
@@ -86,13 +86,13 @@ impl<U: Unit> Breakpoint<U> {
 
     /// How the value moves from here to the next breakpoint: the [`Law`] of its piece.
     #[must_use]
-    pub const fn get_law(self) -> Law {
+    pub const fn law(self) -> Law {
         self.law
     }
 
     /// The breakpoint whose piece follows `law`.
     #[must_use]
-    pub const fn law(mut self, law: Law) -> Self {
+    pub const fn with_law(mut self, law: Law) -> Self {
         self.law = law;
         self
     }
@@ -225,7 +225,7 @@ impl<U: Unit> Trajectory<U> {
         let next = self.breakpoints.partition_point(|p| p.time.get() <= time);
         let (p, q) = (self.breakpoints[next - 1], self.breakpoints[next]);
         let t = Normalized::clamped((beat - p.time) / (q.time - p.time));
-        let piece = Piece::new(p.value.get(), q.value.get()).law(p.law);
+        let piece = Piece::new(p.value.get(), q.value.get()).with_law(p.law);
         Some(self.clamped(piece.value(U::CIRCULAR, t)))
     }
 
