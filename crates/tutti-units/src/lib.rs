@@ -25,8 +25,8 @@
 //! trait, the quantities themselves ([`Hz`], [`Seconds`], [`Db`], [`Beat`], [`Bpm`],
 //! [`SampleRate`], ...), the integer frame count [`Samples`] and its partners [`Frame`] and
 //! [`At`], the [`Latency`] and [`Tail`] a processor reports, the counts of things
-//! ([`Blocks`], [`Calls`], [`Losses`], ...), and [`UnitParam`], the name of the quantity a
-//! parameter carries.
+//! ([`Blocks`], [`Calls`], [`Losses`], ...), and [`ParamId`], the id a plugin format gives a
+//! parameter.
 //!
 //! **The root is the API.** Every name is exported there, so `tutti_units::Bpm` and
 //! `tutti_units::Samples` resolve directly; the modules are private.
@@ -46,7 +46,7 @@
 //!
 //! Anything that allocates, shares state between threads, renders, decodes or opens a
 //! device. It is `no_std` with no `alloc`, and `#![forbid(unsafe_code)]`. Its dependencies
-//! are `libm` and `thiserror` (plus `serde` behind its feature), the derive crate
+//! are `libm` (plus `serde` behind its feature), the derive crate
 //! `tutti-units-derive` and `tutti-rt-atomic-cell`, whose encoding traits `Count` and
 //! `AtomicWord` the counts and the float quantities implement; it holds no atomics itself.
 //! A crate that only needs [`Beat`] gets [`Beat`] and nothing else.
@@ -79,7 +79,7 @@
 //!
 //! - `serde`: `Serialize`/`Deserialize` on the unit newtypes (the range-checked ones read
 //!   back through their own check), [`Samples`], [`Resyncs`] and the other counts, [`Frame`],
-//!   [`Latency`], [`Tail`], [`Ballistics`], [`Normalized`] and [`ParamId`]. Not [`UnitParam`].
+//!   [`Latency`], [`Tail`], [`Ballistics`], [`Normalized`] and [`ParamId`].
 //!   A float unit serializes and deserializes refusing NaN and keeping an infinity.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
@@ -109,9 +109,9 @@ mod counts;
 mod frame;
 mod latency;
 mod losses;
+mod param_id;
 mod samples;
 mod tail;
-mod unit_param;
 mod words;
 
 pub use counts::{Blocks, Calls, Chunks, Messages, Recoveries, Resyncs};
@@ -120,6 +120,7 @@ pub use latency::Latency;
 pub use line_range::LineRange;
 pub use losses::Losses;
 pub use normalized::{Normalized, NormalizedOutOfRange};
+pub use param_id::ParamId;
 pub use real::Real;
 pub use samples::Samples;
 pub use tail::Tail;
@@ -233,7 +234,6 @@ pub use tail::Tail;
 /// assert_eq!(Tilt::of(0.5).max(Tilt::MIN), Tilt::of(0.5));
 /// ```
 pub use tutti_units_derive::Ranged;
-pub use unit_param::{ParamAddr, ParamId, ParamKey, UnitAddr, UnitParam, UnitParamOutOfRange};
 pub use units::{
     Amplitude, ArcDegrees, Azimuth, Balance, BalanceOutOfRange, Ballistics, Beat, BeatDuration,
     BeatsPerCycle, BeatsPerCycleOutOfRange, Bipolar, BipolarOutOfRange, BitDepth,

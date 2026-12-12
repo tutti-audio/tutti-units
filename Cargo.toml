@@ -24,6 +24,3 @@ unreachable_pub = "deny"
 missing_errors_doc = "warn"
 missing_panics_doc = "warn"
 debug_assert_with_mut_call = "warn"
-
-[workspace.dependencies]
-thiserror = { version = "2", default-features = false }
