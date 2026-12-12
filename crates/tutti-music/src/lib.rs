@@ -12,9 +12,9 @@
 //!   conversions, not this crate's.
 //! - **Durations**: `NoteDuration`, a note value with a plain, dotted or triplet
 //!   `NoteModifier`, converted to beats.
-//! - **Meter**: `TimeSignature`, the `MeterMap` timeline of changes, and the
-//!   `Meter` trait that turns a `Beat` into a bar and a beat within it. Pure
-//!   musical math, so it layers *over* a transport rather than living inside one.
+//! - **Meter**: `TimeSignature` and the `MeterMap` timeline of changes, each
+//!   turning a `Beat` into a bar and a beat within it. Pure musical math, so it
+//!   layers *over* a transport rather than living inside one.
 //! - **Timecode**: `SmpteFrameRate`, every rate VST3 and VST2 name, and the
 //!   `SmpteTimecode` position it counts, drop-frame labels included.
 //!
@@ -33,7 +33,7 @@
 //! ## Example: a bar position
 //!
 //! ```rust
-//! use tutti_music::{BarNumber, BeatsPerBar, Meter, TimeSignature};
+//! use tutti_music::{BarNumber, BeatsPerBar, TimeSignature};
 //! use tutti_units::Beat;
 //!
 //! // In 4/4, beat 8.0 of the timeline opens the third bar.
@@ -80,5 +80,5 @@ pub use smpte::{
 
 pub use meter::{
     BarPosition, BeatsPerBar, InvalidBeatsPerBar, InvalidNoteValue, MAX_BEATS_PER_BAR,
-    MAX_NOTE_VALUE, MIN_NOTE_VALUE, Meter, MeterChange, MeterMap, NoteValue, TimeSignature,
+    MAX_NOTE_VALUE, MIN_NOTE_VALUE, MeterChange, MeterMap, NoteValue, TimeSignature,
 };

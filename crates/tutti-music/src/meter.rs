@@ -1,5 +1,4 @@
-//! Musical meter: the [`TimeSignature`] value, the [`MeterMap`] timeline, and
-//! the [`Meter`] query trait.
+//! Musical meter: the [`TimeSignature`] value and the [`MeterMap`] timeline.
 //!
 //! Where [`Beat`] answers "where am I on the timeline", meter answers "what does
 //! that mean musically" — which bar, which beat within it, and whether that beat
@@ -10,7 +9,7 @@
 //!
 //! ```
 //! use tutti_music::BarNumber;
-//! use tutti_music::{BeatsPerBar, Meter, MeterChange, MeterMap, TimeSignature};
+//! use tutti_music::{BeatsPerBar, MeterChange, MeterMap, TimeSignature};
 //! use tutti_units::{Beat, BeatDuration};
 //!
 //! // 4/4 for two bars, then 7/8.
@@ -26,13 +25,12 @@
 //! assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
 //! ```
 //!
-//! # Value vs query
+//! # Value and timeline
 //!
-//! [`TimeSignature`] is the value a document stores and a UI edits. [`Meter`] is
-//! what consumers *read through* — deliberately a trait, and deliberately taking
-//! the position as an argument. A constant meter ignores it; a [`MeterMap`]
-//! binary-searches on it. Consumers written against `Meter` need no edit to
-//! support meter changes, which is why the seam exists at all.
+//! [`TimeSignature`] is the value a document stores and a UI edits, and answers
+//! the bar queries for one signature over the whole timeline (bar 1 at beat 0).
+//! A [`MeterMap`] answers the same queries across changes, taking the position
+//! as an argument and binary-searching on it.
 //!
 //! # Quarter notes are the unit of position
 //!
@@ -408,28 +406,6 @@ const DOWNBEAT_EPSILON: f64 = 1e-3;
 /// exists for — still counts.
 const BAR_COUNT_EPSILON: f64 = 1e-9;
 
-/// What meter is in force at a point on the timeline.
-///
-/// Consumers — the metronome, the ruler, the bar/beat readout, the plugin
-/// transport snapshot — read through this rather than off a [`TimeSignature`]
-/// field, so a position-dependent meter substitutes without touching them.
-///
-/// Taking the position as an argument is the whole point: it is the one signature
-/// that a meter map would otherwise force every consumer to change.
-pub trait Meter: Send + Sync {
-    /// Returns the signature in force at `beat`.
-    fn at(&self, beat: Beat) -> TimeSignature;
-
-    /// Returns where `beat` falls in bar/beat terms.
-    fn bar_at(&self, beat: Beat) -> BarPosition;
-
-    /// Returns the timeline position of a bar's downbeat.
-    ///
-    /// The inverse of [`bar_at`](Self::bar_at) — the ruler iterates bar numbers
-    /// and asks where each one goes.
-    fn bar_start(&self, bar: BarNumber) -> Beat;
-}
-
 /// Split a position into (whole units elapsed, remainder), flooring.
 ///
 /// Floor rather than truncate, because pre-roll sits at negative beats: `-1.0` in
@@ -459,7 +435,7 @@ fn floor_div_rem(value: BeatDuration, unit: BeatDuration) -> (i64, BeatDuration)
 
 /// Bar/beat for `beat` under a single signature, measured from `origin`.
 ///
-/// Shared by both [`Meter`] impls: the constant case passes beat 0, bar 1 and no
+/// Shared by [`TimeSignature::bar_at`] and [`MeterMap::bar_at`]: the constant case passes beat 0, bar 1 and no
 /// last bar, and [`MeterMap`] passes the start of whichever segment `beat` lands
 /// in and, before the last change, the index of that segment's last bar, so a
 /// position just under the next change stays in this segment.
@@ -472,7 +448,7 @@ fn bar_position_within(
     last_bar: Option<i64>,
 ) -> BarPosition {
     let bar_length = signature.bar_length();
-    // Bar `k` starts at `origin + bar_length * k`, rounded as `Meter::bar_start`
+    // Bar `k` starts at `origin + bar_length * k`, rounded as `bar_start`
     // rounds it. The quotient can land a rounding step either side of that line
     // when `origin` is not a dyadic beat (`4.1 - 0.1` divides to just under 1),
     // so the bar is settled against the start itself: the last bar whose start
@@ -515,21 +491,21 @@ fn bar_position_within(
     }
 }
 
-/// A constant meter: the same signature over the whole timeline, with bar 1
+/// A constant meter: this signature over the whole timeline, with bar 1
 /// starting at beat 0.
-impl Meter for TimeSignature {
+impl TimeSignature {
+    /// Returns where `beat` falls in bar/beat terms.
     #[inline]
-    fn at(&self, _beat: Beat) -> TimeSignature {
-        *self
-    }
-
-    #[inline]
-    fn bar_at(&self, beat: Beat) -> BarPosition {
+    #[must_use]
+    pub fn bar_at(&self, beat: Beat) -> BarPosition {
         bar_position_within(beat, Beat::new(0.0), BarNumber::FIRST, *self, None)
     }
 
+    /// Returns the timeline position of a bar's downbeat: the inverse of
+    /// [`bar_at`](Self::bar_at).
     #[inline]
-    fn bar_start(&self, bar: BarNumber) -> Beat {
+    #[must_use]
+    pub fn bar_start(&self, bar: BarNumber) -> Beat {
         Beat::new(0.0) + self.bar_length() * bar.index() as f64
     }
 }
@@ -786,13 +762,17 @@ impl Default for MeterMap {
     }
 }
 
-impl Meter for MeterMap {
+impl MeterMap {
+    /// Returns the signature in force at `beat`.
     #[inline]
-    fn at(&self, beat: Beat) -> TimeSignature {
+    #[must_use]
+    pub fn at(&self, beat: Beat) -> TimeSignature {
         self.changes[self.segment_at(beat)].signature
     }
 
-    fn bar_at(&self, beat: Beat) -> BarPosition {
+    /// Returns where `beat` falls in bar/beat terms.
+    #[must_use]
+    pub fn bar_at(&self, beat: Beat) -> BarPosition {
         let i = self.segment_at(beat);
         let change = self.changes[i];
         let last_bar = self
@@ -808,7 +788,11 @@ impl Meter for MeterMap {
         )
     }
 
-    fn bar_start(&self, bar: BarNumber) -> Beat {
+    /// Returns the timeline position of a bar's downbeat: the inverse of
+    /// [`bar_at`](Self::bar_at), for a ruler that iterates bar numbers and asks
+    /// where each one goes.
+    #[must_use]
+    pub fn bar_start(&self, bar: BarNumber) -> Beat {
         let i = self.segment_of_bar(bar);
         let change = self.changes[i];
         change.beat + change.signature.bar_length() * (bar - self.starts[i]).get() as f64
@@ -1148,7 +1132,7 @@ mod tests {
         let plain = TimeSignature::default();
         for b in [-3.5, 0.0, 1.0, 4.0, 17.25] {
             assert_eq!(map.bar_at(Beat::new(b)), plain.bar_at(Beat::new(b)));
-            assert_eq!(map.at(Beat::new(b)), plain.at(Beat::new(b)));
+            assert_eq!(map.at(Beat::new(b)), plain);
         }
     }
 
