@@ -23,7 +23,7 @@ use crate::{Azimuth, Bipolar};
 pub struct Pan(f64);
 // NOT `Scalable`: half of a pan position is not a pan position — the
 // same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
-// job on the circle, and interpolation here is a `lerp`, not a `*`.
+// job on the circle, and interpolation here is a blend of the raw values, not a `*`.
 // NOT `Additive`: two pan positions do not sum into a third.
 
 impl Pan {
@@ -174,7 +174,7 @@ impl Mix {
 /// let _ = -Mix::new(0.5).unwrap();
 /// ```
 ///
-/// - `Pan * f64`, `Pan + Pan`: a position on a segment, so the same argument `Mix` makes: half a pan position is not a pan position, and two of them do not sum. Interpolation is a `lerp`, not a `*`.
+/// - `Pan * f64`, `Pan + Pan`: a position on a segment, so the same argument `Mix` makes: half a pan position is not a pan position, and two of them do not sum. Interpolation is a blend of the raw positions (`a (1 - t) + b t`), not a `*`.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Pan;
