@@ -193,9 +193,10 @@ impl SamplePosition {
 /// past a delay's longest line). Past the range a position saturates at [`MAX`](Self::MAX),
 /// and so does every operation on it, so a position never wraps.
 ///
-/// A [`SampleSpan`] or a [`Seconds`] at a rate is a setting; [`of`](Self::of) and
-/// [`from_frames`](Self::from_frames) turn one into a position once, and a processor reads
-/// a position as a whole frame and a float fraction through one crossing in its own crate.
+/// A [`SampleSpan`] or a [`Seconds`] at a rate is a setting; [`from_time`](Self::from_time),
+/// [`from_span`](Self::from_span) and [`from_frames`](Self::from_frames) turn one into a
+/// position once, and a read loop takes a position as a whole frame ([`frames`](Self::frames))
+/// and a fraction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ReadPosition(u64);
 
@@ -241,13 +242,13 @@ impl ReadPosition {
     /// [`START`](Self::START); a time past the range is [`MAX`](Self::MAX).
     #[inline]
     #[must_use]
-    pub fn of(time: Seconds, rate: SampleRate) -> ReadPosition {
+    pub fn from_time(time: Seconds, rate: SampleRate) -> ReadPosition {
         // Scaling by 2^32 is exact; `as` saturates at both ends and maps NaN to 0.
         ReadPosition((time.get() * rate.get() * Self::COUNTS_PER_FRAME + 0.5) as u64)
     }
 
     /// The position of `span` frames, rounded to the nearest `2^-32` frame and saturating at
-    /// [`MAX`](Self::MAX): [`of`](Self::of) for a span already in frames.
+    /// [`MAX`](Self::MAX): [`from_time`](Self::from_time) for a span already in frames.
     #[inline]
     #[must_use]
     pub fn from_span(span: SampleSpan) -> ReadPosition {

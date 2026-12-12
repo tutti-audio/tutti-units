@@ -1,4 +1,4 @@
-//! [`Frame`] — an absolute position on the engine's frame clock — and [`At`],
+//! [`Frame`] — an absolute position on a frame clock — and [`At`],
 //! the "when" every scheduled command has to state.
 //!
 //! # Why a position type beside `Samples`
@@ -13,7 +13,7 @@
 //! a note lands one block late.
 //!
 //! `u64` rather than `usize`: `Samples` is `usize`, which on a 32-bit target
-//! wraps after about a day at 48 kHz. An engine left running is a position
+//! wraps after about a day at 48 kHz. A renderer left running is a position
 //! that has to survive that.
 //!
 //! The block-relative half of the split (an *offset* into the current block,
@@ -45,7 +45,7 @@ use super::samples::Samples;
 use super::units::Beat;
 
 unit! {
-    /// An absolute frame position on the engine's clock: frames rendered since it
+    /// An absolute frame position on a frame clock: frames counted since it
     /// started. See the module docs.
     ///
     /// Two positions do not add, and do not subtract with `-`:
@@ -103,8 +103,8 @@ impl Frame {
     }
 
     /// The frame at the same wall-clock time at a rate `ratio` times this
-    /// one's (`new / old`), to the nearest frame, half away from zero. What the
-    /// audio engine does to its clock when a re-prepare changes the rate; `f64`
+    /// one's (`new / old`), to the nearest frame, half away from zero. What a
+    /// renderer does to its clock when the sample rate changes; `f64`
     /// holds a frame exactly up to 2^53, about 5 900 years at 48 kHz.
     ///
     /// ```
@@ -206,11 +206,11 @@ impl AddAssign<Samples> for Frame {
     }
 }
 
-/// A position on the engine's clock and the rate it was counted at: an instant
+/// A position on a frame clock and the rate it was counted at: an instant
 /// that stays the same instant when the rate changes.
 ///
-/// The engine's frame clock counts frames **at the current rate**, and a
-/// re-prepare at another rate moves it to the same wall-clock time at the new
+/// A frame clock counts frames **at the current rate**, and a
+/// change to another rate moves it to the same wall-clock time at the new
 /// one ([`Frame::rescaled`]). A bare [`Frame`] read before such a change and
 /// used after it names the wrong instant; a `Moment` carries the rate it was
 /// read at, so whoever resolves it can rescale it.
@@ -274,18 +274,18 @@ impl Moment {
 /// late by whoever resolves it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum At {
-    /// An absolute position on the engine's frame clock.
+    /// An absolute position on a frame clock.
     ///
-    /// That clock counts frames at the **current** rate, and a re-prepare at
+    /// That clock counts frames at the **current** rate, and a change to
     /// another rate moves it to the same wall-clock time at the new one. It is
     /// not a count of frames rendered: a sender that counts those lands early
     /// or late after a rate change by what the rescale dropped. Read the clock
-    /// where the engine publishes it.
+    /// where the renderer publishes it.
     Frame(Frame),
     /// A musical position, resolved against the transport snapshot of the
     /// block it falls in — so a tempo change before it moves it.
     Beat(Beat),
-    /// The first frame of the next block the engine renders.
+    /// The first frame of the next block the renderer renders.
     NextBlock,
 }
 

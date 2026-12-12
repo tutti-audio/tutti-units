@@ -5,7 +5,8 @@ use core::fmt::{Debug, Display};
 use core::iter::Sum;
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, SubAssign};
 
-/// A real number type a law or a kernel computes in: `f32` or `f64`.
+/// A real number type DSP code is generic over: `f32` or `f64`. A filter, an oscillator or any
+/// other kernel written over `R: Real` runs at either width.
 ///
 /// Its math goes through the `libm` crate, never the standard library's float
 /// methods, so a result is the same on every platform. A concrete `f32` or
@@ -20,9 +21,14 @@ use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, S
 /// assert_eq!(<f64 as Real>::exp(0.0), 1.0);
 /// ```
 ///
-/// Data of the width crosses from four places: [`from_unit`](Real::from_unit) (a quantity),
-/// [`from_design`](Real::from_design) (a computed figure), [`lit`](Real::lit) (a literal) and
-/// [`from_count`](Real::from_count) (a count).
+/// A value of this width (a sample, a coefficient, a state variable) is made from a typed value
+/// in one of four ways, so the width is chosen once and the source is visible at each crossing:
+///
+/// - [`from_unit`](Real::from_unit): a quantity such as `Hz` or `Db`.
+/// - [`from_design`](Real::from_design): a figure a design function computed in `f64` from
+///   quantities (a filter coefficient, a pole, a smoothing factor).
+/// - [`lit`](Real::lit): a numeric literal written in generic code.
+/// - [`from_count`](Real::from_count): an integer count (a frame index, a block length).
 pub trait Real:
     sealed::Sealed
     + Copy
@@ -71,7 +77,7 @@ pub trait Real:
     /// It saturates. A finite quantity narrows to a finite value and an
     /// infinite one to the nearest, both clamped to `-Self::MAX..=Self::MAX`;
     /// a NaN stays NaN. A bare `as` would turn a finite `f64` past `f32::MAX`
-    /// into an infinity, which no processor latches.
+    /// into an infinity, which would poison a recursive filter's state.
     /// The cost is one compare-and-select, paid at control rate. A `Quantity` is an `f64`
     /// value, which keeps counts and positions from crossing into data this way.
     ///
@@ -84,9 +90,11 @@ pub trait Real:
     /// ```
     #[must_use]
     fn from_unit<Q: Quantity>(q: Q) -> Self;
-    /// A design figure as data: a coefficient, a pole or a gain (`g`, `k`, a
-    /// biquad's `a2`) that a kernel's design computes in `f64` from its
-    /// quantities, crossing once inside that design function. A figure is not a
+    /// A computed figure as data: a coefficient, a pole or a gain (`g`, `k`, a
+    /// biquad's `a2`) that a design function computes in `f64` from quantities
+    /// (a cutoff and a sample rate, say), crossing to this width once at the end of
+    /// that function. Doing the design in `f64` keeps the figure accurate before it is
+    /// narrowed. A figure is not a
     /// [`Quantity`], so it does not cross with [`from_unit`](Self::from_unit); it
     /// saturates the same way: a value past this width's range clamps to
     /// `±MAX`, an infinity included, and NaN stays NaN.
@@ -101,7 +109,8 @@ pub trait Real:
     /// ```
     #[must_use]
     fn from_design(x: f64) -> Self;
-    /// A numeric literal in a generic kernel: `F::lit(0.5)`. Only a literal
+    /// A numeric literal in generic code: `F::lit(0.5)` is `0.5` at this width, where a bare
+    /// `0.5` has a fixed type. Only a literal
     /// argument; any other value crosses with [`from_unit`](Self::from_unit), a
     /// computed design figure with [`from_design`](Self::from_design), or `From`.
     ///

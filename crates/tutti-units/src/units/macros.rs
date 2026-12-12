@@ -42,6 +42,7 @@ macro_rules! unit {
         /// Writes the raw float, refusing NaN, so a state that saves also loads. An
         /// infinity is written, as the algebra keeps it.
         #[cfg(feature = "serde")]
+        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
         impl serde::Serialize for $name {
             fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 if self.0.is_nan() {
@@ -55,6 +56,7 @@ macro_rules! unit {
         /// Reads the raw float, refusing NaN: a stored quantity is a number. An
         /// infinity is kept, as the algebra keeps it.
         #[cfg(feature = "serde")]
+        #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
         impl<'de> serde::Deserialize<'de> for $name {
             fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 let raw = <$raw as serde::Deserialize>::deserialize(deserializer)?;
@@ -214,7 +216,7 @@ macro_rules! unit {
             ///
             /// # Panics
             ///
-            /// Panics if `lo > hi`, matching `f32::clamp` / `f64::clamp`.
+            /// Panics if `lo > hi`, matching the primitive's `clamp`.
             #[inline]
             #[must_use]
             pub fn clamp(self, lo: Self, hi: Self) -> Self {

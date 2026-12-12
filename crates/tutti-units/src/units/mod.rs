@@ -33,7 +33,7 @@
 //! [`SamplePosition::fract`], [`BeatDuration::rem_euclid`]) give their
 //! half-open range for every finite input, and NaN for NaN or an infinite
 //! input, where the range cannot hold. [`Radians::wrapped_signed`] is one of
-//! them, with `pi` the `f32` constant.
+//! them, with `pi` the `f64` constant.
 //!
 //! # Operators are opt-in, and every omission is deliberate
 //!
