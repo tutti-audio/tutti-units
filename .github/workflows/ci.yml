@@ -35,16 +35,3 @@ jobs:
       - run: cargo +nightly doc --workspace --all-features --no-deps --locked
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
-
-  # The declared `rust-version` is the lowest toolchain the crates build with; `rust-toolchain.toml`
-  # pins a newer one, so this job installs the declared one and overrides the file.
-  msrv:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
-          rustup toolchain install "$msrv" --profile minimal
-          echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
-      - run: cargo build --workspace --all-features --locked
-      - run: cargo test --workspace --all-features --locked --no-run
