@@ -205,34 +205,6 @@ pub struct SegmentOrigin {
     pub sample_rate: SampleRate,
 }
 
-/// One pass of a block, from [`FrameClock::passes`]: the frames
-/// `start..start + len` of the block, over which the playhead rolls linearly
-/// from `beat`, the beat on frame `start`.
-///
-/// Counts are in frames, like [`FrameClock::advance`]'s: `start` is a frame
-/// offset into the block, so it is a count of frames from the block's first.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ClockPass {
-    /// The block frame the pass starts on.
-    pub start: Samples,
-    /// Frames in the pass (at least one).
-    pub len: Samples,
-    /// The beat on `start`.
-    pub beat: Beat,
-    /// What ends the pass.
-    pub end: ClockPassEnd,
-}
-
-/// What ends a [`ClockPass`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ClockPassEnd {
-    /// A loop wrap, on the frame after the pass (the next pass's first, or,
-    /// for a block's last pass, the first frame of the block after it).
-    Wrap,
-    /// The end of the block, with no wrap on that frame.
-    Block,
-}
-
 /// A playhead kept as a frame count on a [`TimelineSegment`], with its beat
 /// derived in closed form.
 ///
@@ -381,50 +353,6 @@ impl FrameClock {
         while let Some(rolled) = self.advance_to_wrap(left, looping) {
             left = left.saturating_sub(rolled);
         }
-    }
-
-    /// The passes a block of `frames` makes under `looping`: the stretches
-    /// over which the playhead rolls linearly, cut at each loop wrap, in
-    /// order. A block with no wrap is one pass; an empty block has none. A
-    /// wrap on the first frame after the block ends its last pass
-    /// ([`ClockPassEnd::Wrap`]): the clock then stands on the wrapped beat, and
-    /// the next block has no wrap of its own to report.
-    ///
-    /// Rolls this clock as the iterator is consumed, so once it is
-    /// exhausted the clock stands where [`advance`](Self::advance) would
-    /// leave it.
-    ///
-    /// For a node that places something on a frame by the beat (a tick, an
-    /// event): it asks each pass for its frames from the pass's own first
-    /// beat, instead of assuming the beat runs on from the block's start.
-    pub fn passes(
-        &mut self,
-        frames: Samples,
-        looping: Option<LoopRange>,
-    ) -> impl Iterator<Item = ClockPass> + '_ {
-        let mut start = Samples::ZERO;
-        core::iter::from_fn(move || {
-            let left = frames.saturating_sub(start);
-            if left.is_zero() {
-                return None;
-            }
-            let beat = self.beat();
-            let wrapped = self.advance_to_wrap(left, looping);
-            let len = wrapped.unwrap_or(left);
-            let end = if wrapped.is_some() {
-                ClockPassEnd::Wrap
-            } else {
-                ClockPassEnd::Block
-            };
-            let pass = ClockPass {
-                start,
-                len,
-                beat,
-                end,
-            };
-            start += len;
-            Some(pass)
-        })
     }
 
     /// Rolls forward to the loop's next wrap, if it falls within `frames`:
@@ -771,91 +699,22 @@ mod tests {
         assert_eq!(walked.beat(), whole.beat());
     }
 
-    /// A block with no wrap is one pass from the block's beat, an empty block
-    /// has none, and a loop the block never reaches is no loop.
+    /// A wrap on the first frame after a block ends that block's roll: 4 beats
+    /// at 90 BPM is 128 000 frames, so a block of exactly that stops on the wrap
+    /// at the wrapped beat, and the next block has no wrap of its own.
     #[test]
-    fn a_block_with_no_wrap_is_one_pass() {
-        let mut c = FrameClock::new(Beat::new(1.0), Bpm::new(90.0).unwrap(), SR);
-        let passes: Vec<_> = c.passes(Samples::new(512), None).collect();
-        assert_eq!(
-            passes,
-            [ClockPass {
-                start: Samples::new(0),
-                len: Samples::new(512),
-                beat: Beat::new(1.0),
-                end: ClockPassEnd::Block
-            }]
-        );
-        assert_eq!(c.passes(Samples::new(0), None).count(), 0, "empty block");
-
-        let far = LoopRange::new(Beat::new(8.0), Beat::new(9.0));
-        let mut c = FrameClock::new(Beat::new(1.0), Bpm::new(90.0).unwrap(), SR);
-        assert_eq!(c.passes(Samples::new(512), far).count(), 1);
-    }
-
-    /// Several wraps in one block: each pass starts where the last one's
-    /// frames end, at the loop's start beat, and the lengths add up to the
-    /// block. 90 BPM at 48 kHz is 32 000 frames a beat; a loop of 0..0.1
-    /// beat (3 200 frames) in a 10 000-frame block wraps three times.
-    #[test]
-    fn several_wraps_in_a_block_are_several_passes() {
-        let region = LoopRange::new(Beat::new(0.0), Beat::new(0.1));
-        let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
-        let passes: Vec<_> = c.passes(Samples::new(10_000), region).collect();
-        let starts: Vec<_> = passes.iter().map(|p| p.start.get()).collect();
-        let lens: Vec<_> = passes.iter().map(|p| p.len.get()).collect();
-        assert_eq!(starts, [0, 3_200, 6_400, 9_600]);
-        assert_eq!(lens, [3_200, 3_200, 3_200, 400]);
-        assert!(passes.iter().all(|p| p.beat == Beat::new(0.0)));
-
-        // Entered mid-loop, the first pass starts at the entry beat.
-        let mut c = FrameClock::new(Beat::new(0.05), Bpm::new(90.0).unwrap(), SR);
-        let passes: Vec<_> = c.passes(Samples::new(5_000), region).collect();
-        assert_eq!(passes[0].beat, Beat::new(0.05));
-        assert_eq!(passes[0].len, Samples::new(1_600));
-        assert_eq!(passes[1].start, Samples::new(1_600));
-        assert_eq!(passes[1].beat, Beat::new(0.0));
-    }
-
-    /// A pass ends in a wrap when one falls on its last frame's successor,
-    /// the block's last included: 4 beats at 90 BPM is 128 000 frames, so a
-    /// block of exactly that ends on the wrap and the next has none of its
-    /// own.
-    #[test]
-    fn a_wrap_on_the_block_edge_ends_the_last_pass() {
+    fn a_wrap_on_the_block_edge_ends_the_roll_and_leaves_none_for_the_next() {
         let four = LoopRange::new(Beat::new(0.0), Beat::new(4.0));
         let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
-        let ends: Vec<_> = c
-            .passes(Samples::new(128_000), four)
-            .map(|p| p.end)
-            .collect();
-        assert_eq!(ends, [ClockPassEnd::Wrap]);
-        let next: Vec<_> = c
-            .passes(Samples::new(512), four)
-            .map(|p| (p.beat, p.end))
-            .collect();
-        assert_eq!(next, [(Beat::new(0.0), ClockPassEnd::Block)]);
+        assert_eq!(
+            c.advance_to_wrap(Samples::new(128_000), four),
+            Some(Samples::new(128_000))
+        );
+        assert_eq!(c.beat(), Beat::new(0.0));
+        assert_eq!(c.advance_to_wrap(Samples::new(512), four), None);
 
         let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
-        let ends: Vec<_> = c
-            .passes(Samples::new(128_001), four)
-            .map(|p| p.end)
-            .collect();
-        assert_eq!(ends, [ClockPassEnd::Wrap, ClockPassEnd::Block]);
-    }
-
-    /// Consuming the passes leaves the clock where `advance` leaves it, bit
-    /// for bit, and no pass is empty.
-    #[test]
-    fn passes_leave_the_clock_where_advance_does() {
-        let region = LoopRange::new(Beat::new(1.0 / 3.0), Beat::new(2.0 / 3.0));
-        let mut a = FrameClock::new(Beat::new(0.5), Bpm::new(133.0).unwrap(), SR);
-        let mut b = a;
-        let passes: Vec<_> = a.passes(Samples::new(40_001), region).collect();
-        b.advance(Samples::new(40_001), region);
-        assert_eq!(passes.iter().map(|p| p.len.get()).sum::<usize>(), 40_001);
-        assert!(passes.iter().all(|p| !p.len.is_zero()));
-        assert_eq!(a.beat(), b.beat());
+        assert_eq!(c.advance_to_wrap(Samples::new(127_999), four), None);
     }
 
     /// After N blocks at any tempo and rate, the beat equals the closed form

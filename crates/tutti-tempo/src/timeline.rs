@@ -113,26 +113,6 @@ pub fn beats_per_sample(tempo: Bpm, sample_rate: SampleRate) -> BeatDuration {
     BeatDuration::new((tempo.get() / 60.0) / sample_rate.get())
 }
 
-/// Returns a fractional frame position landed on the whole frame it is within
-/// [`FRAME_TOLERANCE`] of, if any; otherwise returns it unchanged.
-///
-/// The same rule as [`first_frame_at_or_after`], for a reader that keeps the
-/// fraction (a sampler's read position) rather than rounding to a frame. A
-/// clock's beat is its frame count in closed form, and a position derived
-/// from it back through seconds lands a hair off the whole frame it is:
-/// frame 128 at 120 BPM and 48 kHz comes out 127.99999999999. Read as
-/// "frame 127, 0.99999999999 of the way to 128", an interpolator returns
-/// frame 128 only to within an ulp, not exactly.
-#[inline]
-pub fn snap_to_whole_frame(position: f64) -> f64 {
-    let whole = libm::round(position);
-    if (position - whole).abs() < FRAME_TOLERANCE {
-        whole
-    } else {
-        position
-    }
-}
-
 /// A stretch of the timeline at one tempo: the beat at its first frame, and
 /// the tempo and rate it rolls at.
 ///
@@ -268,16 +248,6 @@ mod tests {
             beats_per_sample(Bpm::new(90.0).unwrap(), SR),
             BeatDuration::new(1.5 / 48_000.0)
         );
-    }
-
-    /// A position within the tolerance of a whole frame is that frame, from
-    /// either side; one further off, or halfway, keeps its fraction.
-    #[test]
-    fn a_position_a_hair_off_a_frame_is_that_frame() {
-        assert_eq!(snap_to_whole_frame(128.0 + 1e-10), 128.0);
-        assert_eq!(snap_to_whole_frame(128.0 - 1e-10), 128.0);
-        assert_eq!(snap_to_whole_frame(128.5), 128.5);
-        assert_eq!(snap_to_whole_frame(128.001), 128.001);
     }
 
     /// At 90 BPM / 48 kHz, frame 96 000 is beat 3 and
