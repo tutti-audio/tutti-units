@@ -26,6 +26,9 @@ extern crate alloc;
 mod param;
 mod stepped;
 
+// `Param::as_atomic` and `ParamCell`'s conversions name `atomic_float`'s type,
+// so the dependency is part of this crate's API.
+pub use atomic_float;
 pub use param::{Param, ParamCell};
 pub use stepped::Stepped;
 /// `#[derive(Stepped)]` for a fieldless enum: its steps are its variants in declaration
