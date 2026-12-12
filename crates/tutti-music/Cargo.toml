@@ -3,7 +3,7 @@ name = "tutti-music"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "Musical vocabulary for audio code: notes, note values, time signatures and meter maps, bar numbers and SMPTE timecode"
+description = "Musical vocabulary for audio code: notes, note values, time signatures and meter maps, bar numbers, chords and scales, and SMPTE timecode"
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
@@ -17,7 +17,8 @@ workspace = true
 default = []
 # Enables `Serialize`/`Deserialize` on the values a document or a wire carries:
 # `Note`, `NoteDuration`, the meter vocabulary (`TimeSignature`, `MeterChange`,
-# `MeterMap`), the timecode types (`SmpteFrameRate`, `SmpteTimecode`), with the
+# `MeterMap`), the timecode types (`SmpteFrameRate`, `SmpteTimecode`), the harmony types
+# (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), with the
 # unit newtypes they are built from.
 serde = ["dep:serde", "tutti-units/serde"]
 

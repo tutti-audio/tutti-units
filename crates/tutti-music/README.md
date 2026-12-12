@@ -4,9 +4,17 @@
 [![docs.rs](https://docs.rs/tutti-music/badge.svg)](https://docs.rs/tutti-music)
 [![license](https://img.shields.io/crates/l/tutti-music.svg)](#license)
 
-Musical vocabulary for audio code: notes, note values, time signatures and meter maps, bar numbers and SMPTE timecode, so a note, a bar and a timecode are each their own type.
+Musical vocabulary for audio code: notes, note values, time signatures and meter maps, bar numbers, harmony and SMPTE timecode, so a note, a bar, a chord and a timecode are each their own type.
 
 It builds on [`tutti-units`](https://docs.rs/tutti-units) and holds no audio: use it on its own, for example in a score editor or a sequencer that never renders. It is `no_std` with `alloc`.
+
+What is in it:
+
+- **Notes**: `Note` and `PitchClass`, twelve-tone equal temperament.
+- **Harmony**: `PitchClassSet`, twelve bits read from a root, and the `Chord`, `Scale` and `Key` (with its `Mode`) built on it.
+- **Durations**: `NoteDuration`, a note value with a plain, dotted or triplet modifier, converted to beats.
+- **Meter**: `TimeSignature`, the `MeterMap` of changes keyed by beat, and `BarNumber`.
+- **Timecode**: `SmpteFrameRate` and the `SmpteTimecode` it counts, drop-frame labels included.
 
 ## Example
 
