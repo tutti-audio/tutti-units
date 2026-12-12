@@ -1,5 +1,5 @@
 //! How the counts and the float quantities are stored in an atomic word: the
-//! [`Count`](tutti_rt_gauge::Count) of a counter and the
+//! [`Count`](tutti_rt_atomic_cell::Count) of a counter and the
 //! [`AtomicWord`](tutti_rt_atomic_cell::AtomicWord) of a gauge or a cell.
 //!
 //! A float quantity is its raw `f64`'s bits. A range-checked quantity decodes
@@ -9,8 +9,7 @@
 //! `AtomicWord` for an `Option` of a unit is not written here: the orphan rule
 //! leaves `Option<Unit>` to neither this crate nor the trait's.
 
-use tutti_rt_atomic_cell::AtomicWord;
-use tutti_rt_gauge::Count;
+use tutti_rt_atomic_cell::{AtomicWord, Count};
 
 use crate::{
     Amplitude, ArcDegrees, Azimuth, Balance, Beat, BeatDuration, BeatsPerCycle, Bipolar, BitDepth,

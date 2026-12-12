@@ -16,11 +16,11 @@
 //! ## What this crate does not own
 //!
 //! Anything that allocates, shares state between threads, renders, decodes or opens a
-//! device. Its dependencies are `libm` and `thiserror` (plus `serde` behind its feature),
-//! the derive crate `tutti-units-derive` and the two traits that say how a value is stored
-//! in an atomic word, `tutti-rt-gauge`'s `Count` and `tutti-rt-atomic-cell`'s `AtomicWord`,
-//! which the counts and the float quantities implement. It is `#![forbid(unsafe_code)]`,
-//! and nothing here uses an atomic itself. A crate that only needs `Beat` gets `Beat` and
+//! device. It is `no_std` with no `alloc`, and `#![forbid(unsafe_code)]`. Its dependencies
+//! are `libm` and `thiserror` (plus `serde` behind its feature), the derive crate
+//! `tutti-units-derive` and `tutti-rt-atomic-cell`, whose encoding traits `Count` and
+//! `AtomicWord` the counts and the float quantities implement; it holds no atomics itself.
+//! A crate that only needs `Beat` gets `Beat` and
 //! nothing else.
 //!
 //! ## Example: the measurement vocabulary
@@ -84,6 +84,7 @@
 //!   `Resyncs`, `Frame`, `Latency`, `Tail` and `Text`. Not `UnitParam`. A float
 //!   unit serializes and deserializes refusing NaN and keeping an infinity.
 #![forbid(unsafe_code)]
+#![cfg_attr(not(test), no_std)]
 #![deny(missing_docs)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 

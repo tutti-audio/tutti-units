@@ -2,8 +2,8 @@
 //! gauge and a cell keep each quantity's bits, and a range-checked quantity refuses a word
 //! outside its range.
 
-use tutti_rt_atomic_cell::{AtomicCell, AtomicWord};
-use tutti_rt_gauge::{Count, counter, gauge};
+use tutti_rt_atomic_cell::{AtomicCell, AtomicWord, Count};
+use tutti_rt_gauge::{counter, gauge};
 use tutti_units::{
     Beat, Blocks, Bpm, Calls, Chunks, Db, Hz, Losses, Messages, Pan, PlaybackRate, Recoveries,
     Resyncs, SampleRate, Samples, Seconds,
