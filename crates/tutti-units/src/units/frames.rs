@@ -32,7 +32,7 @@ use crate::Unit;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0))]
+#[unit(range(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct SampleSpan(f64);
 
 // NOT `Sub`, `Neg`, `Mul<f64>`, `Div<f64>`: each can leave the range. The

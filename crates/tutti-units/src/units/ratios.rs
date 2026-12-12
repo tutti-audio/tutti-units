@@ -25,7 +25,7 @@ use crate::Unit;
 /// ratio: dB of output per dB of input past the threshold, on either side of it).
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Serde)]
+#[unit(Ordered, Bounded, Serde, Atomic)]
 pub struct CompressionRatio(f64);
 // NOT `Additive`: 4:1 plus 4:1 is not 8:1.
 // NOT `Scalable`: doubling a ratio is not doubling anything audible —
@@ -62,7 +62,7 @@ impl CompressionRatio {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0))]
+#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0), Atomic)]
 pub struct HoldFactor(f64);
 // NOT `Additive`: two holds do not sum into a third.
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
@@ -75,7 +75,7 @@ pub struct HoldFactor(f64);
 /// into the filter's damping term.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Scalable, Serde)]
+#[unit(Ordered, Bounded, Scalable, Serde, Atomic)]
 pub struct Q(f64);
 // NOT `Additive`: two Q values do not sum into a third.
 
@@ -112,7 +112,7 @@ impl Q {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0))]
+#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Resonance(f64);
 
 impl Resonance {
@@ -123,13 +123,15 @@ impl Resonance {
 /// Pitch offset in semitones. 12 semitones = 1 octave.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde, Atomic)]
 pub struct Semitones(f64);
 
 /// Pitch offset in cents. 100 cents = 1 semitone.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde)]
+#[unit(
+    Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde, Atomic
+)]
 pub struct Cents(f64);
 
 impl Cents {
@@ -190,7 +192,7 @@ impl Cents {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0))]
+#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct CentsSpan(f64);
 
 // NOT `Additive` and NOT `Scalable`: a difference or a negative factor leaves

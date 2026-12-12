@@ -31,7 +31,7 @@ use crate::Unit;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromNormalizedError, min = 0.0, max = 1.0, neutral = 0.0))]
+#[unit(range(error = TryFromNormalizedError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Normalized(f64);
 
 impl Normalized {

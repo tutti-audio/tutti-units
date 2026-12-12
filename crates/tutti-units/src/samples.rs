@@ -64,7 +64,7 @@ use crate::Unit;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted, Saturating)]
+#[unit(Counted, Saturating, Atomic)]
 pub struct Samples(usize);
 
 impl Samples {

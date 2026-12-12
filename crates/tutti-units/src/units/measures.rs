@@ -19,7 +19,7 @@ use crate::Unit;
 /// is bipolar, and there is no such thing as negative velocity.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Serde)]
+#[unit(Ordered, Bounded, Serde, Atomic)]
 pub struct Velocity(f64);
 // NOT `Scalable`: `velocity * 0.5` reads as "half as loud", which is
 // exactly the amplitude confusion this type exists to prevent — the mapping

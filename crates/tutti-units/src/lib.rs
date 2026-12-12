@@ -104,7 +104,6 @@ mod losses;
 mod param_id;
 mod samples;
 mod tail;
-mod words;
 
 pub use counts::{Blocks, Calls, Chunks, Messages, Recoveries, Resyncs};
 pub use frame::{At, Frame, Moment};
@@ -134,8 +133,8 @@ pub use tail::Tail;
 /// One attribute, `#[unit(item, ..)]`, written once. Its items are abilities and `range(..)`.
 ///
 /// ```text
-/// #[unit(Ordered, Bounded, Affine(Dur), Serde)]          // a quantity over f64
-/// #[unit(Counted, Saturating)]                           // a count over an integer
+/// #[unit(Ordered, Bounded, Affine(Dur), Serde, Atomic)]          // a quantity over f64
+/// #[unit(Counted, Saturating, Atomic)]                           // a count over an integer
 /// #[unit(range(error = Err, what = "..", valid = |raw| expr))]   // a checked raw
 /// #[unit(range(error = Err, min = a, max = b, neutral = n))]     // a checked f64 interval
 /// #[unit(range(error = Err, bits = W))]                          // a checked unsigned integer

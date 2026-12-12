@@ -31,7 +31,7 @@ use crate::Unit;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY))]
+#[unit(range(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
 pub struct Bpm(f64);
 
 // NOT `Additive`: the difference of two tempos is not a tempo, and
@@ -162,7 +162,7 @@ impl core::fmt::Display for Bpm {
 /// audible as automation stair-stepping in a long project.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Affine(BeatDuration), Serde)]
+#[unit(Default, Ordered, Bounded, Affine(BeatDuration), Serde, Atomic)]
 pub struct Beat(f64);
 // NOT `Additive`: `Beat + Beat` has no meaning without an origin.
 // NOT `Scalable`: scaling a position depends on where zero is — scale the
@@ -241,7 +241,7 @@ impl Beat {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0))]
+#[unit(range(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
 pub struct PlaybackRate(f64);
 // NOT `Additive`: 2× plus 2× is not 4× — rates compose by multiplication.
 // NOT `Scalable`: scaling by a bare `f64` is how rate kinds get multiplied
@@ -259,7 +259,7 @@ impl PlaybackRate {
 /// the fractional part must survive sample-accurate arithmetic.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Scalable, Serde)]
+#[unit(Default, Ordered, Bounded, Additive, Scalable, Serde, Atomic)]
 pub struct SamplePosition(f64);
 // Self-closed rather than paired with a duration type: `Samples`
 // (samples.rs) is the frame-count vocabulary but is `usize`-backed, and
@@ -351,7 +351,9 @@ impl SamplePosition {
 /// precision.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Serde)]
+#[unit(
+    Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Serde, Atomic
+)]
 pub struct BeatDuration(f64);
 // `dur / dur -> f64` answers "how many of these fit", which is how a beat span
 // converts to a sample count against a per-sample span.
@@ -428,7 +430,7 @@ impl BeatDuration {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX))]
+#[unit(range(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FramesPerBeat(f64);
 // NOT `Additive` or `Scalable`: a rate between two measures composes only by
 // converting through them, which `to_frames` and `to_beats` name.
@@ -462,7 +464,7 @@ impl FramesPerBeat {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY))]
+#[unit(range(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct BeatsPerCycle(f64);
 
 impl BeatsPerCycle {

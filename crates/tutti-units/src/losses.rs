@@ -3,6 +3,8 @@
 use core::iter::Sum;
 use core::ops::{Add, AddAssign};
 
+use tutti_rt_atomic_cell::Count;
+
 /// What an event path lost, in four cumulative counts of **events**.
 ///
 /// Never frames: an audio loss stays a `Samples` (a reader's count of lost frames). Every holder of events (an event inlet, the hardware
@@ -136,6 +138,27 @@ impl AddAssign for Losses {
 impl Sum for Losses {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Self::ZERO, Add::add)
+    }
+}
+
+/// One tally per count, in field order: a counter of `Losses` keeps `lost`, `evicted`,
+/// `refused` and `late` as four words, each saturating on its own, so a port's losses
+/// are one counter. A many-writer tally of `Losses` wraps per word instead; only the
+/// counter saturates.
+impl Count for Losses {
+    type Words = [u64; 4];
+    #[inline]
+    fn to_words(self) -> [u64; 4] {
+        [self.lost, self.evicted, self.refused, self.late]
+    }
+    #[inline]
+    fn from_words([lost, evicted, refused, late]: [u64; 4]) -> Self {
+        Self {
+            lost,
+            evicted,
+            refused,
+            late,
+        }
     }
 }
 

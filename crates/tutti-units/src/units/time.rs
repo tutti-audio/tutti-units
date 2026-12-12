@@ -6,7 +6,7 @@ use crate::Unit;
 /// Frequency in Hertz. Used for filter cutoffs, LFO rates, EQ centers.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde)]
+#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde, Atomic)]
 pub struct Hz(f64);
 
 /// Time in seconds, short or long: attack/release, delay times, lookahead,
@@ -20,7 +20,9 @@ pub struct Hz(f64);
 /// (`secs.get() as f32`), where the value is a short control time.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde)]
+#[unit(
+    Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Serde, Atomic
+)]
 pub struct Seconds(f64);
 
 /// A fractional count of SMPTE timecode frames: how many labelled frames
@@ -34,7 +36,7 @@ pub struct Seconds(f64);
 /// ways back to a whole count, named for the rounding.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde, Atomic)]
 pub struct TimecodeFrames(f64);
 
 // Deliberately absent, and the omissions are load-bearing:
@@ -333,7 +335,7 @@ impl Seconds {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY))]
+#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct SampleRate(f64);
 
 impl SampleRate {

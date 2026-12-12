@@ -45,7 +45,7 @@ use crate::Unit;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0))]
+#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
 pub struct Mix(f64);
 // NOT `Scalable` / `Additive`: see the type doc. Two blends
 // summing to 1.4 is off the end of the crossfade.
@@ -77,7 +77,7 @@ impl Mix {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0))]
+#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Pan(f64);
 // NOT `Scalable`: half of a pan position is not a pan position — the
 // same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
@@ -104,7 +104,7 @@ impl Pan {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0))]
+#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Balance(f64);
 // NOT `Scalable` / `Additive`: a position on a segment, as `Pan` is; half a
 // balance is not a balance, and two do not sum.
@@ -143,7 +143,7 @@ impl Balance {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0))]
+#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0), Atomic)]
 pub struct Feedback(f64);
 
 impl Feedback {
@@ -198,7 +198,7 @@ impl Feedback {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0))]
+#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Bipolar(f64);
 
 // NOT `Additive` and NOT `Scalable`: a sum or a scaled amount can leave
@@ -214,7 +214,7 @@ impl Bipolar {}
 /// `sample * drive`, which is meaningless for a curve selector.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Ordered, Bounded, Serde)]
+#[unit(Ordered, Bounded, Serde, Atomic)]
 pub struct Drive(f64);
 // NOT `Scalable`: "twice the drive" is not twice anything — the curve's
 // response is nonlinear by construction.
@@ -235,7 +235,7 @@ impl Drive {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0))]
+#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Spread(f64);
 
 impl Spread {
@@ -261,7 +261,7 @@ impl Spread {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0))]
+#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0), Atomic)]
 pub struct StereoWidth(f64);
 
 impl StereoWidth {
@@ -285,7 +285,7 @@ impl StereoWidth {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0))]
+#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0), Atomic)]
 pub struct BitDepth(f64);
 // NOT `Additive`: two word lengths do not sum into a third; the bits a quantizer
 // keeps are chosen, not accumulated.

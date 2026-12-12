@@ -21,7 +21,7 @@
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0))]
+#[unit(range(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct Metres(f64);
 
 /// A speed in metres per second: finite and above zero. It is the speed of
@@ -41,7 +41,7 @@ pub struct Metres(f64);
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX))]
+#[unit(range(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct Speed(f64);
 
 use crate::{Seconds, Unit};

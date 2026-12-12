@@ -24,7 +24,7 @@ use crate::Unit;
 /// wrongly). Displacements are [`ArcDegrees`].
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Signed, Serde)]
+#[unit(Default, Signed, Serde, Atomic)]
 pub struct Azimuth(f64);
 // `Neg` is meaningful — mirroring a bearing across the front axis, which is how
 // a left/right flip is expressed. Everything else is a named method:
@@ -94,7 +94,7 @@ impl Azimuth {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0))]
+#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
 pub struct Elevation(f64);
 // NOT `Additive`: `Elevation + Elevation` is a position sum with no
 // origin, and it would also bypass the pole clamp. `Elevation::clamped(elevation.get() + arc.get())` is the addition.
@@ -145,7 +145,7 @@ impl Elevation {
 /// rotation scales.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde, Atomic)]
 pub struct ArcDegrees(f64);
 // Deliberately NOT `Affine(ArcDegrees)`, though the pair looks
 // exactly like `Beat`/`BeatDuration` and the ability would expand cleanly. The
@@ -181,7 +181,7 @@ pub struct ArcDegrees(f64);
 /// by; [`to_radians`](Self::to_radians) converts at the trig call.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Serde)]
+#[unit(Default, Ordered, Serde, Atomic)]
 pub struct Phase(f64);
 // NOT `Bounded`: clamping a phase is never the right answer — a phase
 // past the end of a cycle belongs at the *start* of the next one, not pinned to
@@ -262,7 +262,7 @@ impl Phase {
 /// exactly the case a sign-preserving `%` or `.fract()` wrap gets wrong.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Serde, Atomic)]
 pub struct PhaseIncrement(f64);
 // Deliberately NOT `Affine(PhaseIncrement)`, for the same reason
 // `Azimuth` declines it: the generated `+` does not wrap, and an unwrapped
@@ -378,7 +378,7 @@ impl From<PhaseIncrement> for PhaseStep {
 /// rate. It sounds like detuning, not like a bug.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(Default, Additive, Signed, Scalable, Serde)]
+#[unit(Default, Additive, Signed, Scalable, Serde, Atomic)]
 pub struct Radians(f64);
 // NOT `Ordered` / `Bounded`, for the reason `Azimuth` gives: a
 // circle has no ends, so `Radians(6.2) < Radians(0.1)` is false while the two

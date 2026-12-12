@@ -37,7 +37,7 @@ use crate::Unit;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted, Saturating)]
+#[unit(Counted, Saturating, Atomic)]
 pub struct Blocks(u64);
 
 /// A count of calls: how many calls something happened to.
@@ -45,7 +45,7 @@ pub struct Blocks(u64);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted, Saturating)]
+#[unit(Counted, Saturating, Atomic)]
 pub struct Calls(u64);
 
 /// A count of transfer chunks: how many chunks of a pipelined transfer
@@ -54,7 +54,7 @@ pub struct Calls(u64);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted)]
+#[unit(Counted, Atomic)]
 pub struct Chunks(u64);
 
 /// A count of MIDI messages: how many messages something happened to (a
@@ -63,7 +63,7 @@ pub struct Chunks(u64);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted, Saturating)]
+#[unit(Counted, Saturating, Atomic)]
 pub struct Messages(u64);
 
 /// A count of refused events a processor later wrote (a note-off sent again).
@@ -73,7 +73,7 @@ pub struct Messages(u64);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted, Saturating)]
+#[unit(Counted, Saturating, Atomic)]
 pub struct Recoveries(u64);
 
 /// A count of re-anchors: how many times a MIDI input's clock map was set
@@ -83,7 +83,7 @@ pub struct Recoveries(u64);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted)]
+#[unit(Counted, Atomic)]
 pub struct Resyncs(u64);
 
 impl Chunks {
