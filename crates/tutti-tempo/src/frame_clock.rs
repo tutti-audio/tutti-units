@@ -18,7 +18,7 @@
 //!
 //! ```
 //! use tutti_units::{Beat, Bpm, SampleRate, Samples};
-//! use tutti_music::FrameClock;
+//! use tutti_tempo::FrameClock;
 //!
 //! let mut clock = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SampleRate::new(48_000.0).unwrap());
 //! for _ in 0..1_500 {

@@ -51,14 +51,23 @@ extern crate alloc;
 
 mod beats;
 mod error;
+mod frame_clock;
 mod grid;
 mod map;
 mod point;
 mod segment;
+mod timeline;
 mod view;
 
 pub use error::{FromBeatsError, TempoError};
+pub use frame_clock::{
+    ClockPass, ClockPassEnd, FrameClock, LoopRange, LoopRangeError, SegmentOrigin,
+};
 pub use grid::{Cell, CellGrid, CellGridError};
 pub use map::{TempoMap, TempoMapBuilder};
 pub use point::{TempoPoint, Transition};
+pub use timeline::{
+    FRAME_TOLERANCE, TimelineSegment, beats_per_sample, first_frame_at_or_after,
+    snap_to_whole_frame,
+};
 pub use view::TempoView;

@@ -1,9 +1,9 @@
 use crate::error::TempoError;
+use crate::first_frame_at_or_after;
 use crate::point::{TempoPoint, Transition};
 use crate::segment::Seg;
 use alloc::vec;
 use alloc::vec::Vec;
-use tutti_music::first_frame_at_or_after;
 use tutti_units::{Beat, BeatDuration, Bpm, Frame, SampleRate, Seconds};
 
 /// An immutable tempo map.

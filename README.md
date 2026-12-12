@@ -32,12 +32,12 @@ assert!(Mix::new(1.5).is_none()); // out of range: refused, never clamped
 |---|---|
 | [`tutti-units`](crates/tutti-units) | The unit types and their algebra. `no_std`, no allocation. |
 | [`tutti-param`](crates/tutti-param) | `Param<U>`: a unit-typed value a control thread sets and audio code reads, never locking or allocating; `Stepped` for switches and modes. `no_std` with `alloc`; needs 64-bit atomics. |
-| [`tutti-music`](crates/tutti-music) | Notes, note values, time signatures and meter maps, bar numbers, loop ranges, the frame clock and SMPTE timecode. `no_std` with `alloc`. |
-| [`tutti-tempo`](crates/tutti-tempo) | `TempoMap`: beats, seconds and frames through tempo changes and ramps. `no_std` with `alloc`. |
+| [`tutti-music`](crates/tutti-music) | Notes, note values, time signatures and meter maps, bar numbers and SMPTE timecode. `no_std` with `alloc`. |
+| [`tutti-tempo`](crates/tutti-tempo) | `TempoMap`: beats, seconds and frames through tempo changes and ramps; the frame clock, the loop range and the one beat-to-frame rule. `no_std` with `alloc`. |
 | [`tutti-units-derive`](crates/tutti-units-derive) | `#[derive(Unit)]`, used through `tutti-units`. |
 | [`tutti-param-derive`](crates/tutti-param-derive) | `#[derive(Stepped)]`, used through `tutti-param`. |
 
-`tutti-param`, `tutti-music` and `tutti-tempo` depend on `tutti-units`, and `tutti-tempo` on `tutti-music`. Add the parent crates; the derive crates come with them.
+`tutti-param`, `tutti-music` and `tutti-tempo` each depend on `tutti-units` and on no other of them. Add the parent crates; the derive crates come with them.
 For code on the audio thread itself (handing values to it, counting what it drops), see the
 sibling repository [tutti-rt](https://github.com/tutti-audio/tutti-rt).
 

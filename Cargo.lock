@@ -748,7 +748,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
- "tutti-music",
  "tutti-units",
 ]
 

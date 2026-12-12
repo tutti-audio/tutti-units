@@ -3,7 +3,7 @@ name = "tutti-tempo"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "A tempo map: converts between beats, seconds and audio frames through tempo changes and ramps"
+description = "A tempo map that converts between beats, seconds and audio frames through tempo changes and ramps, and the frame clock and loop range that place beats on frames"
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
@@ -15,12 +15,12 @@ workspace = true
 
 [features]
 default = []
-# `Serialize`/`Deserialize` on `CellGrid`, read back through its refusing `TryFrom`.
-serde = ["dep:serde"]
+# `Serialize`/`Deserialize` on `CellGrid` and `LoopRange`, read back through their refusing
+# `TryFrom`, with the unit newtypes `LoopRange` is built from.
+serde = ["dep:serde", "tutti-units/serde"]
 
 [dependencies]
 tutti-units = { version = "0.1.0", path = "../tutti-units" }
-tutti-music = { version = "0.1.0", path = "../tutti-music" }
 # Pure-Rust `log1p`/`expm1`/`exp`, so a ramp's figures do not depend on the
 # platform's C math library.
 libm = "0.2.15"

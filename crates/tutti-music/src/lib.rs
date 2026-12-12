@@ -15,9 +15,6 @@
 //! - **Meter**: `TimeSignature`, the `MeterMap` timeline of changes, and the
 //!   `Meter` trait that turns a `Beat` into a bar and a beat within it. Pure
 //!   musical math, so it layers *over* a transport rather than living inside one.
-//! - **The frame clock**: `FrameClock`, the playhead as an integer frame count,
-//!   the `LoopRange` it wraps at, and the `TimelineSegment` that is the one
-//!   conversion between a frame and a beat.
 //! - **Timecode**: `SmpteFrameRate`, every rate VST3 and VST2 name, and the
 //!   `SmpteTimecode` position it counts, drop-frame labels included.
 //!
@@ -51,7 +48,7 @@
 //!
 //! - `serde`: `Serialize`/`Deserialize` on the document- and wire-carried types:
 //!   `Note`, the meter vocabulary and the timecode types, and `tutti-units`' `serde` with
-//!   them. Not `LoopRange` or `Adsr`.
+//!   them. Not `Adsr`.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
 #![deny(missing_docs)]
@@ -64,7 +61,6 @@ extern crate alloc;
 mod adsr;
 mod bars;
 mod duration;
-mod frame_clock;
 mod meter;
 mod note;
 mod play;
@@ -72,7 +68,6 @@ mod play_grid;
 #[cfg(test)]
 mod range_contract;
 mod smpte;
-mod timeline;
 
 pub use adsr::Adsr;
 pub use bars::{BarCount, BarNumber};
@@ -85,16 +80,6 @@ pub use smpte::InvalidSmpteTimecode;
 pub use smpte::{
     NotTimecodeHours, NotTimecodeMinutes, NotTimecodeSeconds, SmpteFrameRate, SmpteTimecode,
     TimecodeHours, TimecodeMinutes, TimecodeSeconds,
-};
-
-// The frame is the source of truth for time: the one frame↔beat conversion,
-// and the one rule for which frame a beat lands on.
-pub use frame_clock::{
-    ClockPass, ClockPassEnd, FrameClock, LoopRange, LoopRangeError, SegmentOrigin,
-};
-pub use timeline::{
-    FRAME_TOLERANCE, TimelineSegment, beats_per_sample, first_frame_at_or_after,
-    snap_to_whole_frame,
 };
 
 pub use meter::{

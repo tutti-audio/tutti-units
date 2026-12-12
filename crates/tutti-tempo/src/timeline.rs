@@ -82,7 +82,7 @@ pub const FRAME_TOLERANCE: f64 = 1e-6;
 /// distance is frame 0 (Rust's saturating cast), so guard the tempo first.
 ///
 /// ```
-/// use tutti_music::first_frame_at_or_after;
+/// use tutti_tempo::first_frame_at_or_after;
 ///
 /// assert_eq!(first_frame_at_or_after(3.0), 3);
 /// assert_eq!(first_frame_at_or_after(3.000_000_000_1), 3); // an ulp late
@@ -147,7 +147,7 @@ pub fn snap_to_whole_frame(position: f64) -> f64 {
 ///
 /// ```
 /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
-/// use tutti_music::TimelineSegment;
+/// use tutti_tempo::TimelineSegment;
 /// let seg = TimelineSegment::new(Frame::ZERO, Beat::new(0.0), Bpm::new(90.0).unwrap(), SampleRate::new(48_000.0).unwrap());
 /// // Exact, not 2.999999999999891: no accumulation.
 /// assert_eq!(seg.beat_at(Frame::new(96_000)), Beat::new(3.0));

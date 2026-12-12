@@ -6,7 +6,7 @@
 
 A tempo map: converts between beats, seconds and audio frames through tempo changes and ramps.
 
-It is an immutable value built from sorted tempo points, each holding its tempo until the next or ramping to it, and every query is a binary search and a few flops with no allocation. Built on [`tutti-units`](https://docs.rs/tutti-units) and [`tutti-music`](https://docs.rs/tutti-music); `no_std` with `alloc`.
+It is an immutable value built from sorted tempo points, each holding its tempo until the next or ramping to it, and every query is a binary search and a few flops with no allocation. It also holds the playhead that counts frames and derives beats (`FrameClock`, `LoopRange`) and the one rule for which frame a beat lands on. Built on [`tutti-units`](https://docs.rs/tutti-units); `no_std` with `alloc`.
 
 ## License
 
