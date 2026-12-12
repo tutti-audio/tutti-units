@@ -143,6 +143,13 @@ impl core::ops::Mul<usize> for Samples {
     }
 }
 
+impl core::ops::MulAssign<usize> for Samples {
+    #[inline]
+    fn mul_assign(&mut self, k: usize) {
+        *self = *self * k;
+    }
+}
+
 /// Splitting a span into `k` equal chunks. Truncates, like integer division.
 ///
 /// # Panics
@@ -153,6 +160,16 @@ impl core::ops::Div<usize> for Samples {
     #[inline]
     fn div(self, k: usize) -> Self {
         Samples(self.0 / k)
+    }
+}
+
+/// # Panics
+///
+/// Panics when `k` is zero.
+impl core::ops::DivAssign<usize> for Samples {
+    #[inline]
+    fn div_assign(&mut self, k: usize) {
+        *self = *self / k;
     }
 }
 
@@ -183,6 +200,16 @@ impl core::ops::Rem for Samples {
     #[inline]
     fn rem(self, rhs: Self) -> Self {
         Samples(self.0 % rhs.0)
+    }
+}
+
+/// # Panics
+///
+/// Panics when `rhs` is zero.
+impl core::ops::RemAssign for Samples {
+    #[inline]
+    fn rem_assign(&mut self, rhs: Self) {
+        *self = *self % rhs;
     }
 }
 

@@ -78,7 +78,9 @@
 //!
 //! - `serde`: `Serialize`/`Deserialize` on the unit newtypes (the range-checked ones read
 //!   back through their own check), [`Samples`], [`Resyncs`] and the other counts, [`Frame`],
-//!   [`Latency`], [`Tail`], [`Ballistics`], [`Normalized`] and [`ParamId`].
+//!   [`Latency`], [`Tail`], [`Ballistics`], [`Normalized`], [`ParamId`], [`Moment`], [`Direction`],
+//!   [`ReadPosition`] and [`LineRange`] (which reads back through [`LineRange::new`]). [`At`],
+//!   [`Losses`], [`RunningPhase`] and [`PhaseStep`] are not serialized: their docs say why.
 //!   A float unit serializes and deserializes refusing NaN and keeping an infinity.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
@@ -245,7 +247,8 @@ pub use units::{
     PhaseIncrement, PhaseStep, PlaybackRate, PlaybackRateOutOfRange, Q, Radians, ReadPosition,
     Resonance, ResonanceOutOfRange, RunningPhase, SamplePosition, SampleRate, SampleRateOutOfRange,
     SampleSpan, SampleSpanOutOfRange, Seconds, Semitones, Speed, SpeedOutOfRange, Spread,
-    SpreadOutOfRange, StereoWidth, StereoWidthOutOfRange, TimecodeFrames, Unit, Velocity,
+    SpreadOutOfRange, StereoWidth, StereoWidthOutOfRange, TimecodeFrames, TryFromBallisticsError,
+    Unit, Velocity,
 };
 
 #[cfg(doctest)]

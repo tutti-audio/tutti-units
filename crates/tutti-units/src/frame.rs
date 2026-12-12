@@ -215,6 +215,7 @@ impl AddAssign<Samples> for Frame {
 /// assert_eq!((later.frame(), later.rate()), (Frame::new(48_480), SampleRate::of(48_000.0)));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Moment {
     frame: Frame,
     rate: crate::SampleRate,
@@ -265,6 +266,10 @@ impl Moment {
 /// A time already in the past when the command reaches the audio thread is
 /// not dropped: it lands at the start of the next block and is counted as
 /// late by whoever resolves it.
+///
+/// Not serialized: an `At` is the argument of a command in flight, resolved against the
+/// transport when the command lands, so a stored one would name a moment of a run that is
+/// over. A document holds the [`Frame`] or [`Beat`] inside.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum At {
     /// An absolute position on a frame clock.

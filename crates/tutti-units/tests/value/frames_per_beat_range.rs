@@ -23,6 +23,8 @@ fn a_count_of_frames_per_beat_is_finite_and_above_zero() {
         ],
     };
     check_range_contract(&c);
+    #[cfg(feature = "serde")]
+    crate::range_contract::check_range_serde(&c);
     assert_eq!(
         FramesPerBeat::try_from(0.0),
         Err(FramesPerBeatOutOfRange(0.0))

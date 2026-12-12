@@ -33,6 +33,9 @@ use core::ops::{Add, AddAssign};
 /// assert_eq!((a + b).dropped(), 6);
 /// assert_eq!([a, b].into_iter().sum::<Losses>().total(), 10);
 /// ```
+///
+/// Not serialized: a `Losses` is a counter reading of one run, and a document holding it
+/// would carry the losses of a run that is over.
 #[non_exhaustive]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Losses {

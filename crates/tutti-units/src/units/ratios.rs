@@ -119,12 +119,12 @@ impl Resonance {
 
 unit! {
     /// Pitch offset in semitones. 12 semitones = 1 octave.
-    pub struct Semitones(f64): Unit, Ordered, Bounded, Additive, Signed, Scalable;
+    pub struct Semitones(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable;
 }
 
 unit! {
     /// Pitch offset in cents. 100 cents = 1 semitone.
-    pub struct Cents(f64): Unit, Ordered, Bounded, Additive, Signed, Scalable, Ratio;
+    pub struct Cents(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio;
 }
 
 impl Cents {

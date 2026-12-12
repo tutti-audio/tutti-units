@@ -25,7 +25,7 @@
 ///
 /// Serializes as the bare `u32` it wraps — conversion happens where a format's
 /// number enters, via [`new`](Self::new) / [`get`](Self::get).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(
     feature = "serde",
     derive(serde::Serialize, serde::Deserialize),
@@ -53,6 +53,11 @@ impl ParamId {
     /// # use tutti_units::ParamId;
     /// let params = ["a", "b"];
     /// let _ = params[ParamId::new(0)];
+    /// ```
+    /// ```compile_fail
+    /// # use tutti_units::ParamId;
+    /// // Id 0 is a real id (VST2's first parameter): there is no default to hold it by accident.
+    /// let _ = ParamId::default();
     /// ```
     /// ```compile_fail
     /// # use tutti_units::ParamId;

@@ -128,6 +128,13 @@ impl core::ops::AddAssign for SampleSpan {
     }
 }
 
+/// The span of several, from zero.
+impl core::iter::Sum for SampleSpan {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(SampleSpan::ZERO, |a, b| a + b)
+    }
+}
+
 /// How many times one span holds another, a bare number. A zero divisor gives
 /// infinity, or NaN for `0 / 0`.
 impl core::ops::Div for SampleSpan {
@@ -198,6 +205,8 @@ impl SamplePosition {
 /// position once, and a read loop takes a position as a whole frame ([`frames`](Self::frames))
 /// and a fraction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct ReadPosition(u64);
 
 impl ReadPosition {

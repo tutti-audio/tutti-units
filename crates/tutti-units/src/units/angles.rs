@@ -22,7 +22,7 @@ unit! {
     /// and no `clamp` (constraining a bearing to a range is what
     /// [`wrap`](Self::wrap) does correctly and what a saturating clamp does
     /// wrongly). Displacements are [`ArcDegrees`].
-    pub struct Azimuth(f64): Unit, Signed;
+    pub struct Azimuth(f64): Unit, Default, Signed;
 }
 // `Neg` is meaningful — mirroring a bearing across the front axis, which is how
 // a left/right flip is expressed. Everything else is a named method:
@@ -103,6 +103,7 @@ pub struct Elevation(f64);
 /// saturates), so a pair of them is one named value and not a tuple that can
 /// be written the wrong way round.
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Direction {
     /// The bearing on the horizontal circle.
     pub azimuth: Azimuth,
@@ -148,7 +149,7 @@ unit! {
     /// is, this names how far to turn. Being a displacement, it has the full
     /// algebra its positions cannot have — two rotations compose, and a
     /// rotation scales.
-    pub struct ArcDegrees(f64): Unit, Ordered, Bounded, Additive, Signed, Scalable;
+    pub struct ArcDegrees(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable;
 }
 // Deliberately NOT `Affine(ArcDegrees)`, though the pair looks
 // exactly like `Beat`/`BeatDuration` and the ability would expand cleanly. The
@@ -183,7 +184,7 @@ unit! {
     ///
     /// Turns rather than radians because that is what a shape table is indexed
     /// by; [`to_radians`](Self::to_radians) converts at the trig call.
-    pub struct Phase(f64): Unit, Ordered;
+    pub struct Phase(f64): Unit, Default, Ordered;
 }
 // NOT `Bounded`: clamping a phase is never the right answer — a phase
 // past the end of a cycle belongs at the *start* of the next one, not pinned to
@@ -270,7 +271,7 @@ unit! {
     ///
     /// Signed: a negative increment runs a modulator backwards, which is
     /// exactly the case a sign-preserving `%` or `.fract()` wrap gets wrong.
-    pub struct PhaseIncrement(f64): Unit, Ordered, Bounded, Additive, Signed, Scalable;
+    pub struct PhaseIncrement(f64): Unit, Default, Ordered, Bounded, Additive, Signed, Scalable;
 }
 // Deliberately NOT `Affine(PhaseIncrement)`, for the same reason
 // `Azimuth` declines it: the generated `+` does not wrap, and an unwrapped
@@ -298,6 +299,9 @@ impl PhaseIncrement {
 ///
 /// A [`Phase`] is a setting; [`at`](Self::at) turns one into a running phase once, and a
 /// processor reads a running phase as a float through one crossing in its own crate.
+///
+/// Not serialized: a running phase is the state of a render in progress, rebuilt from the
+/// [`Phase`] setting it was made from, which a document holds instead.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct RunningPhase(u64);
 
@@ -333,6 +337,9 @@ impl RunningPhase {
 /// A negative [`PhaseIncrement`] is its two's-complement count, so a reverse-running phase
 /// is the same wrapping add. Built once from a [`PhaseIncrement`] with `From`, then
 /// [`RunningPhase::advance`] reuses it every sample.
+///
+/// Not serialized: a step is derived from a [`PhaseIncrement`] and a rate, which a document
+/// holds instead.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PhaseStep(u64);
 
@@ -379,7 +386,7 @@ unit! {
     /// three are bare `f64` at the call site, and feeding one where another is
     /// expected is silent: the oscillator keeps running, just at the wrong
     /// rate. It sounds like detuning, not like a bug.
-    pub struct Radians(f64): Unit, Additive, Signed, Scalable;
+    pub struct Radians(f64): Unit, Default, Additive, Signed, Scalable;
 }
 // NOT `Ordered` / `Bounded`, for the reason `Azimuth` gives: a
 // circle has no ends, so `Radians(6.2) < Radians(0.1)` is false while the two

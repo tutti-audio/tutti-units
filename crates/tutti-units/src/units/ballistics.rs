@@ -89,29 +89,41 @@ impl Ballistics {
     }
 }
 
-/// The wire form of [`Ballistics`] is the pair `(attack, release)` in seconds, read back
-/// through [`Ballistics::new`], so a document cannot hold a refused time.
-#[cfg(feature = "serde")]
-#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+/// The `(attack, release)` pair in seconds: the wire form under serde, read back through
+/// [`Ballistics::new`], so a document cannot hold a refused time.
 impl From<Ballistics> for (f64, f64) {
     fn from(b: Ballistics) -> Self {
         (b.attack.get(), b.release.get())
     }
 }
 
-/// Reads an `(attack, release)` pair, as serde does.
+/// A pair of times [`Ballistics`] refuses: the attack or the release is negative, NaN or
+/// infinite. Carries the refused `(attack, release)` in seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TryFromBallisticsError(pub (f64, f64));
+
+impl core::fmt::Display for TryFromBallisticsError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "{:?} is not an attack and release that are finite and not negative",
+            self.0
+        )
+    }
+}
+
+impl core::error::Error for TryFromBallisticsError {}
+
+/// Reads an `(attack, release)` pair in seconds, as serde does.
 ///
 /// # Errors
 ///
-/// A text naming the rule when either time is negative, NaN or infinite.
-#[cfg(feature = "serde")]
-#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+/// [`TryFromBallisticsError`] when either time is negative, NaN or infinite.
 impl TryFrom<(f64, f64)> for Ballistics {
-    type Error = &'static str;
+    type Error = TryFromBallisticsError;
 
-    fn try_from((attack, release): (f64, f64)) -> Result<Self, Self::Error> {
-        Self::new(Seconds::new(attack), Seconds::new(release))
-            .ok_or("an attack and release must be finite and not negative")
+    fn try_from(pair: (f64, f64)) -> Result<Self, Self::Error> {
+        Self::new(Seconds::new(pair.0), Seconds::new(pair.1)).ok_or(TryFromBallisticsError(pair))
     }
 }
 

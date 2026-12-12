@@ -6,13 +6,13 @@
 //
 //     unit! {
 //         /// docs
-//         pub struct Db(f64): Unit, Ordered, Bounded, Additive, Signed;
+//         pub struct Db(f64): Unit, Default, Ordered, Bounded, Additive, Signed;
 //     }
 //
 // Every float quantity also gets `finite_or`.
 //
 // The struct form picks the representation from the raw type. `f64` gives a
-// float quantity: derives `Copy, Clone, Debug, PartialEq, Default`; under
+// float quantity: derives `Copy, Clone, Debug, PartialEq`; `Default` is the ability below; under
 // `serde` it serializes and deserializes as its raw, refusing NaN both ways. Any other raw type gives an integer
 // quantity: those derives plus `Eq, PartialOrd, Ord, Hash`, serde `transparent`.
 //
@@ -35,7 +35,7 @@ macro_rules! unit {
     ) => {
         $(#[$m])*
         #[repr(transparent)]
-        #[derive(Copy, Clone, Debug, PartialEq, Default)]
+        #[derive(Copy, Clone, Debug, PartialEq)]
         $v struct $name($fv $raw);
         $(unit!(@ability $ability $name, $raw $(, $arg)?);)*
 
@@ -126,6 +126,17 @@ macro_rules! unit {
         }
 
         unit!(@ability Display $name, $raw);
+    };
+
+    // `Default`, the zero of the quantity: listed only where zero is the obvious resting
+    // value, the type's identity (`Db`'s 0 dB is its `UNITY`), never where a zero is outside
+    // the documented range or a trap (a `Q`, a `Gain`).
+    (@ability Default $name:ident, $raw:ty) => {
+        impl ::core::default::Default for $name {
+            /// Zero.
+            #[inline]
+            fn default() -> Self { Self(0.0) }
+        }
     };
 
     // `Display`, as the raw number.
@@ -228,8 +239,13 @@ macro_rules! unit {
     };
 
     // A magnitude that composes with itself: `Add`, `Sub`, `AddAssign` and
-    // `SubAssign`, `T ± T -> T`.
+    // `SubAssign`, `T ± T -> T`, and `Sum` from zero.
     (@ability Additive $name:ident, $raw:ty) => {
+        impl core::iter::Sum for $name {
+            fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+                iter.fold(Self(0.0), |a, b| a + b)
+            }
+        }
         impl core::ops::Add for $name {
             type Output = Self;
             #[inline]

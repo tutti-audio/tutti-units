@@ -11,3 +11,5 @@ mod range_contract;
 mod ranged_derive;
 mod sample_rate_range;
 mod saturating;
+mod serde_values;
+mod trait_impls;

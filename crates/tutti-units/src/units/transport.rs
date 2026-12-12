@@ -160,7 +160,7 @@ unit! {
     /// `f64`-backed for the same reason as `Bpm`: an `f32` cannot resolve
     /// sub-beat detail past ~beat 16384 (its ULP exceeds 0.002 beats), which is
     /// audible as automation stair-stepping in a long project.
-    pub struct Beat(f64): Unit, Ordered, Bounded, Affine(BeatDuration);
+    pub struct Beat(f64): Unit, Default, Ordered, Bounded, Affine(BeatDuration);
 }
 // NOT `Additive`: `Beat + Beat` has no meaning without an origin.
 // NOT `Scalable`: scaling a position depends on where zero is — scale the
@@ -256,7 +256,7 @@ unit! {
     /// between two integer sample indices. `f64`-backed because sample offsets
     /// into long buffers routinely exceed `f32`'s integer-precision range and
     /// the fractional part must survive sample-accurate arithmetic.
-    pub struct SamplePosition(f64): Unit, Ordered, Bounded, Additive, Scalable;
+    pub struct SamplePosition(f64): Unit, Default, Ordered, Bounded, Additive, Scalable;
 }
 // Self-closed rather than paired with a duration type: `Samples`
 // (samples.rs) is the frame-count vocabulary but is `usize`-backed, and
@@ -422,6 +422,8 @@ impl BeatDuration {
 /// assert_eq!(FramesPerBeat::new(f64::INFINITY), None);
 /// ```
 #[repr(transparent)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Ranged)]
 #[ranged(error = FramesPerBeatOutOfRange, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX)]
 pub struct FramesPerBeat(f64);

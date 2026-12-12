@@ -89,7 +89,7 @@ pub use angles::{
     ArcDegrees, Azimuth, Direction, Elevation, ElevationOutOfRange, Phase, PhaseIncrement,
     PhaseStep, Radians, RunningPhase,
 };
-pub use ballistics::Ballistics;
+pub use ballistics::{Ballistics, TryFromBallisticsError};
 pub use distance::{Metres, MetresOutOfRange, Speed, SpeedOutOfRange};
 pub use frames::{ReadPosition, SampleSpan, SampleSpanOutOfRange};
 pub use level::{Amplitude, Db, Gain};
@@ -141,6 +141,43 @@ pub trait Quantity: Copy {
 // A conversion that needs a second input (`Seconds::to_samples` takes a `SampleRate`) or lands on
 // a bare scalar (`to_pitch_ratio`) is a named method too. The omission ledgers in the family
 // tests record each omitted conversion.
+
+/// `Default` is listed only where zero is the type's obvious resting value (`Db` 0 dB,
+/// `Seconds::ZERO`, the angles' and offsets' 0). A unit whose zero is outside its range or a
+/// trap has none, and each omission is a `compile_fail` example.
+///
+/// - `Q`, `CompressionRatio`: zero is outside the documented range.
+///
+/// ```compile_fail,E0277
+/// use tutti_units::Q;
+/// let _ = Q::default();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use tutti_units::CompressionRatio;
+/// let _ = CompressionRatio::default();
+/// ```
+///
+/// - `Amplitude`, `Gain`: zero is silence, where the identity is `UNITY`.
+///
+/// ```compile_fail,E0277
+/// use tutti_units::Amplitude;
+/// let _ = Amplitude::default();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use tutti_units::Gain;
+/// let _ = Gain::default();
+/// ```
+///
+/// - `Hz`, `Velocity`, `Drive`: no frequency, velocity or drive is the one to rest at.
+///
+/// ```compile_fail,E0277
+/// use tutti_units::Hz;
+/// let _ = Hz::default();
+/// ```
+#[cfg(doctest)]
+struct OmittedDefaults;
 
 #[cfg(test)]
 mod tests;

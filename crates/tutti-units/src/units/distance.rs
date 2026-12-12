@@ -107,6 +107,13 @@ impl core::ops::AddAssign for Metres {
     }
 }
 
+/// The distance of several, from zero.
+impl core::iter::Sum for Metres {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Metres::ZERO, |a, b| a + b)
+    }
+}
+
 /// The ratio of two distances, a bare number: the `1 / r` of a gain.
 impl core::ops::Div for Metres {
     type Output = f64;

@@ -1,6 +1,6 @@
 //! [`Param<U>`](Param) and [`ParamCell`].
 //!
-//! `Param<U>` wraps an `Arc` of an atomic float with a `PhantomData<U>` marker, so
+//! `Param<U>` wraps an `Arc` of an atomic float with a `PhantomData<fn() -> U>` marker, so
 //! different units are distinct types at compile time, at zero runtime cost over a bare
 //! `Arc<AtomicF64>`: every continuous unit's raw is `f64`. `SampleRate` is not modulated at
 //! audio rate: construct it directly, don't wrap it in `Param`.
@@ -91,7 +91,7 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// ```
 pub struct Param<U: Unit> {
     inner: Arc<AtomicF64>,
-    _unit: PhantomData<U>,
+    _unit: PhantomData<fn() -> U>,
 }
 
 impl<U: Unit> Param<U> {

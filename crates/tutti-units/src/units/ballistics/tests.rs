@@ -75,6 +75,21 @@ fn a_negative_or_non_finite_time_is_refused() {
     );
 }
 
+/// The `TryFrom` of a pair accepts what `new` accepts, and its error names the refused pair in
+/// lowercase text and is a `core::error::Error`.
+#[test]
+fn try_from_a_pair_refuses_what_new_refuses_and_names_it() {
+    assert_eq!(Ballistics::try_from((0.01, 0.1)), Ok(pair(0.01, 0.1)));
+    let refused = Ballistics::try_from((-1.0, 0.1)).unwrap_err();
+    assert_eq!(refused, TryFromBallisticsError((-1.0, 0.1)));
+    assert_eq!(
+        refused.to_string(),
+        "(-1.0, 0.1) is not an attack and release that are finite and not negative"
+    );
+    let _: &dyn core::error::Error = &refused;
+    assert_eq!(<(f64, f64)>::from(pair(0.01, 0.1)), (0.01, 0.1));
+}
+
 /// A document holds only a valid pair: a refused time fails to deserialize.
 #[cfg(feature = "serde")]
 #[test]

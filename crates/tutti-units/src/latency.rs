@@ -102,9 +102,24 @@ impl core::ops::Add for Latency {
     }
 }
 
+impl core::ops::AddAssign for Latency {
+    #[inline]
+    fn add_assign(&mut self, rhs: Self) {
+        self.0 += rhs.0;
+    }
+}
+
+/// The latency of a cascade, from zero.
+impl core::iter::Sum for Latency {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Latency::ZERO, |a, b| a + b)
+    }
+}
+
+/// The frame count, as `Samples` prints it.
 impl core::fmt::Display for Latency {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{} frames latency", self.0)
+        core::fmt::Display::fmt(&self.0, f)
     }
 }
 

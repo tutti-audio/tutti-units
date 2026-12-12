@@ -4,7 +4,7 @@ use super::*;
 
 unit! {
     /// Amplitude in decibels. Used for thresholds, gains, makeup, ceilings.
-    pub struct Db(f64): Unit, Ordered, Bounded, Additive, Signed;
+    pub struct Db(f64): Unit, Default, Ordered, Bounded, Additive, Signed;
 }
 // dB is logarithmic, so cascaded gain stages ADD — unlike `Beat + Beat`, this
 // is meaningful. `Neg` inverts a gain (cut <-> boost).
@@ -75,6 +75,29 @@ unit! {
 // NOT `Additive`: cascading two gain stages MULTIPLIES them. Summing
 // amplitudes is what mixing two signals does, and that is the signals' job,
 // not the gains'.
+
+/// Amplitudes in series multiply: cascading two gain stages.
+impl core::ops::Mul for Amplitude {
+    type Output = Amplitude;
+    #[inline]
+    fn mul(self, rhs: Amplitude) -> Amplitude {
+        Amplitude(self.0 * rhs.0)
+    }
+}
+
+impl core::ops::MulAssign for Amplitude {
+    #[inline]
+    fn mul_assign(&mut self, rhs: Amplitude) {
+        self.0 *= rhs.0;
+    }
+}
+
+/// The amplitude of a cascade, from unity.
+impl core::iter::Product for Amplitude {
+    fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Amplitude::UNITY, |a, b| a * b)
+    }
+}
 
 impl Amplitude {
     /// Silence.
@@ -174,6 +197,13 @@ impl core::ops::MulAssign for Gain {
     #[inline]
     fn mul_assign(&mut self, rhs: Gain) {
         self.0 *= rhs.0;
+    }
+}
+
+/// The gain of a cascade, from unity.
+impl core::iter::Product for Gain {
+    fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Gain(1.0), |a, b| a * b)
     }
 }
 

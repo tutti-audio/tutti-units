@@ -14,6 +14,27 @@ pub struct LineRange<U> {
     hi: U,
 }
 
+/// Reads `(lo, hi)` through [`LineRange::new`], so a document cannot hold a range it refuses.
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl<'de, U: Quantity + serde::Deserialize<'de>> serde::Deserialize<'de> for LineRange<U> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (lo, hi) = <(U, U) as serde::Deserialize>::deserialize(deserializer)?;
+        Self::new(lo, hi).ok_or_else(|| {
+            serde::de::Error::custom("a line range has neither end NaN and its lo at most its hi")
+        })
+    }
+}
+
+/// Writes the pair `(lo, hi)`.
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl<U: serde::Serialize> serde::Serialize for LineRange<U> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (&self.lo, &self.hi).serialize(serializer)
+    }
+}
+
 impl<U: Quantity> LineRange<U> {
     /// `lo..=hi`, or `None` when either end is NaN or `lo` exceeds `hi`.
     ///
