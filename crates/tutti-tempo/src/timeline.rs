@@ -3,9 +3,9 @@
 //!
 //! # The frame is the source of truth
 //!
-//! A playhead that *accumulates* its beat — `beat += beats_per_sample`, per
-//! frame or per block — drifts: at 90 BPM and 48 kHz one frame is 1/32 000
-//! of a beat, which binary cannot represent, and after 1 500 chunks of 64
+//! A playhead that *accumulates* its beat — adds one frame's span of beats
+//! ([`FramesPerBeat::to_beats`](tutti_units::FramesPerBeat::to_beats)`(1.0)`) per frame or per block — drifts: at 90 BPM and
+//! 48 kHz one frame is 1/32 000 of a beat, which binary cannot represent, and after 1 500 chunks of 64
 //! frames the sum reads `2.999999999999891` where frame 96 000 is exactly
 //! beat 3. A reader deciding "has the playhead reached beat 3?" then answers
 //! a chunk late, or a frame early, depending on which way the error went.
@@ -77,7 +77,7 @@ pub const FRAME_TOLERANCE: f64 = 1e-6;
 ///
 /// `frames_ahead` is a distance already converted to frames — a
 /// [`TimelineSegment`] does that ([`TimelineSegment::frame_of`]); a reader
-/// holding only a beat span and a per-frame beat span divides them. A NaN
+/// holding only a beat span takes [`FramesPerBeat::to_frames`](tutti_units::FramesPerBeat::to_frames). A NaN
 /// distance is frame 0 (Rust's saturating cast), so guard the tempo first.
 ///
 /// ```
@@ -90,26 +90,6 @@ pub const FRAME_TOLERANCE: f64 = 1e-6;
 #[inline]
 pub fn first_frame_at_or_after(frames_ahead: f64) -> i64 {
     libm::ceil(frames_ahead - FRAME_TOLERANCE) as i64
-}
-
-/// Musical time covered by one audio sample at `tempo` and `sample_rate`.
-///
-/// The per-frame rate a reader needs to place a beat inside a block
-/// (the MIDI clock, automation sampling): a beat span divided
-/// by it is a frame distance, which the one placement rule
-/// ([`first_frame_at_or_after`]) turns
-/// into a frame, its tolerance absorbing the rate's rounding.
-///
-/// **No clock steps by it.** A playhead that adds this per frame or per block
-/// drifts off the frames (at 90 BPM / 48 kHz it reads `2.999999999999891` on
-/// frame 96 000, which is beat 3): the clocks count frames and derive the
-/// beat in closed form ([`TimelineSegment`]).
-///
-/// One spelling, `(tempo / 60) / sample_rate`, so every reader that divides
-/// by it divides by the same `f64`.
-#[inline]
-pub fn beats_per_sample(tempo: Bpm, sample_rate: SampleRate) -> BeatDuration {
-    BeatDuration::new((tempo.get() / 60.0) / sample_rate.get())
 }
 
 /// A stretch of the timeline at one tempo: the beat at its first frame, and

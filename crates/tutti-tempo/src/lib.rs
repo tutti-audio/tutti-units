@@ -76,5 +76,5 @@ pub use frame_clock::{FrameClock, SegmentOrigin};
 pub use grid::{CellGrid, TempoCell, TryFromCellGridError};
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};
-pub use timeline::{FRAME_TOLERANCE, TimelineSegment, beats_per_sample, first_frame_at_or_after};
+pub use timeline::{FRAME_TOLERANCE, TimelineSegment, first_frame_at_or_after};
 pub use view::TempoView;

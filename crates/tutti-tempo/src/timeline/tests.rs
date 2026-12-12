@@ -2,18 +2,19 @@ use super::*;
 
 const SR: SampleRate = SampleRate::new(48_000.0).unwrap();
 
-/// `(tempo / 60) / sample_rate`: 120 BPM at 48 kHz is exactly 1/24 000
-/// beat per sample, and 90 BPM at 48 kHz is 1/32 000.
+/// One frame's span of beats is `tempo / (60 * rate)`: 120 BPM at 48 kHz is exactly 1/24 000
+/// beat per frame, and 90 BPM at 48 kHz is 1/32 000.
 #[test]
-fn beats_per_sample_is_tempo_over_sixty_over_rate() {
-    assert_eq!(
-        beats_per_sample(Bpm::new(120.0).unwrap(), SR),
-        BeatDuration::new(2.0 / 48_000.0)
-    );
-    assert_eq!(
-        beats_per_sample(Bpm::new(90.0).unwrap(), SR),
-        BeatDuration::new(1.5 / 48_000.0)
-    );
+fn one_frames_beats_are_tempo_over_sixty_over_rate() {
+    let one_frame = |bpm: f64| {
+        Bpm::new(bpm)
+            .unwrap()
+            .to_frames_per_beat(SR)
+            .unwrap()
+            .to_beats(1.0)
+    };
+    assert_eq!(one_frame(120.0), BeatDuration::new(2.0 / 48_000.0));
+    assert_eq!(one_frame(90.0), BeatDuration::new(1.5 / 48_000.0));
 }
 
 /// At 90 BPM / 48 kHz, frame 96 000 is beat 3 and

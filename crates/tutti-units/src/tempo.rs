@@ -238,15 +238,14 @@ pub struct BeatDuration(f64);
 impl BeatDuration {
     /// This span in seconds at `tempo`.
     ///
-    /// For *duration* readouts — a clip length, a UI-facing time display. It is
-    /// deliberately **not** the conversion the per-sample transport path uses:
-    /// the transport's `beats_per_sample` computes
-    /// `(tempo / 60) / sample_rate`, the one spelling every reader placing a
-    /// beat in a block divides by (the two groupings round differently, and
-    /// readers must agree). Routing those sites through this method would
+    /// For *duration* readouts — a clip length, a time display. It is
+    /// deliberately **not** the conversion between beats and frames:
+    /// that is [`FramesPerBeat`] (`rate * 60 / tempo`, from
+    /// [`Bpm::to_frames_per_beat`]), the one spelling every reader placing a beat in
+    /// a block multiplies or divides by (the two groupings round differently,
+    /// and readers must agree). Routing those sites through this method would
     /// silently re-associate the arithmetic. Two conversions, two call sites,
-    /// on purpose. (No clock steps by either: a playhead is a frame count,
-    /// the transport's `TimelineSegment`.)
+    /// on purpose.
     #[inline]
     #[must_use]
     pub fn to_seconds(self, tempo: Bpm) -> Seconds {
@@ -323,7 +322,8 @@ impl FramesPerBeat {
     }
 
     /// The beats `frames` span, `frames` over this: the inverse of
-    /// [`to_frames`](Self::to_frames), over the same bare count of frames.
+    /// [`to_frames`](Self::to_frames), over the same bare count of frames. `to_beats(1.0)` is
+    /// one frame's span of beats.
     #[inline]
     #[must_use]
     pub fn to_beats(self, frames: f64) -> BeatDuration {

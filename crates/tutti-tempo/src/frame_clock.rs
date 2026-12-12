@@ -3,7 +3,7 @@
 //! clock that counts frames with it reads the same beats.
 //!
 //! The frame is the source of truth. A clock that adds
-//! `beats_per_sample` to its beat, per frame or per block, drifts: at 90 BPM
+//! one frame's span of beats to its beat, per frame or per block, drifts: at 90 BPM
 //! and 48 kHz frame 96 000 is exactly beat 3, and the sum reads
 //! `2.999999999999891` after 1 500 chunks of 64 frames. A clip placed at
 //! beat 3 then enters a chunk late, and a MIDI note at beat 1 a frame early.
