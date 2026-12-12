@@ -3,7 +3,7 @@
 #![cfg(feature = "serde")]
 
 use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-use tutti_tempo::{CellGrid, CellGridError};
+use tutti_tempo::{CellGrid, TryFromCellGridError};
 
 #[test]
 fn a_grid_is_never_zero() {
@@ -15,6 +15,6 @@ fn a_grid_is_never_zero() {
     };
     check_range_contract(&c);
     check_range_serde(&c);
-    assert_eq!(CellGrid::try_from(0), Err(CellGridError(0)));
-    assert!(CellGridError(0).to_string().contains('0'));
+    assert_eq!(CellGrid::try_from(0), Err(TryFromCellGridError(0)));
+    assert!(TryFromCellGridError(0).to_string().contains('0'));
 }

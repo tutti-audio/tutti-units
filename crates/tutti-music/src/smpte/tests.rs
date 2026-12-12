@@ -80,13 +80,13 @@ fn each_rate_has_the_ratio_labels_and_drop_rule_of_its_spec_figure() {
         assert_eq!(rate.frames_per_day(), per_day, "{rate:?}");
         assert_eq!(
             SmpteTimecode::from_frame_count(per_day, rate),
-            SmpteTimecode::origin(rate),
+            SmpteTimecode::zero(rate),
             "{rate:?}: a day's frames wrap to the origin"
         );
         assert_eq!(rate.ratio(), ratio, "{rate:?}");
         assert_eq!(rate.labels_per_second(), labels, "{rate:?}");
         assert_eq!(rate.is_drop_frame(), drop, "{rate:?}");
-        assert_eq!(rate.frames_at(rate.frame_period()).round(), 1, "{rate:?}");
+        assert_eq!(rate.to_frames(rate.frame_period()).round(), 1, "{rate:?}");
     }
     assert_eq!(Fps24.frame_period(), Seconds::new(1.0 / 24.0));
     assert_eq!(Fps2997Df.frame_period(), Seconds::new(1001.0 / 30_000.0));
@@ -218,7 +218,7 @@ fn a_timecode_round_trips_its_bits_and_a_word_no_position_writes_reads_none() {
     for (rate, _, labels, _, per_day, _) in RATES {
         let last = u8::try_from(labels).unwrap() - 1;
         let edges = [
-            SmpteTimecode::origin(rate),
+            SmpteTimecode::zero(rate),
             timecode(23, 59, 59, last, rate).unwrap(),
             timecode(0, 1, 0, 2, rate).unwrap(),
             SmpteTimecode::from_frame_count(per_day - 1, rate),
@@ -231,7 +231,7 @@ fn a_timecode_round_trips_its_bits_and_a_word_no_position_writes_reads_none() {
             );
         }
     }
-    let origin = SmpteTimecode::origin(Fps24).to_bits();
+    let origin = SmpteTimecode::zero(Fps24).to_bits();
     let past_rates = u32::try_from(SmpteFrameRate::ALL.len()).unwrap() << 25;
     assert_eq!(SmpteTimecode::from_bits(origin | past_rates), None);
     assert_eq!(SmpteTimecode::from_bits(origin | 24), None, "hour 24");
@@ -307,12 +307,12 @@ mod persisted {
             let json = serde_json::to_value(at).unwrap();
             assert_eq!(serde_json::from_value::<SmpteTimecode>(json).unwrap(), at);
 
-            let mut json = serde_json::to_value(SmpteTimecode::origin(rate)).unwrap();
+            let mut json = serde_json::to_value(SmpteTimecode::zero(rate)).unwrap();
             json["frames"] = (last + 1).into();
             let refused = serde_json::from_value::<SmpteTimecode>(json).unwrap_err();
             assert!(refused.to_string().contains("out of range"), "{refused}");
         }
-        let mut json = serde_json::to_value(SmpteTimecode::origin(Fps30)).unwrap();
+        let mut json = serde_json::to_value(SmpteTimecode::zero(Fps30)).unwrap();
         json["hours"] = 24.into();
         assert!(serde_json::from_value::<SmpteTimecode>(json).is_err());
     }

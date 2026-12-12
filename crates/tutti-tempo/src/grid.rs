@@ -1,7 +1,7 @@
 use crate::TimelineSegment;
 use tutti_units::{Beat, Bpm, Frame, SampleRate};
 
-/// The length in frames of a [`Cell`]: how often a ramp's tempo is re-seated.
+/// The length in frames of a [`TempoCell`]: how often a ramp's tempo is re-seated.
 ///
 /// Never zero. [`new`](Self::new) refuses 0.
 /// A caller picks one value and keeps it, so a ramp lands on the same frames at
@@ -18,7 +18,7 @@ pub struct CellGrid(u64);
 /// A [`CellGrid`] of zero frames was asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("a cell grid is at least one frame, not {0}")]
-pub struct CellGridError(pub u64);
+pub struct TryFromCellGridError(pub u64);
 
 impl CellGrid {
     /// The grid of `frames` frames, or `None` for 0.
@@ -39,10 +39,10 @@ impl CellGrid {
 }
 
 impl TryFrom<u64> for CellGrid {
-    type Error = CellGridError;
+    type Error = TryFromCellGridError;
 
-    fn try_from(frames: u64) -> Result<Self, CellGridError> {
-        Self::new(frames).ok_or(CellGridError(frames))
+    fn try_from(frames: u64) -> Result<Self, TryFromCellGridError> {
+        Self::new(frames).ok_or(TryFromCellGridError(frames))
     }
 }
 
@@ -61,7 +61,7 @@ impl From<CellGrid> for u64 {
 /// restarts on a tempo change restarts once per cell for as long as the ramp
 /// lasts.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Cell {
+pub struct TempoCell {
     /// First frame of the cell.
     pub start: Frame,
     /// First frame of the next cell.
@@ -72,7 +72,7 @@ pub struct Cell {
     pub tempo: Bpm,
 }
 
-impl Cell {
+impl TempoCell {
     /// The beat on `frame` by the cell's constant tempo. Meant for `frame` in
     /// `start..=end`; outside it the line continues.
     #[must_use]

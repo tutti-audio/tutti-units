@@ -20,7 +20,7 @@
 //!
 //! let pos = map.bar_at(Beat::new(9.0));
 //! assert_eq!(pos.bar, BarNumber::new(3));
-//! assert_eq!(pos.beat, BeatsPerBar::new(3).unwrap()); // third eighth note of the bar
+//! assert_eq!(pos.beat_in_bar, BeatsPerBar::new(3).unwrap()); // third eighth note of the bar
 //! assert_eq!(map.at(Beat::new(9.0)).bar_length(), BeatDuration::new(3.5));
 //! assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
 //! ```
@@ -52,25 +52,28 @@ use tutti_units::{Beat, BeatDuration};
 /// are both plausible-looking and only one is what you meant.
 ///
 /// Also serves as the 1-based ordinal of a beat *within* a bar
-/// ([`BarPosition::beat`]) — the same `1..=MAX` domain, so comparing a position's
+/// ([`BarPosition::beat_in_bar`]) — the same `1..=MAX` domain, so comparing a position's
 /// beat against its signature's count is type-checked.
 ///
 /// The raw is the count itself: `new`, `clamped`, `TryFrom<u32>` and serde
-/// all take a `u32` in `1..=`[`MAX_BEATS_PER_BAR`].
+/// all take a `u32` in `1..=`[`BeatsPerBar::MAX`].
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "u32", into = "u32"))]
 pub struct BeatsPerBar(u32);
 
-/// Largest [`BeatsPerBar`] a signature may name.
-///
-/// Bounded because the ruler and the metronome both loop over the beats in a bar;
-/// an absurd numerator from a malformed document is refused, not looped over.
-pub const MAX_BEATS_PER_BAR: u32 = 64;
+const MAX_BEATS_PER_BAR: u32 = 64;
 
 impl BeatsPerBar {
-    /// A numerator, if it is in `1..=`[`MAX_BEATS_PER_BAR`].
+    /// The largest numerator a signature may name: 64.
+    ///
+    /// Bounded because a ruler and a metronome both loop over the beats in a
+    /// bar; an absurd numerator from a malformed document is refused, not looped
+    /// over.
+    pub const MAX: Self = Self(MAX_BEATS_PER_BAR);
+
+    /// A numerator, if it is in `1..=`[`BeatsPerBar::MAX`].
     ///
     /// Zero would make [`TimeSignature::bar_length`] zero and every downstream
     /// `bar_at` divide by it.
@@ -85,14 +88,13 @@ impl BeatsPerBar {
     }
 
     /// The nearest legal numerator: `0` becomes 1 and anything above
-    /// [`MAX_BEATS_PER_BAR`] becomes that.
+    /// [`BeatsPerBar::MAX`] becomes that.
     ///
     /// For a value computed to be in range (the beat index within a bar) where
     /// a panic on the audio thread is worse than a wrong beat. A document or
     /// ABI value that should be refused goes through [`new`](Self::new).
     #[inline]
-    #[must_use]
-    pub const fn clamped(beats: u32) -> Self {
+    const fn clamped(beats: u32) -> Self {
         Self(if beats == 0 {
             1
         } else if beats > MAX_BEATS_PER_BAR {
@@ -102,7 +104,7 @@ impl BeatsPerBar {
         })
     }
 
-    /// Returns the numerator, in `1..=MAX_BEATS_PER_BAR`.
+    /// Returns the numerator, in `1..=64`.
     #[inline]
     #[must_use]
     pub const fn get(self) -> u32 {
@@ -111,18 +113,18 @@ impl BeatsPerBar {
 }
 
 impl TryFrom<u32> for BeatsPerBar {
-    type Error = InvalidBeatsPerBar;
+    type Error = TryFromBeatsPerBarError;
 
     #[inline]
-    fn try_from(beats: u32) -> Result<Self, InvalidBeatsPerBar> {
-        Self::new(beats).ok_or(InvalidBeatsPerBar(beats))
+    fn try_from(beats: u32) -> Result<Self, TryFromBeatsPerBarError> {
+        Self::new(beats).ok_or(TryFromBeatsPerBarError(beats))
     }
 }
 
-/// A numerator outside `1..=`[`MAX_BEATS_PER_BAR`] (see [`BeatsPerBar::new`]).
+/// A numerator outside `1..=`[`BeatsPerBar::MAX`] (see [`BeatsPerBar::new`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("beats per bar must be in 1..={}, got {}", MAX_BEATS_PER_BAR, .0)]
-pub struct InvalidBeatsPerBar(pub u32);
+pub struct TryFromBeatsPerBarError(pub u32);
 
 impl Default for BeatsPerBar {
     fn default() -> Self {
@@ -153,12 +155,14 @@ impl core::fmt::Display for BeatsPerBar {
 #[cfg_attr(feature = "serde", serde(try_from = "u32", into = "u32"))]
 pub struct NoteValue(u32);
 
-/// The smallest denominator a signature may name: 1, a whole note.
-pub const MIN_NOTE_VALUE: u32 = 1;
-/// The largest denominator a signature may name: 64, a sixty-fourth note.
-pub const MAX_NOTE_VALUE: u32 = 64;
+const MAX_NOTE_VALUE: u32 = 64;
 
 impl NoteValue {
+    /// The smallest denominator a signature may name: 1, a whole note.
+    pub const MIN: Self = Self::WHOLE;
+    /// The largest denominator a signature may name: 64, a sixty-fourth note.
+    pub const MAX: Self = Self(MAX_NOTE_VALUE);
+
     /// A whole note — `x/1`.
     pub const WHOLE: Self = Self(1);
     /// A half note — `x/2`.
@@ -171,7 +175,7 @@ impl NoteValue {
     pub const SIXTEENTH: Self = Self(16);
 
     /// A denominator, if it is a power of two in
-    /// [`MIN_NOTE_VALUE`]`..=`[`MAX_NOTE_VALUE`].
+    /// [`NoteValue::MIN`]`..=`[`NoteValue::MAX`].
     #[inline]
     #[must_use]
     pub const fn new(value: u32) -> Option<Self> {
@@ -212,19 +216,19 @@ impl NoteValue {
 }
 
 impl TryFrom<u32> for NoteValue {
-    type Error = InvalidNoteValue;
+    type Error = TryFromNoteValueError;
 
     #[inline]
-    fn try_from(value: u32) -> Result<Self, InvalidNoteValue> {
-        Self::new(value).ok_or(InvalidNoteValue(value))
+    fn try_from(value: u32) -> Result<Self, TryFromNoteValueError> {
+        Self::new(value).ok_or(TryFromNoteValueError(value))
     }
 }
 
-/// A denominator that is not a power of two in `1..=`[`MAX_NOTE_VALUE`] (see
+/// A denominator that is not a power of two in `1..=`[`NoteValue::MAX`] (see
 /// [`NoteValue::new`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("a note value is a power of two from 1 to {}, got {}", MAX_NOTE_VALUE, .0)]
-pub struct InvalidNoteValue(pub u32);
+pub struct TryFromNoteValueError(pub u32);
 
 impl Default for NoteValue {
     fn default() -> Self {
@@ -244,8 +248,8 @@ impl core::fmt::Display for NoteValue {
 /// The plugin ABIs each want a different width: CLAP takes `u16`, VST2 and VST3
 /// take `i32`. Every value is at most 64, so each width holds it, and the
 /// conversion lives beside the type rather than being spelled (and mis-cast) at
-/// each boundary. There is no conversion the other way: a foreign number is
-/// checked through `TryFrom<u32>`.
+/// each boundary. `u32` is the raw itself, which serde reads. There is no
+/// conversion the other way: a foreign number is checked through `TryFrom<u32>`.
 macro_rules! signature_conversions {
     ($($t:ty),*) => {$(
         impl From<BeatsPerBar> for $t {
@@ -263,7 +267,7 @@ macro_rules! signature_conversions {
     )*};
 }
 
-signature_conversions!(u8, u16, u32, i32, i64, usize);
+signature_conversions!(u16, u32, i32);
 
 /// A musical time signature, e.g. 4/4 or 7/8.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
@@ -353,7 +357,7 @@ pub struct BarPosition {
     /// Which bar, 1-based.
     pub bar: BarNumber,
     /// Which notated beat within the bar, 1-based — `1..=signature.beats_per_bar()`.
-    pub beat: BeatsPerBar,
+    pub beat_in_bar: BeatsPerBar,
     /// Timeline position of this bar's downbeat.
     pub bar_start: Beat,
     /// How far past the current notated beat's onset, in quarter notes.
@@ -371,7 +375,7 @@ impl BarPosition {
     #[inline]
     #[must_use]
     pub fn is_downbeat(&self) -> bool {
-        self.beat.get() == 1 && self.fraction.get().abs() < DOWNBEAT_EPSILON
+        self.beat_in_bar.get() == 1 && self.fraction.get().abs() < DOWNBEAT_EPSILON
     }
 
     /// The timeline position of the onset of the notated beat this position
@@ -379,7 +383,7 @@ impl BarPosition {
     #[inline]
     #[must_use]
     pub fn beat_onset(&self) -> Beat {
-        self.bar_start + self.signature.beat_length() * (self.beat.get() - 1) as f64
+        self.bar_start + self.signature.beat_length() * (self.beat_in_bar.get() - 1) as f64
     }
 
     /// The length of a notated beat under the signature in force here, in
@@ -484,7 +488,7 @@ fn bar_position_within(
 
     BarPosition {
         bar: origin_bar + BarCount::new(bars),
-        beat: BeatsPerBar::clamped(beat_index as u32 + 1),
+        beat_in_bar: BeatsPerBar::clamped(beat_index as u32 + 1),
         bar_start,
         fraction,
         signature,
@@ -839,7 +843,7 @@ mod tests {
         for tiny in [1e-20, 1e-17, 1e-16] {
             let p = sig.bar_at(Beat::new(-tiny));
             assert_eq!(p.bar, BarNumber::new(0), "{tiny:e}");
-            assert_eq!(p.beat, BeatsPerBar::new(4).unwrap(), "{tiny:e}");
+            assert_eq!(p.beat_in_bar, BeatsPerBar::new(4).unwrap(), "{tiny:e}");
             assert!(
                 p.fraction >= BeatDuration::new(0.0) && p.fraction < sig.beat_length(),
                 "{tiny:e}: {:?}",
@@ -849,7 +853,7 @@ mod tests {
         // The same just before a later bar line, and in a compound meter.
         let p = seven_eight().bar_at(Beat::new(3.5 - 1e-15));
         assert_eq!(
-            (p.bar, p.beat),
+            (p.bar, p.beat_in_bar),
             (BarNumber::new(1), BeatsPerBar::new(7).unwrap())
         );
         assert!(p.fraction < seven_eight().beat_length());
@@ -865,7 +869,7 @@ mod tests {
         let sig = TimeSignature::default();
         let p = sig.bar_at(Beat::new(-5e-324));
         assert_eq!(p.bar, BarNumber::new(0));
-        assert_eq!(p.beat, BeatsPerBar::new(4).unwrap());
+        assert_eq!(p.beat_in_bar, BeatsPerBar::new(4).unwrap());
         assert!(p.fraction >= BeatDuration::new(0.0) && p.fraction < sig.beat_length());
     }
 
@@ -975,16 +979,16 @@ mod tests {
         let at = |b: f64| m.bar_at(Beat::new(b));
 
         assert_eq!(at(0.0).bar, BarNumber::new(1));
-        assert_eq!(at(0.0).beat, BeatsPerBar::new(1).unwrap());
+        assert_eq!(at(0.0).beat_in_bar, BeatsPerBar::new(1).unwrap());
         assert!(at(0.0).is_downbeat());
 
         assert_eq!(at(2.5).bar, BarNumber::new(1));
-        assert_eq!(at(2.5).beat, BeatsPerBar::new(3).unwrap());
+        assert_eq!(at(2.5).beat_in_bar, BeatsPerBar::new(3).unwrap());
         assert_eq!(at(2.5).fraction, BeatDuration::new(0.5));
         assert!(!at(2.5).is_downbeat());
 
         assert_eq!(at(4.0).bar, BarNumber::new(2));
-        assert_eq!(at(4.0).beat, BeatsPerBar::new(1).unwrap());
+        assert_eq!(at(4.0).beat_in_bar, BeatsPerBar::new(1).unwrap());
         assert!(at(4.0).is_downbeat());
     }
 
@@ -994,7 +998,10 @@ mod tests {
         let m = seven_eight();
         assert_eq!(m.bar_at(Beat::new(0.0)).bar, BarNumber::new(1));
         assert_eq!(m.bar_at(Beat::new(3.0)).bar, BarNumber::new(1));
-        assert_eq!(m.bar_at(Beat::new(3.0)).beat, BeatsPerBar::new(7).unwrap());
+        assert_eq!(
+            m.bar_at(Beat::new(3.0)).beat_in_bar,
+            BeatsPerBar::new(7).unwrap()
+        );
         // The second bar starts at 3.5 quarters, not at 7.
         assert_eq!(m.bar_at(Beat::new(3.5)).bar, BarNumber::new(2));
         assert!(m.bar_at(Beat::new(3.5)).is_downbeat());
@@ -1006,9 +1013,15 @@ mod tests {
         // of bar 0 — NOT bar 0 beat -1, which is what truncating division gives.
         let m = TimeSignature::default();
         assert_eq!(m.bar_at(Beat::new(-1.0)).bar, BarNumber::new(0));
-        assert_eq!(m.bar_at(Beat::new(-1.0)).beat, BeatsPerBar::new(4).unwrap());
+        assert_eq!(
+            m.bar_at(Beat::new(-1.0)).beat_in_bar,
+            BeatsPerBar::new(4).unwrap()
+        );
         assert_eq!(m.bar_at(Beat::new(-4.0)).bar, BarNumber::new(0));
-        assert_eq!(m.bar_at(Beat::new(-4.0)).beat, BeatsPerBar::new(1).unwrap());
+        assert_eq!(
+            m.bar_at(Beat::new(-4.0)).beat_in_bar,
+            BeatsPerBar::new(1).unwrap()
+        );
         assert!(m.bar_at(Beat::new(-4.0)).is_downbeat());
         assert_eq!(m.bar_at(Beat::new(-5.0)).bar, BarNumber::new(-1));
     }
@@ -1372,17 +1385,16 @@ mod tests {
     fn abi_conversions_check_foreign_input() {
         // A bare `as u16` on an i32 at the CLAP boundary turns -1 into 65535.
         assert!(u32::try_from(-1i32).is_err());
-        assert_eq!(BeatsPerBar::try_from(0u32), Err(InvalidBeatsPerBar(0)));
+        assert_eq!(BeatsPerBar::try_from(0u32), Err(TryFromBeatsPerBarError(0)));
         assert_eq!(
             BeatsPerBar::try_from(i32::MAX as u32),
-            Err(InvalidBeatsPerBar(i32::MAX as u32))
+            Err(TryFromBeatsPerBarError(i32::MAX as u32))
         );
-        assert_eq!(NoteValue::try_from(0u32), Err(InvalidNoteValue(0)));
-        assert_eq!(NoteValue::try_from(6u32), Err(InvalidNoteValue(6)));
-        // And the widths the three plugin ABIs actually want.
+        assert_eq!(NoteValue::try_from(0u32), Err(TryFromNoteValueError(0)));
+        assert_eq!(NoteValue::try_from(6u32), Err(TryFromNoteValueError(6)));
+        // And the widths the plugin ABIs want: CLAP takes u16, VST2 and VST3 i32.
         assert_eq!(u16::from(BeatsPerBar::new(7).unwrap()), 7u16);
         assert_eq!(i32::from(NoteValue::EIGHTH), 8i32);
-        assert_eq!(i32::from(BarNumber::new(3)), 3i32);
     }
 
     #[test]

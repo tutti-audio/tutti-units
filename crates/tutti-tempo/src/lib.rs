@@ -22,7 +22,7 @@
 //! # Ramps as constant-tempo cells
 //!
 //! A reader that can only follow a constant tempo per stretch of frames takes the
-//! map as [`Cell`]s on one fixed frame grid ([`CellGrid`]), cut also at the
+//! map as [`TempoCell`]s on one fixed frame grid ([`CellGrid`]), cut also at the
 //! frame of every point ([`TempoView::next_change`]). [`TempoView::chord_cell`] is a
 //! pure function of the map, the rate, the absolute frame and the grid, so how a caller
 //! splits time into blocks cannot change a cell: the same ramp lands on the same
@@ -58,8 +58,8 @@ mod timeline;
 mod view;
 
 pub use error::TempoError;
-pub use frame_clock::{FrameClock, LoopRange, LoopRangeError, SegmentOrigin};
-pub use grid::{Cell, CellGrid, CellGridError};
+pub use frame_clock::{FrameClock, LoopRange, SegmentOrigin, TryFromLoopRangeError};
+pub use grid::{CellGrid, TempoCell, TryFromCellGridError};
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};
 pub use timeline::{FRAME_TOLERANCE, TimelineSegment, beats_per_sample, first_frame_at_or_after};

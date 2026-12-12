@@ -39,7 +39,7 @@
 //! neither.
 
 use tutti_units::Frame;
-use tutti_units::{Beat, BeatDuration, Bpm, FramesPerBeat, SampleRate};
+use tutti_units::{Beat, BeatDuration, Bpm, SampleRate};
 
 /// How far past a frame a beat may fall, in frames, and still land on it.
 ///
@@ -164,14 +164,6 @@ impl TimelineSegment {
         }
     }
 
-    /// Returns the frames per beat, when the count is finite (`None`
-    /// otherwise: the segment does not move, as at a tempo too slow for an
-    /// `f64` count of frames).
-    #[inline]
-    pub fn frames_per_beat(&self) -> Option<FramesPerBeat> {
-        self.tempo.to_frames_per_beat(self.sample_rate)
-    }
-
     /// Returns the beat at `frame`, in closed form: `origin_beat + n × tempo /
     /// (60 × rate)` for the `n` frames from the origin (negative before it).
     ///
@@ -179,7 +171,7 @@ impl TimelineSegment {
     /// and bit-identical for the same segment and frame however the caller
     /// got there (frame by frame or a block at a time).
     #[inline]
-    pub fn beat_at(&self, frame: Frame) -> Beat {
+    pub fn beat_at(self, frame: Frame) -> Beat {
         let n = match frame.checked_samples_since(self.origin_frame) {
             Some(d) => d.get() as f64,
             // Before the origin (or a distance past `usize`): signed, in
@@ -193,15 +185,13 @@ impl TimelineSegment {
     /// Returns the frame on which playback along this segment reaches `beat`:
     /// the first frame at or after it ([`first_frame_at_or_after`]).
     ///
-    /// `None` when the segment does not move ([`frames_per_beat`] is `None`),
-    /// or when that frame would be before [`Frame::ZERO`] on the owner's
+    /// `None` when the segment does not move
+    /// ([`Bpm::to_frames_per_beat`] is `None`), or when that frame would be before [`Frame::ZERO`] on the owner's
     /// clock. A frame before [`origin_frame`](Self::origin_frame) is
     /// returned as it is: the segment extrapolates backwards, and whether a
     /// point behind the playhead counts is the caller's rule.
-    ///
-    /// [`frames_per_beat`]: Self::frames_per_beat
     #[inline]
-    pub fn frame_of(&self, beat: Beat) -> Option<Frame> {
+    pub fn frame_of(self, beat: Beat) -> Option<Frame> {
         let k = self.offset_of(beat)?;
         let at = i128::from(self.origin_frame.get()) + i128::from(k);
         u64::try_from(at).ok().map(Frame::new)
@@ -213,7 +203,7 @@ impl TimelineSegment {
     ///
     /// `false` when the segment does not move.
     #[inline]
-    pub fn reached_by(&self, frame: Frame, beat: Beat) -> bool {
+    pub fn reached_by(self, frame: Frame, beat: Beat) -> bool {
         let Some(k) = self.offset_of(beat) else {
             return false;
         };
@@ -222,8 +212,8 @@ impl TimelineSegment {
 
     /// Frames from the origin to `beat`'s frame, signed.
     #[inline]
-    fn offset_of(&self, beat: Beat) -> Option<i64> {
-        let fpb = self.frames_per_beat()?;
+    fn offset_of(self, beat: Beat) -> Option<i64> {
+        let fpb = self.tempo.to_frames_per_beat(self.sample_rate)?;
         Some(first_frame_at_or_after(
             fpb.to_frames(beat - self.origin_beat),
         ))

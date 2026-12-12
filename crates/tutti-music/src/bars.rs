@@ -14,7 +14,7 @@ use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 ///
 /// A position, not a count: `BarNumber + BarNumber` has no meaning without an origin, exactly as
 /// `Beat + Beat` does not. Subtracting two gives a [`BarCount`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
 pub struct BarNumber(i64);
@@ -189,7 +189,7 @@ impl Mul<BarCount> for i64 {
 
 // A bar number is built from an `i64` with `new` and read with `get`. The plugin ABIs that
 // carry bar numbers as `i32` get the impls below: a widening the ABI hands over by
-// construction, and its narrowing back.
+// construction, and its narrowing back, which refuses a bar outside `i32`.
 impl From<i32> for BarNumber {
     #[inline]
     fn from(n: i32) -> Self {
@@ -197,10 +197,12 @@ impl From<i32> for BarNumber {
     }
 }
 
-impl From<BarNumber> for i32 {
+impl TryFrom<BarNumber> for i32 {
+    type Error = core::num::TryFromIntError;
+
     #[inline]
-    fn from(b: BarNumber) -> Self {
-        b.0 as i32
+    fn try_from(b: BarNumber) -> Result<Self, Self::Error> {
+        i32::try_from(b.0)
     }
 }
 
@@ -242,11 +244,18 @@ mod tests {
         assert_eq!(4 * n, BarCount::new(12));
     }
 
-    /// The `i32` of a plugin ABI widens losslessly and reads back.
+    /// The `i32` of a plugin ABI widens losslessly and reads back; a bar outside
+    /// `i32` is refused, not truncated.
     #[test]
     fn a_bar_number_crosses_the_i32_abi() {
         assert_eq!(BarNumber::from(-3), BarNumber::new(-3));
-        assert_eq!(i32::from(BarNumber::new(12)), 12);
+        assert_eq!(i32::try_from(BarNumber::new(12)), Ok(12));
+        for n in [i64::from(i32::MIN), i64::from(i32::MAX)] {
+            assert_eq!(i64::from(i32::try_from(BarNumber::new(n)).unwrap()), n);
+        }
+        for n in [i64::from(i32::MAX) + 1, i64::from(i32::MIN) - 1, i64::MAX] {
+            assert!(i32::try_from(BarNumber::new(n)).is_err(), "{n}");
+        }
     }
 
     /// A bar number prints as the number a musician reads.

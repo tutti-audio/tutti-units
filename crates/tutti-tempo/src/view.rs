@@ -1,4 +1,4 @@
-use crate::grid::{Cell, CellGrid};
+use crate::grid::{CellGrid, TempoCell};
 use crate::map::{Cursor, TempoMap};
 use crate::segment::Law;
 use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
@@ -161,7 +161,7 @@ impl<'a> TempoView<'a> {
 
     /// The cell holding `frame`.
     ///
-    /// Cell boundaries are the multiples of `grid` and the frames where the
+    /// TempoCell boundaries are the multiples of `grid` and the frames where the
     /// map's points start ([`next_change`](Self::next_change)); a cell never
     /// crosses either. After a point the cells go back to the same absolute
     /// multiples: a cell that starts on a point ends on the next multiple, not
@@ -185,7 +185,7 @@ impl<'a> TempoView<'a> {
     /// that shrinks with the square of `grid` (about 0.04 frames for 60 to 240
     /// BPM over 8 beats at 128).
     #[must_use]
-    pub fn chord_cell(&mut self, frame: Frame, grid: CellGrid) -> Cell {
+    pub fn chord_cell(&mut self, frame: Frame, grid: CellGrid) -> TempoCell {
         let rate = self.rate;
         let (seg, cut, next_cut) = self.map.by_frame(frame, rate, &mut self.hint);
         let on_grid = frame.get() / grid.get() * grid.get();
@@ -206,7 +206,7 @@ impl<'a> TempoView<'a> {
                 Bpm::new(chord).unwrap_or(bpm0)
             }
         };
-        Cell {
+        TempoCell {
             start: Frame::new(start),
             end: Frame::new(end),
             beat: Beat::new(b0),

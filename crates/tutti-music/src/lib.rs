@@ -39,7 +39,7 @@
 //! // In 4/4, beat 8.0 of the timeline opens the third bar.
 //! let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(8.0));
 //! assert_eq!(pos.bar, BarNumber::new(3));
-//! assert_eq!(pos.beat, BeatsPerBar::new(1).unwrap());
+//! assert_eq!(pos.beat_in_bar, BeatsPerBar::new(1).unwrap());
 //! ```
 //!
 //! ## Features
@@ -72,13 +72,13 @@ pub use bars::{BarCount, BarNumber};
 pub use duration::{NoteDuration, NoteModifier};
 pub use note::{Note, PitchClass};
 #[cfg(feature = "serde")]
-pub use smpte::InvalidSmpteTimecode;
+pub use smpte::TryFromSmpteTimecodeError;
 pub use smpte::{
-    NotTimecodeHours, NotTimecodeMinutes, NotTimecodeSeconds, SmpteFrameRate, SmpteTimecode,
-    TimecodeHours, TimecodeMinutes, TimecodeSeconds,
+    SmpteFrameRate, SmpteTimecode, TimecodeHours, TimecodeMinutes, TimecodeSeconds,
+    TryFromTimecodeHoursError, TryFromTimecodeMinutesError, TryFromTimecodeSecondsError,
 };
 
 pub use meter::{
-    BarPosition, BeatsPerBar, InvalidBeatsPerBar, InvalidNoteValue, MAX_BEATS_PER_BAR,
-    MAX_NOTE_VALUE, MIN_NOTE_VALUE, MeterChange, MeterMap, NoteValue, TimeSignature,
+    BarPosition, BeatsPerBar, MeterChange, MeterMap, NoteValue, TimeSignature,
+    TryFromBeatsPerBarError, TryFromNoteValueError,
 };

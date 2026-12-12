@@ -2,7 +2,7 @@
 
 use crate::common::{R, Rng, pt};
 use std::collections::BTreeMap;
-use tutti_tempo::{Cell, CellGrid, TempoMap, Transition};
+use tutti_tempo::{CellGrid, TempoCell, TempoMap, Transition};
 use tutti_units::{Beat, Bpm, Frame};
 
 /// A ramp, a step that falls between two frames (its beat is not a frame
@@ -20,7 +20,12 @@ fn mixed() -> TempoMap {
 
 /// Walks `blocks` (frame counts, cycled) over `0..end` the way a render would,
 /// asking for every cell each block touches. Returns the cells by start frame.
-fn cells_seen(map: &TempoMap, grid: CellGrid, end: u64, blocks: &[u64]) -> BTreeMap<u64, Cell> {
+fn cells_seen(
+    map: &TempoMap,
+    grid: CellGrid,
+    end: u64,
+    blocks: &[u64],
+) -> BTreeMap<u64, TempoCell> {
     let mut seen = BTreeMap::new();
     let (mut at, mut i) = (0, 0);
     while at < end {
@@ -78,7 +83,7 @@ fn cells_do_not_depend_on_the_block_layout() {
         cuts.iter().any(|c| c % grid.get() != 0),
         "a step off the grid: {cuts:?}"
     );
-    let all: Vec<&Cell> = reference.values().collect();
+    let all: Vec<&TempoCell> = reference.values().collect();
     for pair in all.windows(2) {
         assert_eq!(pair[0].end, pair[1].start, "cells tile");
     }
@@ -355,7 +360,7 @@ fn cells_over_sub_frame_segments_stay_inside_the_map() {
         grid: CellGrid,
         frames: u64,
         what: &str,
-    ) -> Vec<Cell> {
+    ) -> Vec<TempoCell> {
         let (lo, hi) = map.points().iter().fold((f64::MAX, 0.0f64), |(lo, hi), p| {
             (lo.min(p.tempo.get()), hi.max(p.tempo.get()))
         });

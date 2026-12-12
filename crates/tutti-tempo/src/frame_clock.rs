@@ -36,15 +36,10 @@ use tutti_units::{Frame, Samples};
 /// and correctly ordered.
 ///
 /// The check lives in the constructor ([`TryFrom<Range<Beat>>`], which names
-/// the reason a region is refused as a [`LoopRangeError`]; [`new`](Self::new)
+/// the reason a region is refused as a [`TryFromLoopRangeError`]; [`new`](Self::new)
 /// is the same check as an `Option`), so a consumer holding one of these needs
 /// no `end > start` guard of its own, and `wrap` relies on exactly that.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(
-    feature = "serde",
-    serde(try_from = "(Beat, Beat)", into = "(Beat, Beat)")
-)]
 pub struct LoopRange {
     start: Beat,
     end: Beat,
@@ -52,7 +47,7 @@ pub struct LoopRange {
 
 /// Why a [`LoopRange`] was refused. A beat is the raw the region was given.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
-pub enum LoopRangeError {
+pub enum TryFromLoopRangeError {
     /// A bound is NaN or infinite.
     #[error("a loop's bounds must be finite beats, not {}..{}", .start.get(), .end.get())]
     NotFinite {
@@ -78,60 +73,67 @@ pub enum LoopRangeError {
 }
 
 impl TryFrom<core::ops::Range<Beat>> for LoopRange {
-    type Error = LoopRangeError;
+    type Error = TryFromLoopRangeError;
 
-    fn try_from(range: core::ops::Range<Beat>) -> Result<Self, LoopRangeError> {
+    fn try_from(range: core::ops::Range<Beat>) -> Result<Self, TryFromLoopRangeError> {
         let (start, end) = (range.start, range.end);
         if !(start.get().is_finite() && end.get().is_finite()) {
-            Err(LoopRangeError::NotFinite { start, end })
+            Err(TryFromLoopRangeError::NotFinite { start, end })
         } else if end == start {
-            Err(LoopRangeError::Empty { at: start })
+            Err(TryFromLoopRangeError::Empty { at: start })
         } else if end < start {
-            Err(LoopRangeError::Reversed { start, end })
+            Err(TryFromLoopRangeError::Reversed { start, end })
         } else {
             Ok(Self { start, end })
         }
     }
 }
 
-impl TryFrom<(Beat, Beat)> for LoopRange {
-    type Error = LoopRangeError;
+#[cfg(feature = "serde")]
+mod loop_range_serde {
+    use super::LoopRange;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+    use tutti_units::Beat;
 
-    /// The same check as [`TryFrom<Range<Beat>>`], over a `(start, end)` pair.
-    fn try_from((start, end): (Beat, Beat)) -> Result<Self, LoopRangeError> {
-        Self::try_from(start..end)
+    /// A region crosses as its `(start, end)` pair and is read back through
+    /// `TryFrom<Range<Beat>>`, so a document cannot name a region the type refuses.
+    impl Serialize for LoopRange {
+        fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            (self.start, self.end).serialize(s)
+        }
     }
-}
 
-impl From<LoopRange> for (Beat, Beat) {
-    fn from(range: LoopRange) -> (Beat, Beat) {
-        (range.start, range.end)
+    impl<'de> Deserialize<'de> for LoopRange {
+        fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            let (start, end) = <(Beat, Beat)>::deserialize(d)?;
+            Self::try_from(start..end).map_err(D::Error::custom)
+        }
     }
 }
 
 impl LoopRange {
     /// Creates a region, or returns `None` if it is not finite, empty or
     /// inverted. [`TryFrom<Range<Beat>>`] is the same check with the reason.
-    pub fn new(start: impl Into<Beat>, end: impl Into<Beat>) -> Option<Self> {
-        Self::try_from(start.into()..end.into()).ok()
+    pub fn new(start: Beat, end: Beat) -> Option<Self> {
+        Self::try_from(start..end).ok()
     }
 
     /// Returns the first beat of the region, inclusive.
     #[inline]
-    pub fn start(&self) -> Beat {
+    pub fn start(self) -> Beat {
         self.start
     }
 
     /// Returns the end of the region, exclusive.
     #[inline]
-    pub fn end(&self) -> Beat {
+    pub fn end(self) -> Beat {
         self.end
     }
 
     /// Returns the length in beats; always positive, by construction.
     #[inline]
     #[must_use]
-    pub fn len(&self) -> BeatDuration {
+    pub fn length(self) -> BeatDuration {
         self.end - self.start
     }
 
@@ -140,7 +142,7 @@ impl LoopRange {
     /// The end beat is *not* contained: it is the first beat of the next pass.
     #[inline]
     #[must_use]
-    pub fn contains(&self, beat: Beat) -> bool {
+    pub fn contains(self, beat: Beat) -> bool {
         beat >= self.start && beat < self.end
     }
 
@@ -155,7 +157,7 @@ impl LoopRange {
     /// (a playhead at or past the loop end is not looping, and a block walks with
     /// [`FrameClock`]), so the two agree.
     #[inline]
-    pub fn advance(&self, from: Beat, to: Beat) -> Beat {
+    pub fn advance(self, from: Beat, to: Beat) -> Beat {
         if from < self.end { self.wrap(to) } else { to }
     }
 
@@ -163,14 +165,14 @@ impl LoopRange {
     ///
     /// A beat below the end is returned unchanged.
     ///
-    /// The remainder needs no zero guard because `len()` is positive by
+    /// The remainder needs no zero guard because `length()` is positive by
     /// construction.
     #[inline]
-    pub fn wrap(&self, beat: Beat) -> Beat {
+    pub fn wrap(self, beat: Beat) -> Beat {
         if beat < self.end {
             return beat;
         }
-        let wrapped = self.start + (beat - self.start).rem_euclid(self.len());
+        let wrapped = self.start + (beat - self.start).rem_euclid(self.length());
         // `start + rem` can round up to `end` when `rem` is within an ulp of
         // the length (a sub-frame loop makes that common). `end` is outside
         // the region, and a clock parked on it would read the loop as armed
@@ -249,26 +251,26 @@ impl FrameClock {
 
     /// Returns the beat, in closed form from the segment's origin.
     #[inline]
-    pub fn beat(&self) -> Beat {
+    pub fn beat(self) -> Beat {
         self.segment.beat_at(self.at)
     }
 
     /// Returns the tempo the beat moves at.
     #[inline]
-    pub fn tempo(&self) -> Bpm {
+    pub fn tempo(self) -> Bpm {
         self.segment.tempo
     }
 
     /// Returns the rate frames are counted at.
     #[inline]
-    pub fn sample_rate(&self) -> SampleRate {
+    pub fn sample_rate(self) -> SampleRate {
         self.segment.sample_rate
     }
 
     /// Returns where the beat is counted from, for a transport snapshot: the
     /// segment's origin beat, the frames rolled since it, and the rate they
     /// are counted at.
-    pub fn origin(&self) -> SegmentOrigin {
+    pub fn origin(self) -> SegmentOrigin {
         SegmentOrigin {
             beat: self.segment.origin_beat,
             // `at` never falls behind the origin: every restart puts the
@@ -279,7 +281,7 @@ impl FrameClock {
     }
 
     /// Jumps to `beat`, starting a new segment at this frame.
-    pub fn seat(&mut self, beat: Beat) {
+    pub fn seek(&mut self, beat: Beat) {
         self.restart(beat);
     }
 
@@ -303,7 +305,7 @@ impl FrameClock {
     }
 
     /// Returns which stretch of straight-line time the beat is on: a count that
-    /// moves on at every discontinuity — a [`seat`](Self::seat) (a seek,
+    /// moves on at every discontinuity — a [`seek`](Self::seek) (a seek,
     /// even to the beat already there), a tempo or rate change that starts
     /// a segment, a loop wrap inside [`advance`](Self::advance), and a
     /// [`mark_play_start`](Self::mark_play_start) — and at nothing else.
@@ -318,7 +320,7 @@ impl FrameClock {
     /// [`origin`](Self::origin) starts again at 0 and derives the same
     /// beats.
     #[inline]
-    pub fn generation(&self) -> u64 {
+    pub fn generation(self) -> u64 {
         self.generation
     }
 
@@ -374,7 +376,11 @@ impl FrameClock {
     ) -> Option<Samples> {
         let (from, target) = (self.at, self.at + frames);
         if let Some(region) = looping
-            && self.segment.frames_per_beat().is_some()
+            && self
+                .segment
+                .tempo
+                .to_frames_per_beat(self.segment.sample_rate)
+                .is_some()
             && self.beat() < region.end()
             && let Some(wrap) = self.wrap_frame(region.end(), target)
         {
@@ -410,7 +416,10 @@ impl FrameClock {
         } else {
             return Some(next);
         }
-        let fpb = self.segment.frames_per_beat()?;
+        let fpb = self
+            .segment
+            .tempo
+            .to_frames_per_beat(self.segment.sample_rate)?;
         let ahead = libm::ceil(fpb.to_frames(end - self.beat()));
         // Saturating: a far end is past `limit` anyway.
         let mut f = Frame::new(self.at.get().saturating_add(ahead.max(1.0) as u64)).max(next);
@@ -438,33 +447,28 @@ mod tests {
         assert_eq!(serde_json::from_str::<LoopRange>(&json).unwrap(), range);
     }
 
-    /// A pair that is not a region is refused with the reason, through the
-    /// pair's `TryFrom` and through deserialize alike: reversed, empty, and a
-    /// NaN bound.
+    /// A pair that is not a region is refused on the wire: reversed, empty, a
+    /// NaN bound (as `null`), and a pair of the wrong length.
     #[cfg(feature = "serde")]
     #[test]
     fn a_pair_that_is_not_a_region_is_refused_on_the_wire() {
-        assert_eq!(
-            LoopRange::try_from((Beat::new(6.0), Beat::new(2.0))),
-            Err(LoopRangeError::Reversed {
-                start: Beat::new(6.0),
-                end: Beat::new(2.0)
-            })
-        );
-        assert_eq!(
-            LoopRange::try_from((Beat::new(3.0), Beat::new(3.0))),
-            Err(LoopRangeError::Empty { at: Beat::new(3.0) })
-        );
-        assert!(matches!(
-            LoopRange::try_from((Beat::new(f64::NAN), Beat::new(3.0))),
-            Err(LoopRangeError::NotFinite { .. })
-        ));
-        for refused in ["[6.0,2.0]", "[3.0,3.0]", "[null,3.0]"] {
+        for refused in [
+            "[6.0,2.0]",
+            "[3.0,3.0]",
+            "[null,3.0]",
+            "[1.0]",
+            "[1.0,2.0,3.0]",
+        ] {
             assert!(
                 serde_json::from_str::<LoopRange>(refused).is_err(),
                 "{refused} must not deserialize"
             );
         }
+        let reversed = serde_json::from_str::<LoopRange>("[6.0,2.0]").unwrap_err();
+        assert!(
+            reversed.to_string().contains("after its start"),
+            "{reversed}"
+        );
     }
 
     const SR: SampleRate = SampleRate::new(48_000.0).unwrap();
@@ -478,11 +482,11 @@ mod tests {
         let (a, b) = (Beat::new(2.0), Beat::new(6.0));
         assert_eq!(
             LoopRange::try_from(b..a),
-            Err(LoopRangeError::Reversed { start: b, end: a })
+            Err(TryFromLoopRangeError::Reversed { start: b, end: a })
         );
         assert_eq!(
             LoopRange::try_from(a..a),
-            Err(LoopRangeError::Empty { at: a })
+            Err(TryFromLoopRangeError::Empty { at: a })
         );
         for (start, end) in [
             (Beat::new(f64::NAN), b),
@@ -493,7 +497,7 @@ mod tests {
             assert!(
                 matches!(
                     LoopRange::try_from(start..end),
-                    Err(LoopRangeError::NotFinite { .. })
+                    Err(TryFromLoopRangeError::NotFinite { .. })
                 ),
                 "{start:?}..{end:?}"
             );
@@ -507,7 +511,7 @@ mod tests {
             );
         }
         assert!(
-            LoopRangeError::Reversed { start: b, end: a }
+            TryFromLoopRangeError::Reversed { start: b, end: a }
                 .to_string()
                 .contains("after its start")
         );
@@ -620,8 +624,8 @@ mod tests {
                         block.set_tempo(Bpm::new(tempo * 1.5).unwrap());
                     }
                     if i == 40 {
-                        one.seat(Beat::new(0.3));
-                        block.seat(Beat::new(0.3));
+                        one.seek(Beat::new(0.3));
+                        block.seek(Beat::new(0.3));
                     }
                     for _ in 0..*n {
                         one.advance(Samples::new(1), looping);
@@ -828,7 +832,7 @@ mod tests {
         assert_eq!(g(&c), 0, "rolling, and unchanged settings, are one line");
 
         let at = c.beat();
-        c.seat(at);
+        c.seek(at);
         assert_eq!(c.beat(), at, "the same beat...");
         assert_eq!(g(&c), 1, "...on a new segment");
 

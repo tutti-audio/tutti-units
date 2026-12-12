@@ -125,6 +125,13 @@ impl PitchClass {
     }
 }
 
+impl core::fmt::Display for PitchClass {
+    /// The sharp spelling, as [`sharp_name`](Self::sharp_name).
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(self.sharp_name())
+    }
+}
+
 /// A note: a pitch class in a numbered octave.
 ///
 /// Octaves use scientific pitch notation, where middle C is C4 and A4 is
@@ -133,7 +140,7 @@ impl PitchClass {
 ///
 ///
 /// Ordered by pitch: by octave, then by class within it, which is the order of
-/// [`semitones_from_c0`](Self::semitones_from_c0). The fields stay in the order
+/// [`semitones_above_c0`](Self::semitones_above_c0). The fields stay in the order
 /// `(class, octave)`, so a derived serde writes the same document and the same
 /// positional bytes; the order is written by hand and does not follow them.
 ///
@@ -170,6 +177,9 @@ impl Ord for Note {
 }
 
 impl Note {
+    /// Concert A's frequency: A4 = 440 Hz, the one tuning constant this module carries.
+    pub const A4_HZ: Hz = Hz::new(440.0);
+
     /// Concert A — 440 Hz by definition.
     pub const A4: Note = Note {
         class: PitchClass::A,
@@ -209,14 +219,14 @@ impl Note {
     /// octaves.
     #[inline]
     #[must_use]
-    pub const fn semitones_from_c0(self) -> i32 {
+    pub const fn semitones_above_c0(self) -> i32 {
         self.octave as i32 * 12 + self.class.semitones_above_c() as i32
     }
 
     /// Returns the note `semitones` above C0 (below it when negative).
     #[inline]
     #[must_use]
-    pub fn from_semitones_from_c0(semitones: i32) -> Self {
+    pub fn from_semitones_above_c0(semitones: i32) -> Self {
         // `rem_euclid`, not `%`: a negative index must wrap into the octave
         // below rather than reflecting to a negative pitch class.
         Self {
@@ -231,7 +241,7 @@ impl Note {
     #[must_use]
     pub fn interval_to(self, other: Note) -> Semitones {
         Semitones::new(f64::from(
-            other.semitones_from_c0() - self.semitones_from_c0(),
+            other.semitones_above_c0() - self.semitones_above_c0(),
         ))
     }
 
@@ -242,7 +252,7 @@ impl Note {
     #[inline]
     #[must_use]
     pub fn transpose(self, by: Semitones) -> Self {
-        Self::from_semitones_from_c0(self.semitones_from_c0() + by.get() as i32)
+        Self::from_semitones_above_c0(self.semitones_above_c0() + by.get() as i32)
     }
 
     /// Returns the frequency in A440 twelve-tone equal temperament.
@@ -252,7 +262,7 @@ impl Note {
     #[inline]
     #[must_use]
     pub fn frequency(self) -> Hz {
-        let steps = f64::from(self.semitones_from_c0() - Self::A4.semitones_from_c0());
+        let steps = f64::from(self.semitones_above_c0() - Self::A4.semitones_above_c0());
         Self::A4_HZ * Semitones::new(steps).to_pitch_ratio()
     }
 
@@ -269,14 +279,8 @@ impl Note {
         let ratio = FrequencyRatio::new(freq.get() / Self::A4_HZ.get())?;
         let steps = Semitones::from_pitch_ratio(ratio);
         let nearest = libm::round(steps.get());
-        let note = Self::from_semitones_from_c0(Self::A4.semitones_from_c0() + nearest as i32);
+        let note = Self::from_semitones_above_c0(Self::A4.semitones_above_c0() + nearest as i32);
         Some((note, Semitones::new(steps.get() - nearest).to_cents()))
-    }
-
-    /// Returns the sharp spelling with octave: `A4`, `C#5`. Same as `Display`.
-    #[must_use]
-    pub fn sharp_label(self) -> String {
-        format!("{}{}", self.class.sharp_name(), self.octave)
     }
 
     /// Returns the flat spelling with octave: `A4`, `Db5`.
@@ -284,14 +288,11 @@ impl Note {
     pub fn flat_label(self) -> String {
         format!("{}{}", self.class.flat_name(), self.octave)
     }
-
-    /// Concert A's frequency: A4 = 440 Hz, the one tuning constant this module carries.
-    pub const A4_HZ: Hz = Hz::new(440.0);
 }
 
 impl core::fmt::Display for Note {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}{}", self.class.sharp_name(), self.octave)
+        write!(f, "{}{}", self.class, self.octave)
     }
 }
 
@@ -320,10 +321,16 @@ mod tests {
             .collect();
         for pair in all.windows(2) {
             assert!(pair[0] < pair[1], "{:?} < {:?}", pair[0], pair[1]);
-            assert_eq!(pair[0].semitones_from_c0() + 1, pair[1].semitones_from_c0());
+            assert_eq!(
+                pair[0].semitones_above_c0() + 1,
+                pair[1].semitones_above_c0()
+            );
         }
         for (a, b) in [(Note::A4, Note::C4), (Note::C4, Note::A4)] {
-            assert_eq!(a.cmp(&b), a.semitones_from_c0().cmp(&b.semitones_from_c0()));
+            assert_eq!(
+                a.cmp(&b),
+                a.semitones_above_c0().cmp(&b.semitones_above_c0())
+            );
         }
     }
 
@@ -339,7 +346,7 @@ mod tests {
     #[test]
     fn a4_is_440_hz_by_definition() {
         assert!((Note::A4.frequency().get() - 440.0).abs() < 1e-3);
-        assert_eq!(Note::A4.sharp_label(), "A4");
+        assert_eq!(Note::A4.to_string(), "A4");
     }
 
     #[test]
@@ -355,7 +362,7 @@ mod tests {
     #[test]
     fn the_two_spellings_name_the_same_pitch() {
         let cs4 = Note::new(PitchClass::CSharp, 4);
-        assert_eq!(cs4.sharp_label(), "C#4");
+        assert_eq!(cs4.to_string(), "C#4");
         assert_eq!(cs4.flat_label(), "Db4");
         assert!(cs4.class().is_accidental());
         assert!(!Note::C4.class().is_accidental());
@@ -384,7 +391,7 @@ mod tests {
     #[test]
     fn every_note_round_trips_through_its_own_frequency() {
         for semitones in -12..120 {
-            let note = Note::from_semitones_from_c0(semitones);
+            let note = Note::from_semitones_above_c0(semitones);
             let (back, cents) = Note::nearest_to(note.frequency()).unwrap();
             assert_eq!(back, note, "{note} did not round trip");
             assert!(cents.get().abs() < 0.01, "{note} drifted {cents}");
@@ -395,11 +402,11 @@ mod tests {
     /// negative pitch class.
     #[test]
     fn negative_octaves_wrap_downward() {
-        let b_minus_1 = Note::from_semitones_from_c0(-1);
+        let b_minus_1 = Note::from_semitones_above_c0(-1);
         assert_eq!(b_minus_1.class(), PitchClass::B);
         assert_eq!(b_minus_1.octave(), -1);
 
-        let c_minus_1 = Note::from_semitones_from_c0(-12);
+        let c_minus_1 = Note::from_semitones_above_c0(-12);
         assert_eq!(c_minus_1.class(), PitchClass::C);
         assert_eq!(c_minus_1.octave(), -1);
     }

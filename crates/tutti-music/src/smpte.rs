@@ -9,17 +9,17 @@ use tutti_units::{Seconds, TimecodeFrames, Unit};
 /// The hours of a timecode: `0` to `23`, the hour of a day (M1 p.53 gives it
 /// five bits, of which a clock reads 24 values).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
-#[unit(range(error = NotTimecodeHours, what = "an hour of the day (0 to 23)", valid = |raw| raw < 24), Serde)]
+#[unit(range(error = TryFromTimecodeHoursError, what = "an hour of the day (0 to 23)", valid = |raw| raw < 24), Serde)]
 pub struct TimecodeHours(u8);
 
 /// The minutes of a timecode: `0` to `59`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
-#[unit(range(error = NotTimecodeMinutes, what = "a minute of the hour (0 to 59)", valid = |raw| raw < 60), Serde)]
+#[unit(range(error = TryFromTimecodeMinutesError, what = "a minute of the hour (0 to 59)", valid = |raw| raw < 60), Serde)]
 pub struct TimecodeMinutes(u8);
 
 /// The seconds of a timecode: `0` to `59`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
-#[unit(range(error = NotTimecodeSeconds, what = "a second of the minute (0 to 59)", valid = |raw| raw < 60), Serde)]
+#[unit(range(error = TryFromTimecodeSecondsError, what = "a second of the minute (0 to 59)", valid = |raw| raw < 60), Serde)]
 pub struct TimecodeSeconds(u8);
 
 /// A SMPTE frame rate: the speed of the frames and how the labels count them.
@@ -112,7 +112,7 @@ impl SmpteFrameRate {
     /// nearest frame ([`TimecodeFrames::round`]), `MmcPosition::from_frames`
     /// down ([`TimecodeFrames::floor`]) with the fraction as its subframes.
     #[must_use]
-    pub fn frames_at(self, seconds: Seconds) -> TimecodeFrames {
+    pub fn to_frames(self, seconds: Seconds) -> TimecodeFrames {
         let (num, den) = self.ratio();
         TimecodeFrames::new(seconds.get() * num as f64 / den as f64)
     }
@@ -145,7 +145,7 @@ impl SmpteFrameRate {
     }
 
     /// The time one frame lasts: `den / num` over the exact
-    /// [`ratio`](Self::ratio); [`frames_at`](Self::frames_at) is its inverse.
+    /// [`ratio`](Self::ratio); [`to_frames`](Self::to_frames) is its inverse.
     #[must_use]
     pub fn frame_period(self) -> Seconds {
         let (num, den) = self.ratio();
@@ -212,7 +212,7 @@ struct SmpteTimecodeRaw {
 #[cfg(feature = "serde")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("a timecode frame label is out of range for its frame rate")]
-pub struct InvalidSmpteTimecode;
+pub struct TryFromSmpteTimecodeError;
 
 #[cfg(feature = "serde")]
 impl From<SmpteTimecode> for SmpteTimecodeRaw {
@@ -229,7 +229,7 @@ impl From<SmpteTimecode> for SmpteTimecodeRaw {
 
 #[cfg(feature = "serde")]
 impl TryFrom<SmpteTimecodeRaw> for SmpteTimecode {
-    type Error = InvalidSmpteTimecode;
+    type Error = TryFromSmpteTimecodeError;
 
     fn try_from(raw: SmpteTimecodeRaw) -> Result<Self, Self::Error> {
         Self::new(
@@ -239,7 +239,7 @@ impl TryFrom<SmpteTimecodeRaw> for SmpteTimecode {
             raw.frames,
             raw.frame_rate,
         )
-        .ok_or(InvalidSmpteTimecode)
+        .ok_or(TryFromSmpteTimecodeError)
     }
 }
 
@@ -250,7 +250,7 @@ impl SmpteTimecode {
         clippy::missing_panics_doc,
         reason = "every field is reduced below its bound, so no unwrap fails"
     )]
-    pub const fn origin(frame_rate: SmpteFrameRate) -> Self {
+    pub const fn zero(frame_rate: SmpteFrameRate) -> Self {
         Self {
             hours: TimecodeHours::new(0).unwrap(),
             minutes: TimecodeMinutes::new(0).unwrap(),
@@ -485,7 +485,7 @@ fn nearest_frame(seconds: Seconds, frame_rate: SmpteFrameRate) -> Option<u64> {
     if !seconds.get().is_finite() || seconds.get() < 0.0 {
         return None;
     }
-    let frames = frame_rate.frames_at(seconds).round();
+    let frames = frame_rate.to_frames(seconds).round();
     (frames < 1 << 53).then_some(frames)
 }
 
