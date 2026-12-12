@@ -8,9 +8,7 @@ use crate::{Law, Piece};
 /// breakpoint.
 ///
 /// Its time is finite: [`new`](Self::new) refuses a NaN or an infinite beat, and a
-/// document with one does not read back. Build a breakpoint through `new`; a struct literal
-/// with a non-finite `time` is outside the contract and a trajectory's reads are then
-/// unspecified.
+/// document with one does not read back, so no breakpoint holds one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(
@@ -21,12 +19,9 @@ use crate::{Law, Piece};
     )
 )]
 pub struct Breakpoint<U: Unit> {
-    /// Where the breakpoint is: finite.
-    pub time: Beat,
-    /// The value there.
-    pub value: U,
-    /// How the value moves from here to the next breakpoint.
-    pub law: Law,
+    time: Beat,
+    value: U,
+    law: Law,
 }
 
 /// A breakpoint as a document holds it, checked on the way in: its time is finite.
@@ -75,6 +70,24 @@ impl<U: Unit> Breakpoint<U> {
             value,
             law: Law::Linear,
         })
+    }
+
+    /// Where the breakpoint is: finite.
+    #[must_use]
+    pub const fn time(self) -> Beat {
+        self.time
+    }
+
+    /// The value there.
+    #[must_use]
+    pub const fn value(self) -> U {
+        self.value
+    }
+
+    /// How the value moves from here to the next breakpoint: the [`Law`] of its piece.
+    #[must_use]
+    pub const fn piece_law(self) -> Law {
+        self.law
     }
 
     /// The breakpoint whose piece follows `law`.
