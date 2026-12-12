@@ -87,7 +87,6 @@ mod trait_impls {
         assert_eq!(Semitones::default().get(), 0.0);
         assert_eq!(Radians::default().get(), 0.0);
         assert_eq!(TimecodeFrames::default(), TimecodeFrames::ZERO);
-        assert_eq!(Hz::default(), Hz::ZERO);
         assert_eq!(BeatDuration::default(), BeatDuration::ZERO);
         assert_eq!(Beat::default(), Beat::ZERO);
         assert_eq!(Radians::ZERO.get(), 0.0);

@@ -211,7 +211,7 @@ impl<U: Quantity> LineRange<U> {
 }
 
 /// An opaque parameter id: the number a plugin format gives a parameter (VST3 `ParamID`, CLAP
-/// `clap_id`, AU `AudioUnitParameterID`), or one made from a name with [`of`](Self::of), a
+/// `clap_id`, AU `AudioUnitParameterID`), or one made from a name with [`from_name`](Self::from_name), a
 /// stable way to mint one. [`at`](Self::at) and [`collides`](Self::collides) work on the
 /// second kind.
 ///
@@ -346,7 +346,7 @@ impl ParamId {
     /// Whether the two ids share a 24-bit hash, so that no lane of one can be told from a lane
     /// of the other.
     ///
-    /// It is the check for ids made by [`of`](Self::of): a declaration asserts it per pair in a
+    /// It is the check for ids made by [`from_name`](Self::from_name): a declaration asserts it per pair in a
     /// `const`, so a collision is a compile error.
     ///
     /// ```
