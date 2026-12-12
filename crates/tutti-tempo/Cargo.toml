@@ -1,0 +1,42 @@
+[package]
+name = "tutti-tempo"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "A tempo map: converts between beats, seconds and audio frames through tempo changes and ramps"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["audio", "tempo", "daw", "midi", "no_std"]
+categories = ["multimedia::audio", "no-std"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# `Serialize`/`Deserialize` on `CellGrid`, read back through its refusing `TryFrom`.
+serde = ["dep:serde"]
+
+[dependencies]
+tutti-units = { version = "0.1.0", path = "../tutti-units" }
+tutti-music = { version = "0.1.0", path = "../tutti-music" }
+# Pure-Rust `log1p`/`expm1`/`exp`, so a ramp's figures do not depend on the
+# platform's C math library.
+libm = "0.2.15"
+serde = { version = "1", optional = true, default-features = false, features = ["derive", "alloc"] }
+# The `Error` derive of the crate's error types.
+thiserror = { workspace = true }
+
+[dev-dependencies]
+assert_no_alloc = { version = "1", default-features = false }
+serde_json = "1"
+criterion = "0.8"
+
+[[bench]]
+name = "lookup"
+harness = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
