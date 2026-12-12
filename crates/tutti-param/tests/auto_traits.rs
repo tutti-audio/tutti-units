@@ -4,7 +4,9 @@
 use core::cell::Cell;
 use core::marker::PhantomData;
 
-use tutti_param::{Param, ParamCell};
+use std::rc::Rc;
+
+use tutti_param::{DeclaredUnit, Ids, Param, ParamCell, ParamKey, Reading, Row};
 use tutti_units::{Db, Hz, Q, Seconds, Unit};
 
 fn send_sync<T: Send + Sync + 'static>() {}
@@ -16,6 +18,17 @@ fn every_public_type_is_send_and_sync() {
     send_sync::<Param<Db>>();
     send_sync::<Param<Q>>();
     send_sync::<Param<Seconds>>();
+    send_sync::<DeclaredUnit>();
+    send_sync::<Reading>();
+    send_sync::<Row>();
+    send_sync::<Ids>();
+}
+
+/// A key holds only an id: it is `Send + Sync` over a struct and a unit that are neither.
+#[test]
+fn a_key_is_send_and_sync_over_a_struct_that_is_not() {
+    send_sync_no_static::<ParamKey<Rc<()>, Rc<()>>>();
+    send_sync_no_static::<ParamKey<dyn core::any::Any, Hz>>();
 }
 
 /// The marker does not borrow the unit's auto traits: a `Param` over a unit that is not `Sync`
