@@ -14,7 +14,7 @@
 //! let four_four = TimeSignature::from_numbers(4, 4).unwrap();
 //! let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
 //! let meter = MeterMap::new([
-//!     MeterChange::new(Beat::new(0.0), four_four),
+//!     MeterChange::new(Beat::ZERO, four_four),
 //!     MeterChange::new(Beat::new(8.0), seven_eight),
 //! ])
 //! .unwrap();

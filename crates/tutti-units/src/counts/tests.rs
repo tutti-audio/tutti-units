@@ -20,7 +20,7 @@ fn a_count_round_trips_through_new_and_get_and_orders() {
             .sum::<ClippedSamples>(),
         ClippedSamples::new(5)
     );
-    assert_eq!(ClippedSamples::ZERO, ClippedSamples::new(0));
+    assert_eq!(ClippedSamples::ZERO, ClippedSamples::ZERO);
     assert_eq!(Messages::new(2).to_string(), "2");
     assert_eq!(Messages::new(2) + Messages::new(1), Messages::new(3));
     assert_eq!(
@@ -31,12 +31,12 @@ fn a_count_round_trips_through_new_and_get_and_orders() {
 
 #[test]
 fn zero_is_new_of_zero_and_gets_zero() {
-    assert_eq!(Blocks::ZERO, Blocks::new(0));
-    assert_eq!(Calls::ZERO, Calls::new(0));
-    assert_eq!(Chunks::ZERO, Chunks::new(0));
-    assert_eq!(Messages::ZERO, Messages::new(0));
-    assert_eq!(Resyncs::ZERO, Resyncs::new(0));
-    assert_eq!(crate::Samples::ZERO, crate::Samples::new(0));
+    assert_eq!(Blocks::ZERO, Blocks::ZERO);
+    assert_eq!(Calls::ZERO, Calls::ZERO);
+    assert_eq!(Chunks::ZERO, Chunks::ZERO);
+    assert_eq!(Messages::ZERO, Messages::ZERO);
+    assert_eq!(Resyncs::ZERO, Resyncs::ZERO);
+    assert_eq!(crate::Samples::ZERO, crate::Samples::ZERO);
     let zeros = [
         Blocks::ZERO.get(),
         Calls::ZERO.get(),

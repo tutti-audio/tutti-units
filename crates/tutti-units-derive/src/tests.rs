@@ -378,6 +378,7 @@ fn a_quantity_writes_its_base_and_each_ability_it_lists() {
     }
     for (ability, written) in [
         (quote!(Default), "Default for S"),
+        (quote!(Default), "const ZERO : Self = Self (0.0)"),
         (quote!(Ordered), "PartialOrd for S"),
         (
             quote!(Bounded),

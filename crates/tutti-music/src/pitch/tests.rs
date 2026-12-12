@@ -92,7 +92,7 @@ fn nearest_note_reports_a_signed_offset() {
     assert_eq!(note, Note::A4);
     assert!(cents.get() < 0.0 && cents.get() > -50.0);
 
-    assert!(Note::nearest_to(Hz::new(0.0)).is_none());
+    assert!(Note::nearest_to(Hz::ZERO).is_none());
     assert!(Note::nearest_to(Hz::new(-1.0)).is_none());
 }
 

@@ -5,8 +5,8 @@ mod trait_impls {
     //! and a latency's `Display`. Each oracle is arithmetic, not another implementation.
 
     use tutti_units::{
-        ArcDegrees, Cents, Db, Gain, Hz, Metres, Radians, SampleSpan, Seconds, Semitones,
-        TimecodeFrames,
+        ArcDegrees, Beat, BeatDuration, Cents, Db, Gain, Hz, Metres, Radians, SampleSpan, Seconds,
+        Semitones, TimecodeFrames,
     };
 
     /// A sum of several is their total, and a sum of none is zero.
@@ -87,6 +87,10 @@ mod trait_impls {
         assert_eq!(Semitones::default().get(), 0.0);
         assert_eq!(Radians::default().get(), 0.0);
         assert_eq!(TimecodeFrames::default(), TimecodeFrames::ZERO);
+        assert_eq!(Hz::default(), Hz::ZERO);
+        assert_eq!(BeatDuration::default(), BeatDuration::ZERO);
+        assert_eq!(Beat::default(), Beat::ZERO);
+        assert_eq!(Radians::ZERO.get(), 0.0);
     }
 }
 

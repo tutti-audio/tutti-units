@@ -37,7 +37,7 @@ fn beat_duration_to_seconds_is_the_readout_conversion() {
     // than inf.
     assert_eq!(
         BeatDuration(1.0).to_seconds(Bpm::new(f64::MIN_POSITIVE).unwrap()),
-        Seconds::new(0.0)
+        Seconds::ZERO
     );
 }
 

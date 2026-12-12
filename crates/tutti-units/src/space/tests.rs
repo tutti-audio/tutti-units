@@ -122,7 +122,7 @@ fn a_distance_over_the_speed_of_sound_is_its_delay() {
         Metres::new(171.5).unwrap() / Speed::SOUND_IN_AIR_20C,
         Seconds::new(0.5)
     );
-    assert_eq!(Metres::NEUTRAL / Speed::SOUND_IN_AIR_20C, Seconds::new(0.0));
+    assert_eq!(Metres::NEUTRAL / Speed::SOUND_IN_AIR_20C, Seconds::ZERO);
 }
 
 /// **The ratio of two distances is the bare number `a / b`**, the `1 / r` of an

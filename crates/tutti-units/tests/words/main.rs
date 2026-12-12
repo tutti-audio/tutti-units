@@ -67,7 +67,7 @@ fn a_float_quantity_is_its_raw_bits() {
         Some(payload.to_bits())
     );
 
-    let (mut writer, level) = gauge(Db::new(0.0));
+    let (mut writer, level) = gauge(Db::UNITY);
     writer.set(Db::new(-18.5));
     assert_eq!(level.get(), Db::new(-18.5));
 

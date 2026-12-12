@@ -7,7 +7,7 @@ const SR: SampleRate = SampleRate::new(48_000.0).unwrap();
 /// reads 2.999999999999891 and 1.0000000000000007.
 #[test]
 fn chunked_frames_land_on_the_beat_exactly() {
-    let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
+    let mut c = FrameClock::new(Beat::ZERO, Bpm::new(90.0).unwrap(), SR);
     for _ in 0..500 {
         c.advance(Samples::new(64), None);
     }
@@ -64,16 +64,12 @@ fn a_frame_at_a_time_is_a_block_at_a_time() {
 #[test]
 fn a_loop_wraps_on_its_frame() {
     // 4 beats at 90 BPM is 128 000 frames.
-    let four = LoopRange::new(Beat::new(0.0), Beat::new(4.0));
-    let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
+    let four = LoopRange::new(Beat::ZERO, Beat::new(4.0));
+    let mut c = FrameClock::new(Beat::ZERO, Bpm::new(90.0).unwrap(), SR);
     c.advance(Samples::new(127_999), four);
     assert!(c.beat() < Beat::new(4.0));
     c.advance(Samples::new(1), four);
-    assert_eq!(
-        c.beat(),
-        Beat::new(0.0),
-        "on the loop's end frame: the start"
-    );
+    assert_eq!(c.beat(), Beat::ZERO, "on the loop's end frame: the start");
     c.advance(Samples::new(96_000), four);
     assert_eq!(c.beat(), Beat::new(3.0), "the second pass is as exact");
 
@@ -89,17 +85,13 @@ fn a_loop_wraps_on_its_frame() {
 /// of a third of a frame wraps on every frame.
 #[test]
 fn advance_to_wrap_stops_on_each_wrap() {
-    let four = LoopRange::new(Beat::new(0.0), Beat::new(4.0));
-    let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
+    let four = LoopRange::new(Beat::ZERO, Beat::new(4.0));
+    let mut c = FrameClock::new(Beat::ZERO, Bpm::new(90.0).unwrap(), SR);
     assert_eq!(
         c.advance_to_wrap(Samples::new(200_000), four),
         Some(Samples::new(128_000))
     );
-    assert_eq!(
-        c.beat(),
-        Beat::new(0.0),
-        "on the wrap's frame, at the start"
-    );
+    assert_eq!(c.beat(), Beat::ZERO, "on the wrap's frame, at the start");
     assert_eq!(c.advance_to_wrap(Samples::new(96_000), four), None);
     assert_eq!(c.beat(), Beat::new(3.0), "no wrap: every frame rolled");
 
@@ -124,16 +116,16 @@ fn advance_to_wrap_stops_on_each_wrap() {
 /// at the wrapped beat, and the next block has no wrap of its own.
 #[test]
 fn a_wrap_on_the_block_edge_ends_the_roll_and_leaves_none_for_the_next() {
-    let four = LoopRange::new(Beat::new(0.0), Beat::new(4.0));
-    let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
+    let four = LoopRange::new(Beat::ZERO, Beat::new(4.0));
+    let mut c = FrameClock::new(Beat::ZERO, Bpm::new(90.0).unwrap(), SR);
     assert_eq!(
         c.advance_to_wrap(Samples::new(128_000), four),
         Some(Samples::new(128_000))
     );
-    assert_eq!(c.beat(), Beat::new(0.0));
+    assert_eq!(c.beat(), Beat::ZERO);
     assert_eq!(c.advance_to_wrap(Samples::new(512), four), None);
 
-    let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(90.0).unwrap(), SR);
+    let mut c = FrameClock::new(Beat::ZERO, Bpm::new(90.0).unwrap(), SR);
     assert_eq!(c.advance_to_wrap(Samples::new(127_999), four), None);
 }
 
@@ -222,7 +214,7 @@ fn the_wrap_frame_is_the_first_to_reach_the_end() {
 /// A snapshot's origin rebuilds the clock it came from.
 #[test]
 fn a_snapshot_continues_the_clock() {
-    let mut c = FrameClock::new(Beat::new(0.0), Bpm::new(97.0).unwrap(), SR);
+    let mut c = FrameClock::new(Beat::ZERO, Bpm::new(97.0).unwrap(), SR);
     c.advance(Samples::new(10_000), None);
     c.set_tempo(Bpm::new(133.0).unwrap());
     c.advance(Samples::new(5_555), None);

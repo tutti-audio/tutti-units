@@ -98,7 +98,7 @@ fn to_radians_keeps_the_value() {
         ModulationIndex::new(2.5).unwrap().to_radians(),
         Radians::new(2.5)
     );
-    assert_eq!(ModulationIndex::NEUTRAL.to_radians(), Radians::new(0.0));
+    assert_eq!(ModulationIndex::NEUTRAL.to_radians(), Radians::ZERO);
 }
 
 /// The four ratios store `f64`: a figure past `f32` resolution survives construction, clamping

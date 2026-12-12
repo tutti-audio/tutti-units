@@ -56,7 +56,7 @@ use quote::quote;
 ///
 /// | Ability | Writes |
 /// | --- | --- |
-/// | `Default` | `Default`, zero: listed only where zero is the type's obvious resting value |
+/// | `Default` | `ZERO` and `Default`, zero: listed only where zero is the type's obvious resting value |
 /// | `Ordered` | `PartialOrd` by magnitude |
 /// | `Bounded` | `min`, `max` and `clamp` in the unit's own type |
 /// | `Additive` | `Add`, `Sub`, `AddAssign`, `SubAssign` and `Sum` from zero |
@@ -126,7 +126,7 @@ use quote::quote;
 /// fn eq<T: Eq>() {}
 /// eq::<OutOfRange<Voices>>();
 /// assert_eq!(Voices::new(3).map(Voices::get), Some(3));
-/// assert_eq!(Voices::new(0), None);
+/// assert_eq!(Voices::ZERO, None);
 /// assert_eq!(Voices::try_from(9), Err(OutOfRange::<Voices>(9)));
 /// assert_eq!(
 ///     Voices::try_from(9).unwrap_err().to_string(),

@@ -14,7 +14,7 @@ fn a_frame_or_a_beat_is_an_at() {
 fn a_frame_is_the_time_its_count_names() {
     let rate = crate::SampleRate::new(48_000.0).unwrap();
     assert_eq!(Frame::new(24_000).to_seconds(rate).get(), 0.5);
-    assert_eq!(Frame::new(0).to_seconds(rate).get(), 0.0);
+    assert_eq!(Frame::ZERO.to_seconds(rate).get(), 0.0);
 }
 
 /// Advancing adds the count, and saturates instead of wrapping.
@@ -35,7 +35,7 @@ fn since_is_checked() {
     );
     assert_eq!(
         Frame::new(88).checked_samples_since(Frame::new(88)),
-        Some(Samples::new(0))
+        Some(Samples::ZERO)
     );
     assert_eq!(Frame::new(88).checked_samples_since(Frame::new(600)), None);
 }
@@ -57,7 +57,7 @@ fn frames_convert_to_a_span_and_back() {
     use crate::{SampleRate, Seconds};
     let rate = SampleRate::new(48_000.0).unwrap();
     assert_eq!(Samples(48_000).to_seconds(rate), Seconds::new(1.0));
-    assert_eq!(Samples(0).to_seconds(rate), Seconds::new(0.0));
+    assert_eq!(Samples(0).to_seconds(rate), Seconds::ZERO);
     // Round-trips through the forward direction it is the inverse of.
     assert_eq!(Seconds::new(2.5).to_samples(rate), Samples(120_000));
     assert_eq!(Samples(120_000).to_seconds(rate), Seconds::new(2.5));

@@ -55,10 +55,7 @@ fn a_zero_time_is_coefficient_one_and_a_zero_step_holds() {
     );
     assert_eq!(b.to_coefficient_over(true, Seconds::new(0.001)), 1.0);
     assert_eq!(b.to_coefficient_over(false, Seconds::new(0.001)), 1.0);
-    assert_eq!(
-        pair(0.1, 0.1).to_coefficient_over(true, Seconds::new(0.0)),
-        0.0
-    );
+    assert_eq!(pair(0.1, 0.1).to_coefficient_over(true, Seconds::ZERO), 0.0);
 }
 
 /// A time that is negative, NaN or infinite is refused, in either position.

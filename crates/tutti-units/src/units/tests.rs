@@ -97,10 +97,10 @@ fn the_wraps_hold_their_half_open_range_at_the_seam() {
     }
     // Ordinary inputs keep their exact figures.
     assert_eq!(Phase::wrapped(-0.25), Phase::new(0.75));
-    assert_eq!(Phase::wrapped(0.0), Phase::new(0.0));
-    assert_eq!(Phase::wrapped(1.0), Phase::new(0.0));
-    assert_eq!(Phase::wrapped(2.0), Phase::new(0.0));
-    assert_eq!(Phase::wrapped(-1.0), Phase::new(0.0));
+    assert_eq!(Phase::wrapped(0.0), Phase::ZERO);
+    assert_eq!(Phase::wrapped(1.0), Phase::ZERO);
+    assert_eq!(Phase::wrapped(2.0), Phase::ZERO);
+    assert_eq!(Phase::wrapped(-1.0), Phase::ZERO);
     // NaN and the infinities give NaN.
     for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert!(Phase::wrapped(v).get().is_nan());
@@ -134,7 +134,7 @@ fn the_wraps_hold_their_half_open_range_at_the_seam() {
     assert_eq!(SamplePosition::new(-1e-20).fract(), below_one);
     assert_eq!(Beat::new(2.25).fract(), BeatDuration::new(0.25));
     assert_eq!(Beat::new(-0.75).fract(), BeatDuration::new(0.25));
-    assert_eq!(Beat::new(3.0).fract(), BeatDuration::new(0.0));
+    assert_eq!(Beat::new(3.0).fract(), BeatDuration::ZERO);
     assert!(Beat::new(f64::NAN).fract().get().is_nan());
     assert!(Beat::new(f64::INFINITY).fract().get().is_nan());
 
@@ -157,7 +157,7 @@ fn the_wraps_hold_their_half_open_range_at_the_seam() {
     );
     assert!(
         BeatDuration::new(1.0)
-            .rem_euclid(BeatDuration::new(0.0))
+            .rem_euclid(BeatDuration::ZERO)
             .get()
             .is_nan()
     );

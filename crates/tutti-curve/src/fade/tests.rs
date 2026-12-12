@@ -99,7 +99,7 @@ fn no_frame_of_a_fade_is_wholly_old_or_wholly_new() {
     for rate in [44_100.0, 48_000.0, 96_000.0] {
         let n = declick_frames(SampleRate::new(rate).unwrap()).get();
         for law in [FadeLaw::EqualAmplitude, FadeLaw::EqualPower] {
-            let (out0, in0) = law.gains(Samples::new(0), Samples::new(n));
+            let (out0, in0) = law.gains(Samples::ZERO, Samples::new(n));
             let (out_last, in_last) = law.gains(Samples::new(n - 1), Samples::new(n));
             assert!(
                 in0 > Amplitude::SILENT && out0 <= Amplitude::UNITY,

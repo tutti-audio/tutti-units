@@ -6,13 +6,10 @@ use crate::{Radians, Samples, Seconds, Unit};
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Atomic)]
+#[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Atomic)]
 pub struct Hz(f64);
 
 impl Hz {
-    /// No frequency: a rate of zero.
-    pub const ZERO: Hz = Hz(0.0);
-
     /// The period of this frequency (`1 / f`), or `None` for a zero, a negative or a
     /// non-finite frequency, which has none. The one route from a frequency to the time of
     /// a cycle: [`Seconds::frequency`] is its inverse.

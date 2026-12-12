@@ -61,7 +61,7 @@ impl TempoMap {
         reason = "a Bpm is at least the smallest normal f64, so one step from beat 0 always builds"
     )]
     pub fn constant(tempo: Bpm) -> Self {
-        Self::new([TempoPoint::step(Beat::new(0.0), tempo)]).expect(
+        Self::new([TempoPoint::step(Beat::ZERO, tempo)]).expect(
             "a Bpm is at least the smallest normal f64, so one step from beat 0 is representable",
         )
     }
@@ -318,7 +318,7 @@ impl TempoMap {
     ) -> Option<Frame> {
         let (seg, start, next) = self.by_frame(frame, rate, hint);
         // Only the first segment starts at beat 0, and that is not a change.
-        if start == frame.get() && seg.beat0 != Beat::new(0.0) {
+        if start == frame.get() && seg.beat0 != Beat::ZERO {
             return Some(frame);
         }
         next.map(Frame::new)

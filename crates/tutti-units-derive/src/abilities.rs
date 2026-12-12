@@ -9,7 +9,7 @@ use crate::units_crate;
 
 /// One ability a unit lists.
 pub(crate) enum Ability {
-    /// `Default`, the zero of the quantity.
+    /// `ZERO` and `Default`, the zero of the quantity.
     Default,
     /// `PartialOrd` by magnitude.
     Ordered,
@@ -165,10 +165,15 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
     let Target { ty, raw, .. } = target;
     match ability {
         Ability::Default => quote! {
+            impl #ty {
+                /// Zero.
+                pub const ZERO: Self = Self(0.0);
+            }
+
             impl ::core::default::Default for #ty {
                 /// Zero.
                 #[inline]
-                fn default() -> Self { Self(0.0) }
+                fn default() -> Self { Self::ZERO }
             }
         },
         Ability::Ordered => quote! {

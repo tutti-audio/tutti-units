@@ -310,7 +310,7 @@ impl PartialOrd for Speed {
 ///
 /// ```compile_fail,E0599
 /// use tutti_units::Azimuth;
-/// let _ = Azimuth::new(10.0).clamp(Azimuth::new(0.0), Azimuth::new(20.0));
+/// let _ = Azimuth::new(10.0).clamp(Azimuth::ZERO, Azimuth::new(20.0));
 /// ```
 ///
 /// - `Azimuth + ArcDegrees`: `rotate_by`, which wraps; the operator would not. Same for `Elevation + ArcDegrees` against `Elevation::clamped` over the sum, which clamps.

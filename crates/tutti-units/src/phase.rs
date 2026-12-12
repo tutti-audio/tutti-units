@@ -323,7 +323,7 @@ impl Radians {
 ///
 /// ```compile_fail,E0599
 /// use tutti_units::Radians;
-/// let _ = Radians::new(1.0).clamp(Radians::new(0.0), Radians::new(2.0));
+/// let _ = Radians::new(1.0).clamp(Radians::ZERO, Radians::new(2.0));
 /// ```
 ///
 /// - `Phase + Phase`, `Phase * f64`, `Phase.clamp(..)`: a cycle position. Clamping pins it at 0.999 where it belongs at the next cycle's start.
@@ -340,7 +340,7 @@ impl Radians {
 ///
 /// ```compile_fail,E0599
 /// use tutti_units::Phase;
-/// let _ = Phase::new(0.5).clamp(Phase::new(0.0), Phase::new(0.9));
+/// let _ = Phase::new(0.5).clamp(Phase::ZERO, Phase::new(0.9));
 /// ```
 ///
 /// - `Phase % Phase`: `%` is one of the two sign-preserving wraps this type was introduced to eliminate. `wrapped` is the only wrap.

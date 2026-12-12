@@ -27,7 +27,7 @@ fn step_is_beats_over_rate() {
     );
     assert_eq!(
         m.view(R).frame_at_or_after(Beat::new(-2.0)),
-        Frame::new(0),
+        Frame::ZERO,
         "no frame before 0"
     );
     for bpm in [60.8, 61.3, 61.9, 133.3] {
@@ -43,12 +43,9 @@ fn step_is_beats_over_rate() {
 #[test]
 fn frames_between_integrates_the_tempo_over_the_span() {
     let m = TempoMap::constant(Bpm::new(120.0).unwrap());
+    assert_eq!(m.view(R).frames_between(Beat::ZERO, Beat::new(1.0)), 24_000);
     assert_eq!(
-        m.view(R).frames_between(Beat::new(0.0), Beat::new(1.0)),
-        24_000
-    );
-    assert_eq!(
-        m.view(R).frames_between(Beat::new(1.0), Beat::new(0.0)),
+        m.view(R).frames_between(Beat::new(1.0), Beat::ZERO),
         -24_000
     );
     assert_eq!(m.view(R).frames_between(Beat::new(3.0), Beat::new(3.0)), 0);
@@ -71,8 +68,8 @@ fn frames_between_lands_on_a_frame_within_the_tolerance() {
     let m = TempoMap::constant(Bpm::new(120.0).unwrap());
     let within = Beat::new((1.0 + 5e-7) / 24_000.0);
     let beyond = Beat::new((1.0 + 2e-6) / 24_000.0);
-    assert_eq!(m.view(R).frames_between(Beat::new(0.0), within), 1);
-    assert_eq!(m.view(R).frames_between(Beat::new(0.0), beyond), 2);
+    assert_eq!(m.view(R).frames_between(Beat::ZERO, within), 1);
+    assert_eq!(m.view(R).frames_between(Beat::ZERO, beyond), 2);
 }
 
 /// 120 -> 180 over 4 beats, tempo linear in time. `T = 2*4/(2+3) = 1.6 s`
@@ -491,8 +488,8 @@ fn a_first_point_at_negative_zero_is_the_origin() {
     ])
     .unwrap();
     assert_eq!(m.points().len(), 2);
-    assert_eq!(m.tempo_at(Beat::new(0.0)), Bpm::new(100.0).unwrap());
-    assert_eq!(m.seconds_at(Beat::new(0.0)).get(), 0.0);
+    assert_eq!(m.tempo_at(Beat::ZERO), Bpm::new(100.0).unwrap());
+    assert_eq!(m.seconds_at(Beat::ZERO).get(), 0.0);
 }
 
 /// `constant_tempo` is the one point's tempo to the bit, and `None` for any
@@ -510,7 +507,7 @@ fn constant_tempo_is_the_single_points_tempo_to_the_bit() {
     ] {
         let two = TempoMap::new([
             TempoPoint {
-                beat: Beat::new(0.0),
+                beat: Beat::ZERO,
                 tempo: odd,
                 transition: shape,
             },
@@ -537,7 +534,7 @@ fn tempo_on_a_frame_is_the_tempo_at_that_second() {
     ])
     .unwrap();
     assert_eq!(
-        time.view(R).tempo_at_frame(Frame::new(0)),
+        time.view(R).tempo_at_frame(Frame::ZERO),
         Bpm::new(120.0).unwrap()
     );
     assert!((time.view(R).tempo_at_frame(Frame::new(38_400)).get() - 150.0).abs() < 1e-12);
@@ -757,7 +754,7 @@ fn point_after_is_the_first_point_strictly_after_the_beat() {
         pt(4.0, 240.0, Transition::Step),
     ])
     .unwrap();
-    assert_eq!(m.point_after(Beat::new(0.0)), Some(Beat::new(4.0)));
+    assert_eq!(m.point_after(Beat::ZERO), Some(Beat::new(4.0)));
     assert_eq!(m.point_after(Beat::new(3.5)), Some(Beat::new(4.0)));
     assert_eq!(
         m.point_after(Beat::new(4.0)),

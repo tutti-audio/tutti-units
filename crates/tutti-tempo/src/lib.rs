@@ -24,7 +24,7 @@
 //!
 //! // 120 BPM for four beats, then 180.
 //! let map = TempoMap::new([
-//!     TempoPoint::step(Beat::new(0.0), Bpm::new(120.0).unwrap()),
+//!     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
 //!     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
 //! ])?;
 //! assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
@@ -45,10 +45,10 @@
 //! use tutti_tempo::{TempoMap, TempoPoint};
 //! use tutti_units::{Beat, Bpm, Frame, SampleRate};
 //!
-//! let tempo = TempoMap::new([TempoPoint::step(Beat::new(0.0), Bpm::new(120.0).unwrap())])?;
+//! let tempo = TempoMap::new([TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap())])?;
 //! // 4/4 for two bars, then 3/4 from beat 8.
 //! let meter = MeterMap::new([
-//!     MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+//!     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
 //!     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(3, 4).unwrap()),
 //! ])
 //! .unwrap();

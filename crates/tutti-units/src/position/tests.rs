@@ -182,10 +182,7 @@ fn a_negative_zero_duration_converts_to_a_positive_zero_span() {
 
 #[test]
 fn a_read_position_of_whole_frames_is_the_count_shifted_up_32_bits() {
-    assert_eq!(
-        ReadPosition::from_frames(Samples::new(0)),
-        ReadPosition::ZERO
-    );
+    assert_eq!(ReadPosition::from_frames(Samples::ZERO), ReadPosition::ZERO);
     assert_eq!(
         ReadPosition::from_frames(Samples::new(1)).get(),
         1_u64 << 32
@@ -320,7 +317,7 @@ fn sample_position_advances_by_a_frame_count_without_losing_the_fraction() {
         entry.advanced_by(Samples::new(8192)),
         SamplePosition(9192.5)
     );
-    assert_eq!(entry.advanced_by(Samples::new(0)), entry);
+    assert_eq!(entry.advanced_by(Samples::ZERO), entry);
 }
 
 #[test]

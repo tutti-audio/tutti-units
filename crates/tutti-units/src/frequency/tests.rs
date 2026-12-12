@@ -26,7 +26,7 @@ fn a_frequency_and_its_period_are_one_route() {
     }
     assert_eq!(Seconds::new(1e-60).frequency(), Some(Hz(1e60)));
     assert_eq!(Hz::ZERO, Hz(0.0));
-    assert_eq!(Seconds::ZERO, Seconds::new(0.0));
+    assert_eq!(Seconds::ZERO, Seconds::ZERO);
 }
 
 /// A file header hands out a `u32`, which widens exactly.

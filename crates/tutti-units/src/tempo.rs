@@ -230,15 +230,14 @@ impl core::fmt::Display for Bpm {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Atomic)]
+#[unit(
+    Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Atomic
+)]
 pub struct BeatDuration(f64);
 // `dur / dur -> f64` answers "how many of these fit", which is how a beat span
 // converts to a sample count against a per-sample span.
 
 impl BeatDuration {
-    /// No span: the beats between a position and itself.
-    pub const ZERO: BeatDuration = BeatDuration(0.0);
-
     /// This span in seconds at `tempo`.
     ///
     /// For *duration* readouts — a clip length, a time display. It is
@@ -254,7 +253,7 @@ impl BeatDuration {
     pub fn to_seconds(self, tempo: Bpm) -> Seconds {
         // A tempo too slow for a finite seconds-per-beat reads as zero, not inf.
         if !(60.0 / tempo.0).is_finite() {
-            return Seconds::new(0.0);
+            return Seconds::ZERO;
         }
         Seconds::new(self.0 * 60.0 / tempo.get())
     }

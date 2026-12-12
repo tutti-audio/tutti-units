@@ -16,7 +16,7 @@ use tutti_units::{Beat, Bpm, Frame, SampleRate};
 
 // 120 to 180 BPM over four beats, tempo linear in time, lasts 1.6 s.
 let map = TempoMap::new([
-    TempoPoint::ramp_time(Beat::new(0.0), Bpm::new(120.0).unwrap()),
+    TempoPoint::ramp_time(Beat::ZERO, Bpm::new(120.0).unwrap()),
     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
 ])?;
 let rate = SampleRate::HZ_48000;

@@ -13,7 +13,7 @@
 //!
 //! // 4/4 for two bars, then 7/8.
 //! let map = MeterMap::new([
-//!     MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+//!     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
 //!     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
 //! ])
 //! .unwrap();
@@ -294,11 +294,11 @@ impl TimeSignature {
     #[must_use]
     pub fn bar_at(&self, beat: Beat) -> BarPosition {
         let beat = if beat.get().is_nan() {
-            Beat::new(0.0)
+            Beat::ZERO
         } else {
             beat
         };
-        bar_position_within(beat, Beat::new(0.0), BarNumber::FIRST, *self, None)
+        bar_position_within(beat, Beat::ZERO, BarNumber::FIRST, *self, None)
     }
 
     /// Returns the beat position of a bar's downbeat: the inverse of
@@ -306,7 +306,7 @@ impl TimeSignature {
     #[inline]
     #[must_use]
     pub fn bar_start(&self, bar: BarNumber) -> Beat {
-        Beat::new(0.0) + self.bar_length() * bar.index() as f64
+        Beat::ZERO + self.bar_length() * bar.index() as f64
     }
 }
 
@@ -459,7 +459,7 @@ impl MeterMap {
     /// use tutti_units::Beat;
     ///
     /// let four_four = TimeSignature::from_numbers(4, 4).unwrap();
-    /// assert!(MeterMap::new([MeterChange::new(Beat::new(0.0), four_four)]).is_ok());
+    /// assert!(MeterMap::new([MeterChange::new(Beat::ZERO, four_four)]).is_ok());
     /// assert!(matches!(
     ///     MeterMap::new([MeterChange::new(Beat::new(8.0), four_four)]),
     ///     Err(TryFromMeterMapError::NoChangeAtOrigin { first: Some(_) })
@@ -502,7 +502,7 @@ impl MeterMap {
             }
         }
         let first = changes.first().map(|c| c.beat);
-        if first != Some(Beat::new(0.0)) {
+        if first != Some(Beat::ZERO) {
             return Err(TryFromMeterMapError::NoChangeAtOrigin { first });
         }
         let starts = Self::bar_starts(&changes);
@@ -628,7 +628,7 @@ impl Default for MeterMap {
     /// Constant 4/4 — one change at beat 0.
     fn default() -> Self {
         Self {
-            changes: vec![MeterChange::new(Beat::new(0.0), TimeSignature::default())],
+            changes: vec![MeterChange::new(Beat::ZERO, TimeSignature::default())],
             starts: vec![BarNumber::FIRST],
         }
     }

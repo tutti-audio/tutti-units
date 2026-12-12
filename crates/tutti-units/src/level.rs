@@ -8,13 +8,21 @@ use crate::{SampleRate, Seconds, Unit};
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(Default, Ordered, Bounded, Additive, Signed, Atomic)]
+#[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Db(f64);
 // dB is logarithmic, so cascaded gain stages ADD — unlike `Beat + Beat`, this
 // is meaningful. `Neg` inverts a gain (cut <-> boost).
 // NOT `Scalable`: `Db(-6.0) * 2.0 == Db(-12.0)` squares the *amplitude*,
 // it does not double the gain. Convert through `Amplitude` for amplitude scaling.
 // NOT `Ratio`: a quotient of logarithms is not a quantity.
+
+impl Default for Db {
+    /// [`UNITY`](Db::UNITY), 0 dB.
+    #[inline]
+    fn default() -> Self {
+        Db::UNITY
+    }
+}
 
 impl Db {
     /// The metering floor. Silence has no logarithm, so a display needs a
@@ -24,7 +32,7 @@ impl Db {
     /// anything real while staying finite.
     pub const FLOOR: Db = Db(-144.0);
 
-    /// Unity gain.
+    /// Unity gain: 0 dB, the one name of this value (a `Default` derive would add `ZERO`).
     pub const UNITY: Db = Db(0.0);
 
     /// This gain as a linear amplitude multiplier.

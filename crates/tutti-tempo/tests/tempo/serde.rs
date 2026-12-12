@@ -47,11 +47,8 @@ fn a_document_the_constructor_refuses_is_refused_with_the_reason() {
             "after the previous point",
         ),
         (
-            serde_json::to_value([TempoPoint::ramp_time(
-                Beat::new(0.0),
-                Bpm::new(120.0).unwrap(),
-            )])
-            .unwrap(),
+            serde_json::to_value([TempoPoint::ramp_time(Beat::ZERO, Bpm::new(120.0).unwrap())])
+                .unwrap(),
             "cannot ramp",
         ),
     ];

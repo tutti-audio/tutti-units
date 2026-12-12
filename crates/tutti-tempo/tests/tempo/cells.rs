@@ -235,7 +235,7 @@ fn next_change_finds_the_next_point() {
         .iter()
         .map(|p| map.view(R).frame_at_or_after(p.beat))
         .collect();
-    assert_eq!(map.view(R).next_change(Frame::new(0)), Some(cuts[0]));
+    assert_eq!(map.view(R).next_change(Frame::ZERO), Some(cuts[0]));
     assert_eq!(
         map.view(R).next_change(Frame::new(cuts[0].get() - 1)),
         Some(cuts[0])
@@ -253,7 +253,7 @@ fn next_change_finds_the_next_point() {
     assert_eq!(map.view(R).next_change(Frame::new(cuts[3].get() + 1)), None);
     let constant = TempoMap::constant(tutti_units::Bpm::new(120.0).unwrap());
     assert_eq!(
-        constant.view(R).next_change(Frame::new(0)),
+        constant.view(R).next_change(Frame::ZERO),
         None,
         "the first point is not a change"
     );
@@ -360,7 +360,7 @@ fn a_step_cell_has_the_segments_exact_tempo() {
         pt(20.000_01, 97.7, Transition::Step),
     ])
     .unwrap();
-    let cut = map.view(R).next_change(Frame::new(0)).unwrap().get();
+    let cut = map.view(R).next_change(Frame::ZERO).unwrap().get();
     for f in (0..cut + 20_000).step_by(61) {
         let c = map
             .view(R)
@@ -411,7 +411,7 @@ fn cells_over_sub_frame_segments_stay_inside_the_map() {
     ])
     .unwrap();
     let cells = check(&map, r44, CellGrid::new(64).unwrap(), 200, "ramp then step");
-    assert_eq!(cells[0].start, Frame::new(0));
+    assert_eq!(cells[0].start, Frame::ZERO);
     assert_eq!(cells[0].end, Frame::new(1));
     assert!((105.0..=351.0).contains(&cells[0].tempo.get()));
     // 120 BPM to beat 5, a 16e-6 beat ramp 189 to 51, then 51: the ramp is under a frame.

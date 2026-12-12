@@ -32,7 +32,7 @@
 //!
 //! // The same move over four beats, read at beat 2.
 //! let mut lane = Trajectory::new();
-//! lane.add_breakpoint(Breakpoint::new(Beat::new(0.0), Hz::new(0.0)).unwrap().with_law(ease_in));
+//! lane.add_breakpoint(Breakpoint::new(Beat::ZERO, Hz::ZERO).unwrap().with_law(ease_in));
 //! lane.add_breakpoint(Breakpoint::new(Beat::new(4.0), Hz::new(1.0)).unwrap());
 //! assert_eq!(lane.value_at(Beat::new(2.0)), Some(Hz::new(0.25)));
 //! ```

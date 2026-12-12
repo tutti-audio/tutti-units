@@ -46,7 +46,7 @@ fn from_seconds_reads_only_plus_infinity_as_unbounded() {
         Tail::from_seconds(Seconds::new(f64::INFINITY), rate),
         Tail::Unbounded
     );
-    assert_eq!(Tail::from_seconds(Seconds::new(0.0), rate), Tail::None);
+    assert_eq!(Tail::from_seconds(Seconds::ZERO, rate), Tail::None);
     assert_eq!(
         Tail::from_seconds(Seconds::new(0.5), rate),
         Tail::Finite(Samples::new(24_000))

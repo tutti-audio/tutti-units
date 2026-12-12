@@ -14,7 +14,7 @@ fn point(beat: f64, value: f64) -> Breakpoint<Db> {
 fn ramp() -> Trajectory<Db> {
     let mut e = Trajectory::new();
     e.add_breakpoint(
-        Breakpoint::new(Beat::new(1.0), Db::new(0.0))
+        Breakpoint::new(Beat::new(1.0), Db::UNITY)
             .unwrap()
             .with_law(Law::PowerIn(Exponent::new(2.0).unwrap())),
     );
@@ -39,8 +39,8 @@ fn an_empty_trajectory_has_no_value_and_one_breakpoint_is_everywhere() {
 #[test]
 fn a_piece_follows_its_starting_breakpoints_law() {
     let e = ramp();
-    assert_eq!(e.value_at(Beat::new(0.0)), Some(Db::new(0.0)));
-    assert_eq!(e.value_at(Beat::new(1.0)), Some(Db::new(0.0)));
+    assert_eq!(e.value_at(Beat::ZERO), Some(Db::UNITY));
+    assert_eq!(e.value_at(Beat::new(1.0)), Some(Db::UNITY));
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Db::new(0.25)));
     assert_eq!(e.value_at(Beat::new(2.5)), Some(Db::new(0.5625)));
     assert_eq!(e.value_at(Beat::new(3.0)), Some(Db::new(1.0)));
@@ -64,7 +64,7 @@ fn a_linear_piece_is_the_straight_line() {
 fn a_breakpoint_reads_its_own_value() {
     let mut e = Trajectory::new();
     e.add_breakpoint(
-        Breakpoint::new(Beat::new(0.0), Db::new(0.0))
+        Breakpoint::new(Beat::ZERO, Db::UNITY)
             .unwrap()
             .with_law(Law::Hold),
     );
@@ -74,7 +74,7 @@ fn a_breakpoint_reads_its_own_value() {
             .with_law(Law::Hold),
     );
     e.add_breakpoint(point(4.0, 9.0));
-    assert_eq!(e.value_at(Beat::new(1.999)), Some(Db::new(0.0)));
+    assert_eq!(e.value_at(Beat::new(1.999)), Some(Db::UNITY));
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Db::new(5.0)));
     assert_eq!(e.value_at(Beat::new(3.999)), Some(Db::new(5.0)));
 }
@@ -95,16 +95,16 @@ fn add_breakpoint_keeps_time_order_and_replaces_a_tie() {
 }
 
 fn unit_db() -> LineRange<Db> {
-    LineRange::new(Db::new(0.0), Db::new(1.0)).unwrap()
+    LineRange::new(Db::UNITY, Db::new(1.0)).unwrap()
 }
 
 /// A range is unwritable with its ends reversed or either end NaN, so a
 /// trajectory never clamps by one.
 #[test]
 fn a_reversed_or_nan_range_cannot_be_built() {
-    assert!(LineRange::new(Db::new(1.0), Db::new(0.0)).is_none());
-    assert!(LineRange::new(Db::new(f64::NAN), Db::new(0.0)).is_none());
-    assert!(LineRange::new(Db::new(0.0), Db::new(f64::NAN)).is_none());
+    assert!(LineRange::new(Db::new(1.0), Db::UNITY).is_none());
+    assert!(LineRange::new(Db::new(f64::NAN), Db::UNITY).is_none());
+    assert!(LineRange::new(Db::UNITY, Db::new(f64::NAN)).is_none());
     assert!(LineRange::new(Db::new(f64::NEG_INFINITY), Db::new(f64::INFINITY)).is_some());
 }
 
@@ -115,8 +115,8 @@ fn a_range_clamps_what_is_read() {
     e.add_breakpoint(point(0.0, -1.0));
     e.add_breakpoint(point(2.0, 3.0));
     assert_eq!(e.range(), Some(unit_db()));
-    assert_eq!(e.value_at(Beat::new(0.0)), Some(Db::new(0.0)));
-    assert_eq!(e.value_at(Beat::new(0.25)), Some(Db::new(0.0)));
+    assert_eq!(e.value_at(Beat::ZERO), Some(Db::UNITY));
+    assert_eq!(e.value_at(Beat::new(0.25)), Some(Db::UNITY));
     assert_eq!(e.value_at(Beat::new(1.0)), Some(Db::new(1.0)));
     assert_eq!(e.value_at(Beat::new(1.5)), Some(Db::new(1.0)));
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Db::new(1.0)));
@@ -128,7 +128,7 @@ fn a_range_clamps_what_is_read() {
 #[test]
 fn a_bipolar_trajectory_reads_in_its_unit() {
     let mut e = Trajectory::new();
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Bipolar::MIN).unwrap())
+    e.add_breakpoint(Breakpoint::new(Beat::ZERO, Bipolar::MIN).unwrap())
         .add_breakpoint(Breakpoint::new(Beat::new(4.0), Bipolar::MAX).unwrap());
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Bipolar::NEUTRAL));
     assert_eq!(
@@ -138,10 +138,7 @@ fn a_bipolar_trajectory_reads_in_its_unit() {
     let e = e.with_range(
         LineRange::new(Bipolar::new(-0.5).unwrap(), Bipolar::new(0.5).unwrap()).unwrap(),
     );
-    assert_eq!(
-        e.value_at(Beat::new(0.0)),
-        Some(Bipolar::new(-0.5).unwrap())
-    );
+    assert_eq!(e.value_at(Beat::ZERO), Some(Bipolar::new(-0.5).unwrap()));
     assert_eq!(e.value_at(Beat::new(4.0)), Some(Bipolar::new(0.5).unwrap()));
 }
 
@@ -153,7 +150,7 @@ fn an_f64_unit_is_read_at_its_own_width() {
     use tutti_units::Azimuth;
     let tiny = 90.0 + 1e-9;
     let mut e = Trajectory::new();
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Azimuth::new(10.0)).unwrap())
+    e.add_breakpoint(Breakpoint::new(Beat::ZERO, Azimuth::new(10.0)).unwrap())
         .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(tiny)).unwrap());
     assert_eq!(e.value_at(Beat::new(4.0)), Some(Azimuth::new(tiny)));
     assert_ne!(tiny as f32 as f64, tiny, "the figure needs more than f32");
@@ -167,7 +164,7 @@ fn an_f64_unit_is_read_at_its_own_width() {
 fn a_bearing_trajectory_crosses_the_seam() {
     use tutti_units::Azimuth;
     let mut e = Trajectory::new();
-    e.add_breakpoint(Breakpoint::new(Beat::new(0.0), Azimuth::new(170.0)).unwrap())
+    e.add_breakpoint(Breakpoint::new(Beat::ZERO, Azimuth::new(170.0)).unwrap())
         .add_breakpoint(Breakpoint::new(Beat::new(4.0), Azimuth::new(-170.0)).unwrap());
     assert_eq!(e.value_at(Beat::new(2.0)), Some(Azimuth::new(-180.0)));
     assert_eq!(e.value_at(Beat::new(1.0)), Some(Azimuth::new(175.0)));
@@ -181,7 +178,7 @@ fn a_bearing_trajectory_crosses_the_seam() {
 fn a_trajectory_reads_back_through_add_breakpoint() {
     let mut e = Trajectory::new().with_range(LineRange::new(Db::new(-6.0), Db::new(6.0)).unwrap());
     e.add_breakpoint(
-        Breakpoint::new(Beat::new(0.0), Db::new(0.0))
+        Breakpoint::new(Beat::ZERO, Db::UNITY)
             .unwrap()
             .with_law(Law::Hold),
     )
@@ -207,11 +204,11 @@ fn a_trajectory_reads_back_through_add_breakpoint() {
 #[test]
 fn a_breakpoint_refuses_a_time_that_is_not_finite() {
     for raw in [f64::NAN, -f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        assert_eq!(Breakpoint::new(Beat::new(raw), Db::new(0.0)), None, "{raw}");
+        assert_eq!(Breakpoint::new(Beat::new(raw), Db::UNITY), None, "{raw}");
     }
     for raw in [f64::MIN, -0.0, 0.0, f64::MAX] {
         assert!(
-            Breakpoint::new(Beat::new(raw), Db::new(0.0)).is_some(),
+            Breakpoint::new(Beat::new(raw), Db::UNITY).is_some(),
             "{raw}"
         );
     }
@@ -225,7 +222,7 @@ fn value_at_is_total_over_every_beat() {
     e.add_breakpoint(point(0.0, 0.0))
         .add_breakpoint(point(4.0, 8.0));
     assert_eq!(e.value_at(Beat::new(f64::INFINITY)), Some(Db::new(8.0)));
-    assert_eq!(e.value_at(Beat::new(f64::NEG_INFINITY)), Some(Db::new(0.0)));
+    assert_eq!(e.value_at(Beat::new(f64::NEG_INFINITY)), Some(Db::UNITY));
     assert!(e.value_at(Beat::new(f64::NAN)).is_some());
 }
 

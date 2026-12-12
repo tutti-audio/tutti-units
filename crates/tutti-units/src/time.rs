@@ -20,9 +20,6 @@ use crate::{Hz, SampleRate, Samples, Unit};
 pub struct Seconds(f64);
 
 impl Seconds {
-    /// No time.
-    pub const ZERO: Seconds = Seconds(0.0);
-
     /// The frequency this is the period of (`1 / t`), or `None` for a zero, a negative or a
     /// non-finite time, and for a time whose frequency overflows. [`Hz::period`] is its
     /// inverse.
@@ -224,9 +221,6 @@ pub struct TimecodeFrames(f64);
 const EXACT_FRAMES: f64 = (1u64 << 53) as f64;
 
 impl TimecodeFrames {
-    /// No frames.
-    pub const ZERO: TimecodeFrames = TimecodeFrames(0.0);
-
     /// The count of a whole number of frames, exact up to 2^53.
     #[inline]
     #[must_use]

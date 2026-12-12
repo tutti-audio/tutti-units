@@ -5,12 +5,12 @@ use super::*;
 #[test]
 fn change_after_is_the_first_change_strictly_after_the_beat() {
     let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(Beat::new(8.0), seven_eight()),
         MeterChange::new(Beat::new(15.0), TimeSignature::default()),
     ])
     .unwrap();
-    assert_eq!(map.change_after(Beat::new(0.0)), Some(Beat::new(8.0)));
+    assert_eq!(map.change_after(Beat::ZERO), Some(Beat::new(8.0)));
     assert_eq!(map.change_after(Beat::new(7.5)), Some(Beat::new(8.0)));
     assert_eq!(
         map.change_after(Beat::new(8.0)),
@@ -39,7 +39,7 @@ fn a_position_just_before_a_bar_line_stays_in_the_bar_before() {
         assert_eq!(p.bar, BarNumber::new(0), "{tiny:e}");
         assert_eq!(p.beat_in_bar, BeatsPerBar::new(4).unwrap(), "{tiny:e}");
         assert!(
-            p.fraction >= BeatDuration::new(0.0) && p.fraction < sig.beat_length(),
+            p.fraction >= BeatDuration::ZERO && p.fraction < sig.beat_length(),
             "{tiny:e}: {:?}",
             p.fraction
         );
@@ -53,7 +53,7 @@ fn a_position_just_before_a_bar_line_stays_in_the_bar_before() {
     assert!(p.fraction < seven_eight().beat_length());
     // A position a hair under a beat line (a quotient that rounds up).
     let p = sig.bar_at(Beat::new(3.0 - 1e-16));
-    assert!(p.fraction >= BeatDuration::new(0.0) && p.fraction < BeatDuration::new(1.0));
+    assert!(p.fraction >= BeatDuration::ZERO && p.fraction < BeatDuration::new(1.0));
 }
 
 /// The `rem < 0` arm is reached by `-5e-324`: `v / 4` underflows to
@@ -64,7 +64,7 @@ fn the_smallest_negative_position_is_the_last_instant_of_the_bar_before() {
     let p = sig.bar_at(Beat::new(-5e-324));
     assert_eq!(p.bar, BarNumber::new(0));
     assert_eq!(p.beat_in_bar, BeatsPerBar::new(4).unwrap());
-    assert!(p.fraction >= BeatDuration::new(0.0) && p.fraction < sig.beat_length());
+    assert!(p.fraction >= BeatDuration::ZERO && p.fraction < sig.beat_length());
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn constant_meter_counts_bars_from_one() {
 fn constant_meter_handles_compound_bars() {
     // A 7/8 bar is 3.5 quarter notes, and the notated beat is an eighth.
     let m = seven_eight();
-    assert_eq!(m.bar_at(Beat::new(0.0)).bar, BarNumber::new(1));
+    assert_eq!(m.bar_at(Beat::ZERO).bar, BarNumber::new(1));
     assert_eq!(m.bar_at(Beat::new(3.0)).bar, BarNumber::new(1));
     assert_eq!(
         m.bar_at(Beat::new(3.0)).beat_in_bar,
@@ -189,7 +189,7 @@ fn a_bar_start_is_the_downbeat_of_its_own_bar_at_any_change_beat() {
     for origin in [0.1, 0.3, 1.0 / 3.0, 4.1, 64.1, 1000.7] {
         for second in signatures {
             let map = MeterMap::new([
-                MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+                MeterChange::new(Beat::ZERO, TimeSignature::default()),
                 MeterChange::new(Beat::new(origin), second),
             ])
             .unwrap();
@@ -219,7 +219,7 @@ fn a_position_just_under_a_change_stays_in_the_segment_before() {
                 let rounded_start = first + signature.bar_length().get() * bars as f64;
                 let second = rounded_start.next_up();
                 let map = MeterMap::new([
-                    MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+                    MeterChange::new(Beat::ZERO, TimeSignature::default()),
                     MeterChange::new(Beat::new(first), signature),
                     MeterChange::new(Beat::new(second), TimeSignature::default()),
                 ])
@@ -243,7 +243,7 @@ fn a_position_just_under_a_change_stays_in_the_segment_before() {
 #[test]
 fn bars_after_a_change_at_beat_0_1_start_where_bar_start_says() {
     let four_four = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(Beat::new(0.1), TimeSignature::default()),
     ])
     .unwrap();
@@ -258,7 +258,7 @@ fn bars_after_a_change_at_beat_0_1_start_where_bar_start_says() {
         BarNumber::new(18)
     );
     let sixty_fourth = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(
             Beat::new(0.1),
             TimeSignature::new(BeatsPerBar::new(1).unwrap(), NoteValue::new(64).unwrap()),
@@ -289,7 +289,7 @@ fn map_defaults_to_constant_four_four() {
 #[test]
 fn map_with_one_change_matches_the_bare_signature() {
     // The single-entry map the `SetTimeSignature` sugar builds.
-    let map = MeterMap::new([MeterChange::new(Beat::new(0.0), seven_eight())]).unwrap();
+    let map = MeterMap::new([MeterChange::new(Beat::ZERO, seven_eight())]).unwrap();
     let plain = seven_eight();
     for b in [0.0, 1.75, 3.5, 10.0] {
         assert_eq!(map.bar_at(Beat::new(b)), plain.bar_at(Beat::new(b)));
@@ -304,7 +304,7 @@ fn map_with_one_change_matches_the_bare_signature() {
 fn map_numbers_bars_continuously_across_a_change() {
     // 4/4 for 2 bars (8 quarters), then 3/4.
     let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(
             Beat::new(8.0),
             TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
@@ -312,7 +312,7 @@ fn map_numbers_bars_continuously_across_a_change() {
     ])
     .unwrap();
 
-    assert_eq!(map.bar_at(Beat::new(0.0)).bar, BarNumber::new(1));
+    assert_eq!(map.bar_at(Beat::ZERO).bar, BarNumber::new(1));
     assert_eq!(map.bar_at(Beat::new(4.0)).bar, BarNumber::new(2));
     // The change lands exactly on bar 3's downbeat; numbering must not skip
     // or repeat.
@@ -327,7 +327,7 @@ fn map_numbers_bars_continuously_across_a_change() {
 #[test]
 fn map_bar_start_inverts_bar_at_across_changes() {
     let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), seven_eight()),
+        MeterChange::new(Beat::ZERO, seven_eight()),
         MeterChange::new(Beat::new(14.0), TimeSignature::default()),
         MeterChange::new(
             Beat::new(30.0),
@@ -352,7 +352,7 @@ fn map_bar_start_inverts_bar_at_across_changes() {
 #[test]
 fn map_refuses_an_unsorted_list() {
     let refused = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(Beat::new(16.0), seven_eight()),
         MeterChange::new(Beat::new(4.0), TimeSignature::default()),
     ]);
@@ -394,12 +394,12 @@ fn map_refuses_two_changes_at_one_beat() {
     for second in [TimeSignature::default(), seven_eight()] {
         assert_eq!(
             MeterMap::new([
-                MeterChange::new(Beat::new(0.0), TimeSignature::default()),
-                MeterChange::new(Beat::new(0.0), second),
+                MeterChange::new(Beat::ZERO, TimeSignature::default()),
+                MeterChange::new(Beat::ZERO, second),
             ]),
             Err(TryFromMeterMapError::Duplicate {
                 index: 1,
-                beat: Beat::new(0.0)
+                beat: Beat::ZERO
             })
         );
     }
@@ -410,7 +410,7 @@ fn map_refuses_two_changes_at_one_beat() {
 #[test]
 fn map_accepts_a_sorted_list_from_the_origin_and_keeps_it() {
     let changes = [
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(Beat::new(8.0), seven_eight()),
         MeterChange::new(Beat::new(15.0), TimeSignature::default()),
     ];
@@ -461,7 +461,7 @@ fn map_starts_a_new_bar_at_an_off_grid_change() {
     // there passes over the bug every other offset exposes.
     for offset in [0.5, 1.0, 2.0, 3.0, 3.5] {
         let map = MeterMap::new([
-            MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+            MeterChange::new(Beat::ZERO, TimeSignature::default()),
             MeterChange::new(
                 Beat::new(offset),
                 TimeSignature::new(BeatsPerBar::new(3).unwrap(), NoteValue::QUARTER),
@@ -469,7 +469,7 @@ fn map_starts_a_new_bar_at_an_off_grid_change() {
         ])
         .unwrap();
         assert_eq!(
-            map.bar_at(Beat::new(0.0)).bar,
+            map.bar_at(Beat::ZERO).bar,
             BarNumber::new(1),
             "origin must be bar 1 (change at {offset})"
         );
@@ -480,7 +480,7 @@ fn map_starts_a_new_bar_at_an_off_grid_change() {
         );
         assert!(map.bar_at(Beat::new(offset)).is_downbeat());
         // Bar 1 has exactly one downbeat: the origin, not the change.
-        assert_eq!(map.bar_start(BarNumber::new(1)), Beat::new(0.0));
+        assert_eq!(map.bar_start(BarNumber::new(1)), Beat::ZERO);
         assert_eq!(map.bar_start(BarNumber::new(2)), Beat::new(offset));
         // And the following 3/4 bar lands one bar-length later.
         assert_eq!(
@@ -497,7 +497,7 @@ fn map_starts_a_new_bar_at_an_off_grid_change() {
 #[test]
 fn map_does_not_over_count_an_exact_segment() {
     let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         // Exactly four 4/4 bars.
         MeterChange::new(
             Beat::new(16.0),
@@ -546,7 +546,7 @@ fn deserialization_refuses_hostile_values() {
 fn map_refuses_non_finite_beats() {
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let refused = MeterMap::new([
-            MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+            MeterChange::new(Beat::ZERO, TimeSignature::default()),
             MeterChange::new(Beat::new(bad), seven_eight()),
             MeterChange::new(Beat::new(8.0), seven_eight()),
         ]);
@@ -587,7 +587,7 @@ fn display_reads_as_music() {
 #[test]
 fn map_round_trips_and_rederives_its_cache() {
     let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(Beat::new(8.0), seven_eight()),
         MeterChange::new(
             Beat::new(22.0),
@@ -626,7 +626,7 @@ fn map_round_trips_and_rederives_its_cache() {
 #[test]
 fn the_derived_cache_is_not_on_the_wire() {
     let changes = [
-        MeterChange::new(Beat::new(0.0), TimeSignature::default()),
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
         MeterChange::new(Beat::new(8.0), seven_eight()),
     ];
     let json = serde_json::to_string(&MeterMap::new(changes).unwrap()).unwrap();
@@ -698,7 +698,7 @@ fn map_deserialization_refuses_nested_signatures() {
         r#"[{"beat": 0.0, "signature": {"beats_per_bar": 7, "note_value": 8}}]"#,
     )
     .unwrap();
-    let sig = map.at(Beat::new(0.0));
+    let sig = map.at(Beat::ZERO);
     assert_eq!(sig, seven_eight());
     assert!(
         sig.bar_length().get().is_finite(),
@@ -714,11 +714,11 @@ fn map_deserialization_refuses_nested_signatures() {
 fn next_bar_line_agrees_with_bar_at_and_bar_start_after_a_change_at_seven_thirds() {
     let at = 7.0 / 3.0;
     let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+        MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(at), TimeSignature::from_numbers(3, 4).unwrap()),
     ])
     .unwrap();
-    assert_eq!(map.next_bar_line(Beat::new(0.0)), Beat::new(0.0));
+    assert_eq!(map.next_bar_line(Beat::ZERO), Beat::ZERO);
     assert_eq!(map.next_bar_line(Beat::new(0.5)), Beat::new(at));
     assert_eq!(
         map.next_bar_line(Beat::new(at)),
@@ -745,7 +745,7 @@ fn next_bar_line_is_at_or_after_the_beat() {
     assert_eq!(m.next_bar_line(Beat::new(4.0)), Beat::new(4.0));
     assert_eq!(m.next_bar_line(Beat::new(7.99)), Beat::new(8.0));
     let three_four = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+        MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(4.0), TimeSignature::from_numbers(3, 4).unwrap()),
     ])
     .unwrap();
@@ -757,7 +757,7 @@ fn next_bar_line_is_at_or_after_the_beat() {
 #[test]
 fn with_change_at_truncates_and_a_repeat_is_nothing() {
     let project = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+        MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(16.0), TimeSignature::from_numbers(5, 4).unwrap()),
     ])
     .unwrap();
@@ -768,7 +768,7 @@ fn with_change_at_truncates_and_a_repeat_is_nothing() {
     assert_eq!(
         new.changes(),
         [
-            MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+            MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
             MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(3, 4).unwrap()),
         ]
     );
@@ -792,7 +792,7 @@ fn with_change_at_truncates_and_a_repeat_is_nothing() {
 #[test]
 fn with_change_at_a_change_beat_replaces_it() {
     let project = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), TimeSignature::from_numbers(4, 4).unwrap()),
+        MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
         MeterChange::new(Beat::new(4.0), TimeSignature::from_numbers(3, 4).unwrap()),
     ])
     .unwrap();
@@ -815,7 +815,7 @@ fn with_change_at_a_change_beat_replaces_it() {
 fn bar_at_saturates_at_the_ends_of_the_bar_range_and_reads_nan_as_the_origin() {
     let signature = TimeSignature::default();
     let map = MeterMap::new([
-        MeterChange::new(Beat::new(0.0), signature),
+        MeterChange::new(Beat::ZERO, signature),
         MeterChange::new(Beat::new(8.0), seven_eight()),
     ])
     .unwrap();
@@ -856,7 +856,7 @@ fn bar_at_saturates_at_the_ends_of_the_bar_range_and_reads_nan_as_the_origin() {
     }
     assert_eq!(
         signature.bar_at(Beat::new(f64::NAN)),
-        signature.bar_at(Beat::new(0.0))
+        signature.bar_at(Beat::ZERO)
     );
-    assert_eq!(map.bar_at(Beat::new(f64::NAN)), map.bar_at(Beat::new(0.0)));
+    assert_eq!(map.bar_at(Beat::new(f64::NAN)), map.bar_at(Beat::ZERO));
 }

@@ -227,7 +227,7 @@ mod tests {
     fn an_f64_param_keeps_its_width_and_its_cell_is_shared() {
         use tutti_units::Seconds;
         let long = Seconds::new(3600.0 + 1.0e-9); // not an f32
-        let a = Param::new(Seconds::new(0.0));
+        let a = Param::new(Seconds::ZERO);
         let b = a.clone();
         a.store(long);
         assert_eq!(b.load().get().to_bits(), long.get().to_bits());
