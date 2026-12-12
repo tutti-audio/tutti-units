@@ -264,8 +264,7 @@ impl Sum for Losses {
 
 /// One tally per count, in field order: a counter of `Losses` keeps `lost`, `evicted`,
 /// `refused` and `late` as four words, each saturating on its own, so a port's losses
-/// are one counter. A many-writer tally of `Losses` wraps per word instead; only the
-/// counter saturates.
+/// are one counter. A many-writer tally of `Losses` saturates per word the same way.
 impl Count for Losses {
     type Words = [u64; 4];
     #[inline]
