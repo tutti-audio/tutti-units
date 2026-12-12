@@ -24,6 +24,8 @@ assert_eq!(map.view(rate).frame_at_or_after(Beat::new(4.0)), Frame::new(76_800))
 # Ok::<(), tutti_tempo::TempoError>(())
 ```
 
+Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or

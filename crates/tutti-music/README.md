@@ -20,6 +20,8 @@ assert_eq!(pos.bar, BarNumber::new(3));
 assert_eq!(pos.beat_in_bar, BeatsPerBar::new(1).unwrap());
 ```
 
+Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or

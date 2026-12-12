@@ -30,6 +30,8 @@ serde = { version = "1", optional = true, default-features = false, features = [
 thiserror = { workspace = true }
 
 [dev-dependencies]
+# The crate docs join a tempo map with a meter map; the two crates do not depend on each other.
+tutti-music = { path = "../tutti-music" }
 tutti-test-support = { path = "../../testing/tutti-test-support" }
 assert_no_alloc = { version = "1", default-features = false }
 serde_json = "1"

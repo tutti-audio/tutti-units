@@ -1,4 +1,40 @@
-#![doc = include_str!("../README.md")]
+//! Musical vocabulary for audio code: notes, note values, time signatures and meter maps, bar
+//! numbers and SMPTE timecode, so a note, a bar and a timecode are each their own type.
+//!
+//! ```
+//! use tutti_music::{BarNumber, BeatsPerBar, MeterChange, MeterMap, Note, PitchClass, TimeSignature};
+//! use tutti_units::Beat;
+//!
+//! // A note is a pitch class in an octave, and knows its frequency.
+//! let a4 = Note::new(PitchClass::A, 4);
+//! assert!((a4.frequency().get() - 440.0).abs() < 1e-9);
+//!
+//! // 4/4 for two bars, then 7/8: beat 9.0 is the third beat of eighths in bar 3.
+//! let four_four = TimeSignature::from_numbers(4, 4).unwrap();
+//! let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
+//! let meter = MeterMap::new([
+//!     MeterChange::new(Beat::new(0.0), four_four),
+//!     MeterChange::new(Beat::new(8.0), seven_eight),
+//! ])
+//! .unwrap();
+//! let position = meter.bar_at(Beat::new(9.0));
+//! assert_eq!(position.bar, BarNumber::new(3));
+//! assert_eq!(position.beat_in_bar, BeatsPerBar::new(3).unwrap());
+//! ```
+//!
+//! A timecode counts frames at a rate, drop-frame labels included:
+//!
+//! ```
+//! use tutti_music::{SmpteFrameRate, SmpteTimecode};
+//! use tutti_units::Seconds;
+//!
+//! let at = SmpteTimecode::from_seconds(Seconds::new(3661.5), SmpteFrameRate::Fps30).unwrap();
+//! assert_eq!(at.to_string(), "01:01:01:15");
+//! ```
+//!
+//! To place those bars in time, build a tempo map with `tutti-tempo`: its crate docs show a
+//! beat of this crate's meter at a frame of a tempo map.
+//!
 //! ## What this is
 //!
 //! The vocabulary of written music, over the unit newtypes of `tutti-units`: a
@@ -66,3 +102,7 @@ pub use timecode::{
     SmpteFrameRate, SmpteTimecode, TimecodeHours, TimecodeMinutes, TimecodeSeconds,
     TryFromTimecodeHoursError, TryFromTimecodeMinutesError, TryFromTimecodeSecondsError,
 };
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
