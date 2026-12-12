@@ -1,5 +1,5 @@
 //! [`FrameClock`]: a playhead whose source of truth is an integer frame
-//! count, wrapping at a [`LoopRange`]. One implementation, so every
+//! count, wrapping at a [`LoopRange`](tutti_units::LoopRange). One implementation, so every
 //! clock that counts frames with it reads the same beats.
 //!
 //! The frame is the source of truth. A clock that adds
@@ -28,8 +28,8 @@
 //! assert_eq!(clock.beat(), Beat::new(3.0));
 //! ```
 
-use crate::{LoopRange, TimelineSegment};
-use tutti_units::{Beat, Bpm, SampleRate};
+use crate::TimelineSegment;
+use tutti_units::{Beat, Bpm, LoopRange, SampleRate};
 use tutti_units::{Frame, Samples};
 
 /// Where a counted playhead is: the beat at its current segment's first

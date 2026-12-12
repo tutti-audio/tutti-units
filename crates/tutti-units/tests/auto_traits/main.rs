@@ -6,17 +6,17 @@ use tutti_units::{
     Amplitude, ArcDegrees, At, Azimuth, Balance, Ballistics, Beat, BeatDuration, BeatsPerCycle,
     Bipolar, BitDepth, Blocks, Bpm, Calls, Cents, CentsSpan, Chunks, CompressionRatio, Db,
     Direction, Drive, Elevation, Feedback, Frame, FramesPerBeat, FrequencyRatio, Gain, HoldFactor,
-    Hz, Latency, LineRange, Losses, Messages, Metres, Mix, ModulationIndex, Moment, Normalized,
-    Pan, ParamId, Phase, PhaseIncrement, PhaseStep, PlaybackRate, Q, Radians, ReadPosition,
-    Recoveries, Resonance, Resyncs, RunningPhase, SamplePosition, SampleRate, SampleSpan, Samples,
-    Seconds, Semitones, Speed, Spread, StereoWidth, Tail, TimecodeFrames, TryFromBalanceError,
-    TryFromBallisticsError, TryFromBeatsPerCycleError, TryFromBipolarError, TryFromBitDepthError,
-    TryFromBpmError, TryFromCentsSpanError, TryFromElevationError, TryFromFeedbackError,
-    TryFromFramesPerBeatError, TryFromFrequencyRatioError, TryFromHoldFactorError,
-    TryFromMetresError, TryFromMixError, TryFromModulationIndexError, TryFromNormalizedError,
-    TryFromPanError, TryFromPlaybackRateError, TryFromResonanceError, TryFromSampleRateError,
-    TryFromSampleSpanError, TryFromSpeedError, TryFromSpreadError, TryFromStereoWidthError,
-    Velocity,
+    Hz, Latency, LineRange, LoopRange, Losses, Messages, Metres, Mix, ModulationIndex, Moment,
+    Normalized, Pan, ParamId, Phase, PhaseIncrement, PhaseStep, PlaybackRate, Q, Radians,
+    ReadPosition, Recoveries, Resonance, Resyncs, RunningPhase, SamplePosition, SampleRate,
+    SampleSpan, Samples, Seconds, Semitones, Speed, Spread, StereoWidth, Tail, TimecodeFrames,
+    TryFromBalanceError, TryFromBallisticsError, TryFromBeatsPerCycleError, TryFromBipolarError,
+    TryFromBitDepthError, TryFromBpmError, TryFromCentsSpanError, TryFromElevationError,
+    TryFromFeedbackError, TryFromFramesPerBeatError, TryFromFrequencyRatioError,
+    TryFromHoldFactorError, TryFromLoopRangeError, TryFromMetresError, TryFromMixError,
+    TryFromModulationIndexError, TryFromNormalizedError, TryFromPanError, TryFromPlaybackRateError,
+    TryFromResonanceError, TryFromSampleRateError, TryFromSampleSpanError, TryFromSpeedError,
+    TryFromSpreadError, TryFromStereoWidthError, Velocity,
 };
 
 fn assert_send_sync<T: Send + Sync + 'static>() {}
@@ -64,6 +64,8 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<TryFromHoldFactorError>();
     assert_send_sync::<Hz>();
     assert_send_sync::<Latency>();
+    assert_send_sync::<LoopRange>();
+    assert_send_sync::<TryFromLoopRangeError>();
     assert_send_sync::<LineRange<Hz>>();
     assert_send_sync::<Losses>();
     assert_send_sync::<Messages>();

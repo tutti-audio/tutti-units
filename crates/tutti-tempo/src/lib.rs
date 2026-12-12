@@ -27,7 +27,7 @@
 //! beat within [`FRAME_TOLERANCE`] of a frame is on it). A [`FrameClock`] keeps a
 //! playhead as an integer frame count and derives its beat in closed form, so a
 //! block at a time and a frame at a time read the same beats to the bit; the
-//! [`LoopRange`] it wraps at is never empty or reversed.
+//! [`LoopRange`](tutti_units::LoopRange) it wraps at is never empty or reversed.
 //!
 //! # Ramps as constant-tempo cells
 //!
@@ -52,7 +52,7 @@
 //! Off by default (`default = []`).
 //!
 //! - `serde`: `Serialize`/`Deserialize` on `TempoMap` (as its points, read back
-//!   through [`TempoMap::new`]), `TempoPoint`, `Transition`, `LoopRange` and
+//!   through [`TempoMap::new`]), `TempoPoint`, `Transition` and
 //!   `CellGrid` (read back through their refusing constructors), and
 //!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
@@ -65,7 +65,6 @@ extern crate alloc;
 mod error;
 mod frame_clock;
 mod grid;
-mod loop_range;
 mod map;
 mod point;
 mod segment;
@@ -75,7 +74,6 @@ mod view;
 pub use error::TempoError;
 pub use frame_clock::{FrameClock, SegmentOrigin};
 pub use grid::{CellGrid, TempoCell, TryFromCellGridError};
-pub use loop_range::{LoopRange, TryFromLoopRangeError};
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};
 pub use timeline::{FRAME_TOLERANCE, TimelineSegment, beats_per_sample, first_frame_at_or_after};

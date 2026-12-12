@@ -146,6 +146,9 @@ impl Normalized {
 /// Neither end is NaN and `start <= end` ([`new`](Self::new) refuses what is
 /// not), so a clamp by it cannot panic or yield NaN, and an infinite end is no
 /// clamp on that side.
+///
+/// A region of the timeline a playhead loops over is a [`LoopRange`](crate::LoopRange): beats,
+/// finite and never empty.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineRange<U> {
     start: U,

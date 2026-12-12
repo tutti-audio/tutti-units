@@ -16,7 +16,7 @@ workspace = true
 [features]
 default = []
 # `Serialize`/`Deserialize` on `TempoMap` (as its points, read back through `TempoMap::new`),
-# `TempoPoint`, `Transition`, `LoopRange` and `CellGrid` (read back through their refusing
+# `TempoPoint`, `Transition` and `CellGrid` (read back through their refusing
 # constructors), with the unit newtypes they are built from.
 serde = ["dep:serde", "tutti-units/serde"]
 

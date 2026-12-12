@@ -136,8 +136,9 @@ pub use stereo::{
     TryFromSpreadError, TryFromStereoWidthError,
 };
 pub use tempo::{
-    Beat, BeatDuration, BeatsPerCycle, Bpm, FramesPerBeat, PlaybackRate, TryFromBeatsPerCycleError,
-    TryFromBpmError, TryFromFramesPerBeatError, TryFromPlaybackRateError,
+    Beat, BeatDuration, BeatsPerCycle, Bpm, FramesPerBeat, LoopRange, PlaybackRate,
+    TryFromBeatsPerCycleError, TryFromBpmError, TryFromFramesPerBeatError, TryFromLoopRangeError,
+    TryFromPlaybackRateError,
 };
 pub use time::{Seconds, TimecodeFrames};
 pub use tutti_units_derive::Unit;
