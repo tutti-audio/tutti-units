@@ -16,7 +16,7 @@ allocate.
 ```rust
 use tutti_units::{Db, Hz, Mix, SampleRate, Seconds};
 
-let rate = SampleRate::of(48_000.0);
+let rate = SampleRate::new(48_000.0).unwrap();
 let attack = Seconds::new(0.010);
 assert_eq!(attack.to_samples(rate).get(), 480);
 

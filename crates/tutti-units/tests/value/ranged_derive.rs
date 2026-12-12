@@ -1,5 +1,5 @@
-//! `#[derive(Ranged)]` writes the range-checked contract over a predicate, and `of` is a
-//! constant.
+//! `#[derive(Ranged)]` writes the range-checked contract over a predicate, and `new(..).unwrap()`
+//! is a constant.
 
 use crate::range_contract::{RangeContract, check_range_contract};
 use tutti_units::{Quantity, Ranged, Unit};
@@ -29,7 +29,7 @@ struct Level(f64);
 #[ranged(error = BigOutOfRange, min = 0.0, max = f64::MAX, neutral = 0.0)]
 struct Big(f64);
 
-const TWO: Closed = Closed::of(2.0);
+const TWO: Closed = Closed::new(2.0).unwrap();
 
 /// The range of a predicate is exactly the raws it accepts: a NaN and an infinity fail the
 /// comparisons, and nothing is clamped.
@@ -38,29 +38,21 @@ fn a_float_predicate_refuses_nan_and_the_infinities() {
     check_range_contract(&RangeContract {
         new: Closed::new,
         get: Closed::get,
-        of: Some(Closed::of),
         valid: &[0.0, 1.0, 2.0],
         invalid: &[-0.0001, 2.0001, f64::NAN, f64::INFINITY, f64::NEG_INFINITY],
     });
     check_range_contract(&RangeContract {
         new: Count::new,
         get: Count::get,
-        of: Some(Count::of),
         valid: &[1, 8],
         invalid: &[0, 9, u8::MAX],
     });
 }
 
-/// `of` is usable in a constant and a refused literal panics with the range's words.
+/// `new(..).unwrap()` is usable in a constant, so a literal that is no value cannot compile.
 #[test]
-fn of_is_const_and_a_refused_literal_panics_naming_the_range() {
+fn new_unwrap_is_const() {
     assert_eq!(TWO.get(), 2.0);
-    let panic = std::panic::catch_unwind(|| Count::of(9)).expect_err("9 is refused");
-    let text = panic
-        .downcast_ref::<&str>()
-        .copied()
-        .expect("a str payload");
-    assert_eq!(text, "not within 1..=8");
 }
 
 /// The refused raw rides in the error, whose text names it and the range.
@@ -71,13 +63,13 @@ fn try_from_carries_the_refused_raw() {
         CountOutOfRange(9).to_string(),
         "9 is not within 1..=8".to_string()
     );
-    assert_eq!(u8::from(Count::of(3)), 3);
+    assert_eq!(u8::from(Count::new(3).unwrap()), 3);
 }
 
 /// An `f64` raw is a `Quantity` reading its raw.
 #[test]
 fn an_f64_raw_is_a_quantity_reading_its_raw() {
-    assert_eq!(Quantity::get(Closed::of(1.5)), 1.5);
+    assert_eq!(Quantity::get(Closed::new(1.5).unwrap()), 1.5);
 }
 
 /// The derive writes `Quantity` for every `f64` raw, and an interval type is a `Unit` too.
@@ -95,7 +87,6 @@ fn an_interval_is_checked_against_its_literals() {
     check_range_contract(&RangeContract {
         new: Level::new,
         get: Level::get,
-        of: Some(Level::of),
         valid: &[0.0, 1.0, 4.0],
         invalid: &[-0.1, 4.1, f64::NAN, f64::INFINITY, f64::NEG_INFINITY],
     });
@@ -113,29 +104,41 @@ fn an_interval_saturates_through_from_raw() {
     assert_eq!(Level::from_raw(f64::NAN).get(), 1.0);
     assert_eq!(Level::from_raw(2.5).get(), 2.5);
     assert_eq!(Level::clamped(f64::NAN), Level::default());
-    assert_eq!(Quantity::get(Level::of(3.0)), 3.0);
+    assert_eq!(Quantity::get(Level::new(3.0).unwrap()), 3.0);
 }
 
 /// A unit with a declared interval is a `Quantity`, orders, prints its raw and has the
 /// interval's `min`, `max` and `clamp`.
 #[test]
 fn an_interval_orders_prints_and_clamps() {
-    assert_eq!(Quantity::get(Level::of(2.5)), 2.5);
+    assert_eq!(Quantity::get(Level::new(2.5).unwrap()), 2.5);
     assert!(Level::MIN < Level::MAX);
-    assert_eq!(Level::of(2.5).to_string(), "2.5");
-    assert_eq!(Level::of(1.0).max(Level::of(3.0)), Level::of(3.0));
-    assert_eq!(Level::of(1.0).min(Level::of(3.0)), Level::of(1.0));
+    assert_eq!(Level::new(2.5).unwrap().to_string(), "2.5");
     assert_eq!(
-        Level::of(3.5).clamp(Level::of(1.0), Level::of(2.0)),
-        Level::of(2.0)
+        Level::new(1.0).unwrap().max(Level::new(3.0).unwrap()),
+        Level::new(3.0).unwrap()
     );
     assert_eq!(
-        Level::of(0.5).clamp(Level::of(1.0), Level::of(2.0)),
-        Level::of(1.0)
+        Level::new(1.0).unwrap().min(Level::new(3.0).unwrap()),
+        Level::new(1.0).unwrap()
     );
     assert_eq!(
-        Level::of(1.5).clamp(Level::of(1.0), Level::of(2.0)),
-        Level::of(1.5)
+        Level::new(3.5)
+            .unwrap()
+            .clamp(Level::new(1.0).unwrap(), Level::new(2.0).unwrap()),
+        Level::new(2.0).unwrap()
+    );
+    assert_eq!(
+        Level::new(0.5)
+            .unwrap()
+            .clamp(Level::new(1.0).unwrap(), Level::new(2.0).unwrap()),
+        Level::new(1.0).unwrap()
+    );
+    assert_eq!(
+        Level::new(1.5)
+            .unwrap()
+            .clamp(Level::new(1.0).unwrap(), Level::new(2.0).unwrap()),
+        Level::new(1.5).unwrap()
     );
 }
 
@@ -143,14 +146,16 @@ fn an_interval_orders_prints_and_clamps() {
 #[test]
 #[should_panic(expected = "lower end")]
 fn clamp_panics_when_the_ends_are_inverted() {
-    let _ = Level::of(1.0).clamp(Level::of(2.0), Level::of(1.0));
+    let _ = Level::new(1.0)
+        .unwrap()
+        .clamp(Level::new(2.0).unwrap(), Level::new(1.0).unwrap());
 }
 
 /// A symmetric interval negates inside itself and defaults to its neutral.
 #[test]
 fn a_symmetric_interval_negates() {
     assert_eq!(-Tilt::MAX, Tilt::MIN);
-    assert_eq!(-Tilt::of(0.25), Tilt::of(-0.25));
+    assert_eq!(-Tilt::new(0.25).unwrap(), Tilt::new(-0.25).unwrap());
     assert_eq!(Tilt::default().get(), 0.0);
     assert_eq!(Level::default().get(), 1.0);
 }
@@ -180,7 +185,7 @@ fn negative_zero_is_held_as_positive_zero() {
         Tilt::new(-0.0).unwrap().get(),
         Tilt::from_raw(-0.0).get(),
         Tilt::clamped(-0.0).get(),
-        (-Tilt::of(0.0)).get(),
+        (-Tilt::new(0.0).unwrap()).get(),
     ];
     for raw in held {
         assert_eq!(raw, 0.0);

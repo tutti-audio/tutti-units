@@ -3,7 +3,7 @@
 #![cfg(feature = "serde")]
 
 use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-use tutti_units::{Speed, SpeedOutOfRange};
+use tutti_units::{Speed, TryFromSpeedError};
 
 /// A speed is finite and above zero: zero is refused.
 #[test]
@@ -11,7 +11,6 @@ fn a_speed_is_finite_and_above_zero() {
     let c = RangeContract {
         new: Speed::new,
         get: Speed::get,
-        of: Some(Speed::of),
         valid: &[f64::MIN_POSITIVE, 1.0, 343.0, 1_500.0, f64::MAX],
         invalid: &[
             0.0,
@@ -24,8 +23,8 @@ fn a_speed_is_finite_and_above_zero() {
     };
     check_range_contract(&c);
     check_range_serde(&c);
-    assert_eq!(Speed::try_from(0.0), Err(SpeedOutOfRange(0.0)));
-    assert!(SpeedOutOfRange(-5.0).to_string().contains("-5"));
+    assert_eq!(Speed::try_from(0.0), Err(TryFromSpeedError(0.0)));
+    assert!(TryFromSpeedError(-5.0).to_string().contains("-5"));
 }
 
 /// The speed of sound in air at 20 degrees Celsius is 343 m/s.

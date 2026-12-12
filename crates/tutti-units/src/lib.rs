@@ -11,7 +11,7 @@
 //!
 //! // Seconds convert to frames with the rounding in the name.
 //! let block = Seconds::new(0.010_51); // 504.48 frames at 48 kHz
-//! assert_eq!(block.to_samples_ceil(SampleRate::SR_48K), Samples::new(505));
+//! assert_eq!(block.to_samples_ceil(SampleRate::HZ_48000), Samples::new(505));
 //!
 //! // A checked quantity refuses what it cannot hold instead of clamping.
 //! assert_eq!(SampleRate::new(0.0), None);
@@ -120,12 +120,12 @@ pub use frame::{At, Frame, Moment};
 pub use latency::Latency;
 pub use line_range::LineRange;
 pub use losses::Losses;
-pub use normalized::{Normalized, NormalizedOutOfRange};
+pub use normalized::{Normalized, TryFromNormalizedError};
 pub use param_id::ParamId;
 pub use real::Real;
 pub use samples::Samples;
 pub use tail::Tail;
-/// Writes a range-checked type's `new`, const `of`, `get`, `TryFrom<Raw>`, `From<Self> for Raw`
+/// Writes a range-checked type's `new`, `get`, `TryFrom<Raw>`, `From<Self> for Raw`
 /// and refused-raw error (with its `Display` and `Error` impls, so the calling crate needs
 /// only `tutti-units`), and [`Quantity`] over an `f64` raw. It emits no serde: a stored type adds
 /// `cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize), serde(try_from =
@@ -232,23 +232,23 @@ pub use tail::Tail;
 /// assert_eq!(Tilt::from_raw(f64::NAN), Tilt::default());
 /// assert_eq!(Tilt::from_raw(f64::INFINITY), Tilt::MAX);
 /// assert_eq!(-Tilt::MAX, Tilt::MIN);
-/// assert_eq!(Tilt::of(0.5).max(Tilt::MIN), Tilt::of(0.5));
+/// assert_eq!(Tilt::new(0.5).unwrap().max(Tilt::MIN), Tilt::new(0.5).unwrap());
 /// ```
 pub use tutti_units_derive::Ranged;
 pub use units::Quantity;
 pub use units::{
-    Amplitude, ArcDegrees, Azimuth, Balance, BalanceOutOfRange, Ballistics, Beat, BeatDuration,
-    BeatsPerCycle, BeatsPerCycleOutOfRange, Bipolar, BipolarOutOfRange, BitDepth,
-    BitDepthOutOfRange, Bpm, BpmOutOfRange, Cents, CentsSpan, CentsSpanOutOfRange,
-    CompressionRatio, Db, Direction, Drive, Elevation, ElevationOutOfRange, Feedback,
-    FeedbackOutOfRange, FramesPerBeat, FramesPerBeatOutOfRange, FrequencyRatio,
-    FrequencyRatioOutOfRange, Gain, HoldFactor, HoldFactorOutOfRange, Hz, Metres, MetresOutOfRange,
-    Mix, MixOutOfRange, ModulationIndex, ModulationIndexOutOfRange, Pan, PanOutOfRange, Phase,
-    PhaseIncrement, PhaseStep, PlaybackRate, PlaybackRateOutOfRange, Q, Radians, ReadPosition,
-    Resonance, ResonanceOutOfRange, RunningPhase, SamplePosition, SampleRate, SampleRateOutOfRange,
-    SampleSpan, SampleSpanOutOfRange, Seconds, Semitones, Speed, SpeedOutOfRange, Spread,
-    SpreadOutOfRange, StereoWidth, StereoWidthOutOfRange, TimecodeFrames, TryFromBallisticsError,
-    Unit, Velocity,
+    Amplitude, ArcDegrees, Azimuth, Balance, Ballistics, Beat, BeatDuration, BeatsPerCycle,
+    Bipolar, BitDepth, Bpm, Cents, CentsSpan, CompressionRatio, Db, Direction, Drive, Elevation,
+    Feedback, FramesPerBeat, FrequencyRatio, Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex,
+    Pan, Phase, PhaseIncrement, PhaseStep, PlaybackRate, Q, Radians, ReadPosition, Resonance,
+    RunningPhase, SamplePosition, SampleRate, SampleSpan, Seconds, Semitones, Speed, Spread,
+    StereoWidth, TimecodeFrames, TryFromBalanceError, TryFromBallisticsError,
+    TryFromBeatsPerCycleError, TryFromBipolarError, TryFromBitDepthError, TryFromBpmError,
+    TryFromCentsSpanError, TryFromElevationError, TryFromFeedbackError, TryFromFramesPerBeatError,
+    TryFromFrequencyRatioError, TryFromHoldFactorError, TryFromMetresError, TryFromMixError,
+    TryFromModulationIndexError, TryFromPanError, TryFromPlaybackRateError, TryFromResonanceError,
+    TryFromSampleRateError, TryFromSampleSpanError, TryFromSpeedError, TryFromSpreadError,
+    TryFromStereoWidthError, Unit, Velocity,
 };
 
 #[cfg(doctest)]

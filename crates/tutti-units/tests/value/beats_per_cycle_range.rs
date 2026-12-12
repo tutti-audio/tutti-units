@@ -3,7 +3,7 @@
 #![cfg(feature = "serde")]
 
 use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-use tutti_units::{BeatsPerCycle, BeatsPerCycleOutOfRange};
+use tutti_units::{BeatsPerCycle, TryFromBeatsPerCycleError};
 
 /// A cycle's span is finite and above zero beats, so a beat divided by it is
 /// always a cycle position.
@@ -12,7 +12,6 @@ fn a_span_is_finite_and_above_zero() {
     let c = RangeContract {
         new: BeatsPerCycle::new,
         get: BeatsPerCycle::get,
-        of: Some(BeatsPerCycle::of),
         valid: &[f64::MIN_POSITIVE, 0.25, 1.0, 4.0, 64.0, f64::MAX],
         invalid: &[0.0, -0.0, -4.0, f64::NEG_INFINITY, f64::INFINITY, f64::NAN],
     };
@@ -20,7 +19,7 @@ fn a_span_is_finite_and_above_zero() {
     check_range_serde(&c);
     assert_eq!(
         BeatsPerCycle::try_from(0.0),
-        Err(BeatsPerCycleOutOfRange(0.0))
+        Err(TryFromBeatsPerCycleError(0.0))
     );
-    assert!(BeatsPerCycleOutOfRange(-2.0).to_string().contains("-2"));
+    assert!(TryFromBeatsPerCycleError(-2.0).to_string().contains("-2"));
 }

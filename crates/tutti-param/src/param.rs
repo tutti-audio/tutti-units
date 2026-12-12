@@ -40,9 +40,9 @@ impl ParamCell {
     }
 
     /// A fresh private cell holding the current value, which no other holder shares:
-    /// the cell-level counterpart of [`Param::detach`]. Control thread only: it allocates.
+    /// the cell-level counterpart of [`Param::make_unique`]. Control thread only: it allocates.
     #[must_use]
-    pub fn detached(&self) -> Self {
+    pub fn to_unshared(&self) -> Self {
         Self(Arc::new(AtomicF64::new(self.0.load(Ordering::Acquire))))
     }
 
@@ -70,7 +70,7 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// Cloning shares the cell rather than copying the value, so a control thread
 /// and the audio thread hold the same `Param` and neither allocates to read or
 /// write it. [`load`](Self::load) and [`store`](Self::store) are safe on the
-/// audio thread; [`new`](Self::new), `clone` and [`detach`](Self::detach) are for the
+/// audio thread; [`new`](Self::new), `clone` and [`make_unique`](Self::make_unique) are for the
 /// control thread: `clone` bumps the reference count, so keep it off the audio path.
 ///
 /// The cell holds the unit's raw `f64`.
@@ -154,7 +154,7 @@ impl<U: Unit> Param<U> {
     /// point: a copy that snapped to a default would render something nobody
     /// heard. Control-thread only: it allocates, like [`Param::new`].
     #[inline]
-    pub fn detach(&mut self) {
+    pub fn make_unique(&mut self) {
         *self = Self::new(self.load());
     }
 
@@ -218,16 +218,16 @@ mod tests {
         assert!(cell.ptr_eq(&b.to_cell()));
     }
 
-    /// `detach` keeps the value and cuts the cell both ways.
+    /// `make_unique` keeps the value and cuts the cell both ways.
     #[test]
     fn detach_keeps_the_value_and_severs_the_cell() {
         let live = Param::new(Hz::new(440.0));
         let mut copy = live.clone();
-        copy.detach();
+        copy.make_unique();
         assert_eq!(
             copy.load(),
             Hz::new(440.0),
-            "detach keeps the current value"
+            "make_unique keeps the current value"
         );
 
         live.store(Hz::new(880.0));
@@ -263,10 +263,10 @@ mod tests {
     /// reads back exact, and a cell written out of range reads back saturated.
     #[test]
     fn a_span_is_a_param() {
-        let time = Param::new(SampleSpan::of(504.25));
+        let time = Param::new(SampleSpan::new(504.25).unwrap());
         let on_audio_thread = time.clone();
-        assert_eq!(on_audio_thread.load(), SampleSpan::of(504.25));
-        time.store(SampleSpan::of(48_000.5));
+        assert_eq!(on_audio_thread.load(), SampleSpan::new(504.25).unwrap());
+        time.store(SampleSpan::new(48_000.5).unwrap());
         assert_eq!(on_audio_thread.load().get(), 48_000.5);
 
         // A cell written by `f64`.
@@ -274,6 +274,6 @@ mod tests {
         cell.store(-3.0, core::sync::atomic::Ordering::Relaxed);
         assert_eq!(time.load(), SampleSpan::ZERO);
         cell.store(100.0, core::sync::atomic::Ordering::Relaxed);
-        assert_eq!(time.load(), SampleSpan::of(100.0));
+        assert_eq!(time.load(), SampleSpan::new(100.0).unwrap());
     }
 }

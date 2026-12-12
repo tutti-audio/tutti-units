@@ -78,8 +78,8 @@ unit! {
     /// use tutti_units::{Frame, Samples};
     /// let start = Frame::new(48_000);
     /// let later = start + Samples::new(512);
-    /// assert_eq!(later.since(start), Some(Samples::new(512)));
-    /// assert_eq!(start.since(later), None); // not a count: it is in the past
+    /// assert_eq!(later.checked_samples_since(start), Some(Samples::new(512)));
+    /// assert_eq!(start.checked_samples_since(later), None); // not a count: it is in the past
     /// ```
     pub struct Frame(u64): Display;
 }
@@ -139,7 +139,7 @@ impl Frame {
     ///
     /// ```
     /// use tutti_units::{Frame, SampleRate};
-    /// let (cd, dat) = (SampleRate::of(44_100.0), SampleRate::of(48_000.0));
+    /// let (cd, dat) = (SampleRate::new(44_100.0).unwrap(), SampleRate::new(48_000.0).unwrap());
     /// assert_eq!(Frame::new(44_100).rescaled(cd, dat), Frame::new(48_000));
     /// // 7 frames at 44.1 kHz are 7.619 at 48 kHz: the nearest is 8.
     /// assert_eq!(Frame::new(7).rescaled(cd, dat), Frame::new(8));
@@ -156,7 +156,7 @@ impl Frame {
     ///
     /// ```
     /// use tutti_units::{Frame, SampleRate, Seconds};
-    /// assert_eq!(Frame::new(24_000).to_seconds(SampleRate::of(48_000.0)), Seconds::new(0.5));
+    /// assert_eq!(Frame::new(24_000).to_seconds(SampleRate::new(48_000.0).unwrap()), Seconds::new(0.5));
     /// ```
     #[inline]
     #[must_use]
@@ -172,7 +172,7 @@ impl Frame {
     /// an unsigned subtraction either wraps or saturates, and both hide the
     /// ordering bug that produced a negative distance.
     #[inline]
-    pub fn since(self, earlier: Frame) -> Option<Samples> {
+    pub fn checked_samples_since(self, earlier: Frame) -> Option<Samples> {
         let d = self.0.checked_sub(earlier.0)?;
         usize::try_from(d).ok().map(Samples::new)
     }
@@ -210,9 +210,9 @@ impl AddAssign<Samples> for Frame {
 ///
 /// ```
 /// use tutti_units::{Frame, Moment, SampleRate, Samples};
-/// let m = Moment::new(Frame::new(48_000), SampleRate::of(48_000.0));
-/// let later = m.after(Samples::new(480));
-/// assert_eq!((later.frame(), later.rate()), (Frame::new(48_480), SampleRate::of(48_000.0)));
+/// let m = Moment::new(Frame::new(48_000), SampleRate::new(48_000.0).unwrap());
+/// let later = m.saturating_add(Samples::new(480));
+/// assert_eq!((later.frame(), later.rate()), (Frame::new(48_480), SampleRate::new(48_000.0).unwrap()));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -246,7 +246,7 @@ impl Moment {
     /// `frames` later, at the same rate.
     #[inline]
     #[must_use]
-    pub fn after(self, frames: Samples) -> Self {
+    pub fn saturating_add(self, frames: Samples) -> Self {
         Self {
             frame: self.frame + frames,
             rate: self.rate,
@@ -317,7 +317,7 @@ mod tests {
     /// **A frame is its count over the rate**: 24 000 frames at 48 kHz is half a second.
     #[test]
     fn a_frame_is_the_time_its_count_names() {
-        let rate = crate::SampleRate::of(48_000.0);
+        let rate = crate::SampleRate::new(48_000.0).unwrap();
         assert_eq!(Frame::new(24_000).to_seconds(rate).get(), 0.5);
         assert_eq!(Frame::new(0).to_seconds(rate).get(), 0.0);
     }
@@ -335,10 +335,13 @@ mod tests {
     #[test]
     fn since_is_checked() {
         assert_eq!(
-            Frame::new(600).since(Frame::new(88)),
+            Frame::new(600).checked_samples_since(Frame::new(88)),
             Some(Samples::new(512))
         );
-        assert_eq!(Frame::new(88).since(Frame::new(88)), Some(Samples::new(0)));
-        assert_eq!(Frame::new(88).since(Frame::new(600)), None);
+        assert_eq!(
+            Frame::new(88).checked_samples_since(Frame::new(88)),
+            Some(Samples::new(0))
+        );
+        assert_eq!(Frame::new(88).checked_samples_since(Frame::new(600)), None);
     }
 }

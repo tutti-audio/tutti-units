@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{Normalized, NormalizedOutOfRange, Samples, Unit};
+use tutti_units::{Normalized, Samples, TryFromNormalizedError, Unit};
 
 /// A normalized value is within `0..=1`, both ends included.
 #[test]
@@ -12,7 +12,6 @@ fn a_normalized_value_is_within_zero_and_one() {
     let c = RangeContract {
         new: Normalized::new,
         get: Normalized::get,
-        of: Some(Normalized::of),
         valid: &[0.0, f64::MIN_POSITIVE, 0.25, 0.5, 1.0],
         invalid: &[
             -f64::MIN_POSITIVE,
@@ -27,12 +26,12 @@ fn a_normalized_value_is_within_zero_and_one() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Normalized::try_from(2.0), Err(NormalizedOutOfRange(2.0)));
-    assert!(NormalizedOutOfRange(2.0).to_string().contains("2"));
+    assert_eq!(Normalized::try_from(2.0), Err(TryFromNormalizedError(2.0)));
+    assert!(TryFromNormalizedError(2.0).to_string().contains("2"));
     assert!(
-        NormalizedOutOfRange(2.0).to_string().contains("0..=1"),
+        TryFromNormalizedError(2.0).to_string().contains("0..=1"),
         "{}",
-        NormalizedOutOfRange(2.0)
+        TryFromNormalizedError(2.0)
     );
 }
 
@@ -85,10 +84,10 @@ fn a_plain_value_cannot_masquerade_as_a_normalized_one() {
 /// 0 too.
 #[test]
 fn progress_is_done_over_of_pinned_onto_the_unit_interval() {
-    let progress = |done, of| Normalized::progress(Samples::new(done), Samples::new(of));
-    assert_eq!(progress(1, 4), Normalized::of(0.25));
-    assert_eq!(progress(4, 4), Normalized::of(1.0));
-    assert_eq!(progress(9, 4), Normalized::of(1.0));
-    assert_eq!(progress(3, 0), Normalized::of(1.0));
-    assert_eq!(progress(0, 0), Normalized::of(0.0));
+    let progress = |done, of| Normalized::from_ratio(Samples::new(done), Samples::new(of));
+    assert_eq!(progress(1, 4), Normalized::new(0.25).unwrap());
+    assert_eq!(progress(4, 4), Normalized::new(1.0).unwrap());
+    assert_eq!(progress(9, 4), Normalized::new(1.0).unwrap());
+    assert_eq!(progress(3, 0), Normalized::new(1.0).unwrap());
+    assert_eq!(progress(0, 0), Normalized::new(0.0).unwrap());
 }

@@ -225,15 +225,15 @@ macro_rules! unit {
             pub fn max(self, other: Self) -> Self {
                 Self(<$raw>::max(self.0, other.0))
             }
-            /// Clamps into `lo..=hi`, in this unit.
+            /// Clamps into `min..=max`, in this unit.
             ///
             /// # Panics
             ///
-            /// Panics if `lo > hi`, matching the primitive's `clamp`.
+            /// Panics if `min > max`, matching the primitive's `clamp`.
             #[inline]
             #[must_use]
-            pub fn clamp(self, lo: Self, hi: Self) -> Self {
-                Self(<$raw>::clamp(self.0, lo.0, hi.0))
+            pub fn clamp(self, min: Self, max: Self) -> Self {
+                Self(<$raw>::clamp(self.0, min.0, max.0))
             }
         }
     };

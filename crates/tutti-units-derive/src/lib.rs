@@ -11,7 +11,7 @@ use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 
-/// Writes a range-checked type's `new`, const `of`, `get`, `TryFrom<Raw>`, `From<Self> for Raw`
+/// Writes a range-checked type's `new`, `get`, `TryFrom<Raw>`, `From<Self> for Raw`
 /// and refused-raw error (with its `Display` and `Error` impls), and `tutti_units::Quantity`
 /// over an `f64` raw.
 ///

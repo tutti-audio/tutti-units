@@ -20,14 +20,12 @@ fn a_bits_type_holds_zero_to_all_bits_set() {
     check_range_contract(&RangeContract {
         new: Seven::new,
         get: Seven::get,
-        of: Some(Seven::of),
         valid: &[0, 1, 64, 127],
         invalid: &[128, 200, u8::MAX],
     });
     check_range_contract(&RangeContract {
         new: TwentyEight::new,
         get: TwentyEight::get,
-        of: Some(TwentyEight::of),
         valid: &[0, 1, 0x0800_0000, 0x0FFF_FFFF],
         invalid: &[0x1000_0000, u32::MAX],
     });

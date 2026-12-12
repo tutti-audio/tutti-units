@@ -58,16 +58,19 @@ fn additive_units_sum_from_zero() {
         Radians::new(3.0)
     );
     assert_eq!(
-        [SampleSpan::of(10.5), SampleSpan::of(0.5)]
-            .into_iter()
-            .sum::<SampleSpan>(),
-        SampleSpan::of(11.0)
+        [
+            SampleSpan::new(10.5).unwrap(),
+            SampleSpan::new(0.5).unwrap()
+        ]
+        .into_iter()
+        .sum::<SampleSpan>(),
+        SampleSpan::new(11.0).unwrap()
     );
     assert_eq!(
-        [Metres::of(2.0), Metres::of(3.0)]
+        [Metres::new(2.0).unwrap(), Metres::new(3.0).unwrap()]
             .into_iter()
             .sum::<Metres>(),
-        Metres::of(5.0)
+        Metres::new(5.0).unwrap()
     );
 }
 

@@ -51,10 +51,13 @@ fn elevation_saturates_where_azimuth_wraps() {
     assert_eq!(Azimuth(200.0).wrap(), Azimuth(-160.0));
 
     assert_eq!(
-        Elevation::NEUTRAL.tilt_by(ArcDegrees(30.0)),
+        Elevation::clamped(Elevation::NEUTRAL.get() + 30.0),
         Elevation(30.0)
     );
-    assert_eq!(Elevation(80.0).tilt_by(ArcDegrees(30.0)), Elevation::UP);
+    assert_eq!(
+        Elevation::clamped(Elevation(80.0).get() + 30.0),
+        Elevation::UP
+    );
 
     // Ordering is meaningful here and absent on `Azimuth`.
     assert!(Elevation::DOWN < Elevation::NEUTRAL);
@@ -123,20 +126,20 @@ fn the_wrap_shortcuts_are_rem_euclid_exactly() {
 #[test]
 fn phase_advances_backwards_without_escaping_the_cycle() {
     // A reverse-rate modulator: the case a sign-preserving wrap breaks.
-    let p = Phase(0.1).advance(PhaseIncrement(-0.25));
+    let p = Phase(0.1).wrapping_add(PhaseIncrement(-0.25));
     assert_eq!(p, Phase(0.85));
     assert!((0.0..1.0).contains(&p.get()));
 
     // Forward across the seam.
     assert_eq!(
-        Phase(0.9).advance(PhaseIncrement(0.25)),
+        Phase(0.9).wrapping_add(PhaseIncrement(0.25)),
         Phase::wrapped(1.15)
     );
 
     // Walking a full cycle backwards stays in range at every step.
     let mut cursor = Phase::START;
     for _ in 0..40 {
-        cursor = cursor.advance(PhaseIncrement(-0.1));
+        cursor = cursor.wrapping_add(PhaseIncrement(-0.1));
         assert!((0.0..1.0).contains(&cursor.get()));
     }
 }
@@ -145,7 +148,7 @@ fn phase_advances_backwards_without_escaping_the_cycle() {
 fn phase_increment_derives_from_frequency_and_rate() {
     // One cycle per second at 100 Hz sampling = 1/100 turn per sample.
     assert_eq!(
-        PhaseIncrement::per_sample(Hz::new(1.0), SampleRate::of(100.0)),
+        PhaseIncrement::from_frequency(Hz::new(1.0), SampleRate::new(100.0).unwrap()),
         PhaseIncrement(0.01)
     );
 }
@@ -349,7 +352,7 @@ fn the_wraps_and_the_phase_step_narrow_to_the_f32_figures() {
         0
     ));
     assert!(narrows_to(
-        Phase(0.5).offset_by(PhaseIncrement(0.25)).get(),
+        Phase(0.5).wrapping_add(PhaseIncrement(0.25)).get(),
         0.75,
         0
     ));
@@ -359,7 +362,7 @@ fn the_wraps_and_the_phase_step_narrow_to_the_f32_figures() {
         0.716_814_7,
         1
     ));
-    let step = PhaseIncrement::per_sample(Hz::new(1000.0), SampleRate::SR_48K);
+    let step = PhaseIncrement::from_frequency(Hz::new(1000.0), SampleRate::HZ_48000);
     assert!(narrows_to(step.get(), 1.0 / 48.0, 1));
 }
 
@@ -369,39 +372,39 @@ const CYCLE: f64 = 18_446_744_073_709_551_616.0;
 fn running_phase_at_a_quarter_turn_is_two_to_the_62() {
     assert_eq!(RunningPhase::at(Phase(0.25)).get(), 1_u64 << 62);
     assert_eq!(RunningPhase::at(Phase(0.5)).get(), 1_u64 << 63);
-    assert_eq!(RunningPhase::at(Phase::START), RunningPhase::START);
+    assert_eq!(RunningPhase::at(Phase::START), RunningPhase::ZERO);
 }
 
 #[test]
 fn running_phase_at_wraps_a_setting_and_holds_a_non_finite_one_at_the_start() {
     assert_eq!(RunningPhase::at(Phase(1.25)).get(), 1_u64 << 62);
     assert_eq!(RunningPhase::at(Phase(-0.25)).get(), 3 * (1_u64 << 62));
-    assert_eq!(RunningPhase::at(Phase(f64::NAN)), RunningPhase::START);
-    assert_eq!(RunningPhase::at(Phase(f64::INFINITY)), RunningPhase::START);
+    assert_eq!(RunningPhase::at(Phase(f64::NAN)), RunningPhase::ZERO);
+    assert_eq!(RunningPhase::at(Phase(f64::INFINITY)), RunningPhase::ZERO);
 }
 
 #[test]
 fn a_step_of_two_to_the_k_wraps_to_the_start_after_two_to_the_64_minus_k_steps() {
     // 2^k * 2^(64-k) = 2^64 = 0 mod 2^64, and one step fewer is 2^64 - 2^k, not 0.
     for k in [40_u32, 52, 60, 63] {
-        let step = PhaseStep::from_count(1_u64 << k);
+        let step = PhaseStep::new(1_u64 << k);
         let n = 1_u64 << (64 - k);
-        let mut p = RunningPhase::START;
+        let mut p = RunningPhase::ZERO;
         for _ in 0..n - 1 {
-            p = p.advance(step);
+            p = p.wrapping_add(step);
         }
         assert_eq!(p.get(), (1_u64 << k).wrapping_neg(), "k {k}");
-        assert_eq!(p.advance(step), RunningPhase::START, "k {k}");
+        assert_eq!(p.wrapping_add(step), RunningPhase::ZERO, "k {k}");
     }
 }
 
 #[test]
 fn n_steps_are_n_times_the_step_modulo_two_to_the_64() {
-    let step = PhaseStep::from_count(0x0123_4567_89ab_cdef);
+    let step = PhaseStep::new(0x0123_4567_89ab_cdef);
     let n = 1_000_003_u64;
     let mut p = RunningPhase::at(Phase(0.125));
     for _ in 0..n {
-        p = p.advance(step);
+        p = p.wrapping_add(step);
     }
     let expect = (1_u64 << 61).wrapping_add(n.wrapping_mul(0x0123_4567_89ab_cdef));
     assert_eq!(p.get(), expect);
@@ -413,7 +416,7 @@ fn a_negative_increment_steps_backwards_by_its_complement() {
     let back = PhaseStep::from(PhaseIncrement(-0.125));
     assert_eq!(fwd.get(), 1_u64 << 61);
     assert_eq!(fwd.get().wrapping_add(back.get()), 0);
-    let p = RunningPhase::at(Phase(0.5)).advance(back);
+    let p = RunningPhase::at(Phase(0.5)).wrapping_add(back);
     assert_eq!(p.get(), 3 * (1_u64 << 61));
 }
 
@@ -427,14 +430,14 @@ fn a_non_finite_increment_is_a_held_phase() {
 #[test]
 fn a_slow_lfo_step_is_exact_to_one_count_and_a_period_returns_to_the_start() {
     // 0.01 Hz at 192 kHz: a period is 19.2e6 samples.
-    let inc = PhaseIncrement::per_sample(Hz::new(0.01), SampleRate::new(192_000.0).unwrap());
+    let inc = PhaseIncrement::from_frequency(Hz::new(0.01), SampleRate::new(192_000.0).unwrap());
     let step = PhaseStep::from(inc);
     // Within one count (2^-64 cycles, truncation) of the exact rational 1 / 19.2e6 of a cycle.
     let exact = CYCLE / 19_200_000.0;
     assert!((step.get() as f64 - exact).abs() <= 1.0, "{}", step.get());
-    let mut p = RunningPhase::START;
+    let mut p = RunningPhase::ZERO;
     for _ in 0..19_200_000_u64 {
-        p = p.advance(step);
+        p = p.wrapping_add(step);
     }
     // 19.2e6 steps carry at most 19.2e6 counts of error: 1e-12 of a cycle.
     let residue = p.get().min(p.get().wrapping_neg());

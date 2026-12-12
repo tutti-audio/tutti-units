@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{SampleSpan, SampleSpanOutOfRange, Unit};
+use tutti_units::{SampleSpan, TryFromSampleSpanError, Unit};
 
 /// A span of frames is within `0..=f64::MAX`: NaN, the infinities and every negative are refused, and a negative zero is held as zero.
 #[test]
@@ -12,7 +12,6 @@ fn a_span_is_within_zero_and_f64_max() {
     let c = RangeContract {
         new: SampleSpan::new,
         get: SampleSpan::get,
-        of: Some(SampleSpan::of),
         valid: &[0.0, f64::MIN_POSITIVE, 0.5, 504.0, 1.0e12, f64::MAX],
         invalid: &[
             -f64::MIN_POSITIVE,
@@ -28,15 +27,15 @@ fn a_span_is_within_zero_and_f64_max() {
     check_range_serde(&c);
     assert_eq!(
         SampleSpan::try_from(-50.0),
-        Err(SampleSpanOutOfRange(-50.0))
+        Err(TryFromSampleSpanError(-50.0))
     );
-    assert!(SampleSpanOutOfRange(-50.0).to_string().contains("-50"));
+    assert!(TryFromSampleSpanError(-50.0).to_string().contains("-50"));
     assert!(
-        SampleSpanOutOfRange(-50.0)
+        TryFromSampleSpanError(-50.0)
             .to_string()
             .contains("0..=f64::MAX"),
         "{}",
-        SampleSpanOutOfRange(-50.0)
+        TryFromSampleSpanError(-50.0)
     );
 }
 

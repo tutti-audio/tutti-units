@@ -22,9 +22,9 @@ use super::*;
 #[test]
 fn a_frequency_times_a_ratio_is_the_product_in_either_order() {
     let f = Hz::new(440.0);
-    assert_eq!(f * FrequencyRatio::of(1.5), Hz::new(660.0));
-    assert_eq!(FrequencyRatio::of(1.5) * f, Hz::new(660.0));
-    assert_eq!(f * FrequencyRatio::of(0.5), Hz::new(220.0));
+    assert_eq!(f * FrequencyRatio::new(1.5).unwrap(), Hz::new(660.0));
+    assert_eq!(FrequencyRatio::new(1.5).unwrap() * f, Hz::new(660.0));
+    assert_eq!(f * FrequencyRatio::new(0.5).unwrap(), Hz::new(220.0));
 }
 
 /// **`OCTAVE` doubles and `UNISON` keeps the frequency.**
@@ -40,21 +40,24 @@ fn octave_doubles_and_unison_keeps() {
 #[test]
 fn scaled_refuses_a_product_that_is_not_an_index() {
     assert_eq!(
-        ModulationIndex::of(2.0).scaled(1.5),
-        Some(ModulationIndex::of(3.0))
+        ModulationIndex::new(2.0).unwrap().scaled(1.5),
+        Some(ModulationIndex::new(3.0).unwrap())
     );
     assert_eq!(
-        ModulationIndex::of(2.0).scaled(0.0),
+        ModulationIndex::new(2.0).unwrap().scaled(0.0),
         Some(ModulationIndex::ZERO)
     );
-    assert_eq!(ModulationIndex::of(2.0).scaled(-1.0), None);
-    assert_eq!(ModulationIndex::of(2.0).scaled(f64::NAN), None);
-    assert_eq!(ModulationIndex::of(f64::MAX).scaled(2.0), None);
+    assert_eq!(ModulationIndex::new(2.0).unwrap().scaled(-1.0), None);
+    assert_eq!(ModulationIndex::new(2.0).unwrap().scaled(f64::NAN), None);
+    assert_eq!(ModulationIndex::new(f64::MAX).unwrap().scaled(2.0), None);
 }
 
 /// **`to_radians` keeps the value**: an index of `beta` is `beta` radians of peak deviation.
 #[test]
 fn to_radians_keeps_the_value() {
-    assert_eq!(ModulationIndex::of(2.5).to_radians(), Radians::new(2.5));
+    assert_eq!(
+        ModulationIndex::new(2.5).unwrap().to_radians(),
+        Radians::new(2.5)
+    );
     assert_eq!(ModulationIndex::ZERO.to_radians(), Radians::new(0.0));
 }

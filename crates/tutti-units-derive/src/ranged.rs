@@ -308,7 +308,6 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
     } else {
         quote!(#binding)
     };
-    let panic_text = format!("not {what}").replace('{', "{{").replace('}', "}}");
     let units = units_crate();
     let quantity = is_f64.then(|| {
         quote! {
@@ -369,23 +368,6 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
                     ::core::option::Option::Some(Self(#held))
                 } else {
                     ::core::option::Option::None
-                }
-            }
-
-            /// The value for a literal or a constant. For a value that
-            /// arrives from outside, use [`new`](Self::new).
-            ///
-            /// # Panics
-            ///
-            /// When the raw is refused by [`new`](Self::new); in a `const` that
-            /// is a compile error.
-            #[inline]
-            #[must_use]
-            #[track_caller]
-            pub const fn of(raw: #raw) -> Self {
-                match Self::new(raw) {
-                    ::core::option::Option::Some(value) => value,
-                    ::core::option::Option::None => ::core::panic!(#panic_text),
                 }
             }
 

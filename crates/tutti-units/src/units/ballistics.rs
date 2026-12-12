@@ -7,14 +7,14 @@ use super::*;
 ///
 /// Both times are finite and not negative; [`new`](Self::new) refuses anything else. A time of 0
 /// is instant. The pair is the times only: the one-pole step each follower runs is its own,
-/// and [`coeffs`](Self::coeffs) and [`coeff_over`](Self::coeff_over) are the coefficients it
+/// and [`to_coefficients`](Self::to_coefficients) and [`to_coefficient_over`](Self::to_coefficient_over) are the coefficients it
 /// steps with, as `current + c * (target - current)`.
 ///
 /// ```
 /// use tutti_units::{Ballistics, SampleRate, Seconds};
 ///
 /// let meter = Ballistics::new(Seconds::new(0.01), Seconds::new(0.1)).unwrap();
-/// let (attack, release) = meter.coeffs(SampleRate::of(48_000.0));
+/// let (attack, release) = meter.to_coefficients(SampleRate::new(48_000.0).unwrap());
 /// assert!(attack > release, "the shorter time closes more of the gap per sample");
 /// assert!(Ballistics::new(Seconds::new(-1.0), Seconds::new(0.1)).is_none());
 /// ```
@@ -62,30 +62,30 @@ impl Ballistics {
     }
 
     /// The one-pole coefficients `(attack, release)` of a smoother stepped once per sample at
-    /// `rate`: [`Seconds::one_pole_coeff`] of each time, `1 - exp(-1 / (t * rate))`, 1 for a
+    /// `rate`: [`Seconds::to_one_pole_coefficient`] of each time, `1 - exp(-1 / (t * rate))`, 1 for a
     /// time of 0.
     ///
     /// The coefficients are bare `f64`, which no unit covers (a fraction of the gap closed
     /// per step). Design coefficients, in `f64`; a bank narrows them once.
     #[inline]
     #[must_use]
-    pub fn coeffs(self, rate: SampleRate) -> (f64, f64) {
+    pub fn to_coefficients(self, rate: SampleRate) -> (f64, f64) {
         (
-            self.attack.one_pole_coeff(rate),
-            self.release.one_pole_coeff(rate),
+            self.attack.to_one_pole_coefficient(rate),
+            self.release.to_one_pole_coefficient(rate),
         )
     }
 
     /// The coefficient of the attack (`rising`) or the release, for a smoother stepped once
-    /// per `dt` of audio time: [`Seconds::one_pole_coeff_over`]. For a smoother stepped once
+    /// per `dt` of audio time: [`Seconds::to_one_pole_coefficient_over`]. For a smoother stepped once
     /// per block or per display frame. A time of 0 is 1, and a `dt` that is not above zero
     /// with a positive time moves nothing: 0. A design coefficient, in `f64`; a bank narrows it
     /// once.
     #[inline]
     #[must_use]
-    pub fn coeff_over(self, rising: bool, dt: Seconds) -> f64 {
+    pub fn to_coefficient_over(self, rising: bool, dt: Seconds) -> f64 {
         let time = if rising { self.attack } else { self.release };
-        time.one_pole_coeff_over(dt)
+        time.to_one_pole_coefficient_over(dt)
     }
 }
 

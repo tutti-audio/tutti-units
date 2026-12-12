@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{Pan, PanOutOfRange, Unit};
+use tutti_units::{Pan, TryFromPanError, Unit};
 
 /// A pan position is finite and within `-1.0..=1.0`, both ends included.
 #[test]
@@ -12,7 +12,6 @@ fn a_pan_position_is_finite_and_within_its_range() {
     let c = RangeContract {
         new: Pan::new,
         get: Pan::get,
-        of: Some(Pan::of),
         valid: &[-1.0, -0.5, 0.0, 0.5, 1.0],
         invalid: &[
             -1.0000001,
@@ -26,7 +25,7 @@ fn a_pan_position_is_finite_and_within_its_range() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Pan::try_from(2.0), Err(PanOutOfRange(2.0)));
+    assert_eq!(Pan::try_from(2.0), Err(TryFromPanError(2.0)));
 }
 
 /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,

@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{HoldFactor, HoldFactorOutOfRange, Unit};
+use tutti_units::{HoldFactor, TryFromHoldFactorError, Unit};
 
 /// A hold factor is finite and within `1.0..=4294967295.0`, both ends included.
 #[test]
@@ -12,7 +12,6 @@ fn a_hold_factor_is_finite_and_within_its_range() {
     let c = RangeContract {
         new: HoldFactor::new,
         get: HoldFactor::get,
-        of: Some(HoldFactor::of),
         valid: &[1.0, 2.6, 91.0, 4294967295.0],
         invalid: &[
             0.9999999,
@@ -27,7 +26,10 @@ fn a_hold_factor_is_finite_and_within_its_range() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(HoldFactor::try_from(-4.0), Err(HoldFactorOutOfRange(-4.0)));
+    assert_eq!(
+        HoldFactor::try_from(-4.0),
+        Err(TryFromHoldFactorError(-4.0))
+    );
 }
 
 /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,

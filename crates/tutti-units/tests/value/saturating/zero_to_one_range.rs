@@ -5,8 +5,8 @@
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
 use tutti_units::{
-    Feedback, FeedbackOutOfRange, Mix, MixOutOfRange, Resonance, ResonanceOutOfRange, Spread,
-    SpreadOutOfRange, Unit,
+    Feedback, Mix, Resonance, Spread, TryFromFeedbackError, TryFromMixError, TryFromResonanceError,
+    TryFromSpreadError, Unit,
 };
 
 /// A spread is finite and within `0.0..=1.0`, both ends included.
@@ -15,7 +15,6 @@ fn a_spread_is_finite_and_within_its_range() {
     let c = RangeContract {
         new: Spread::new,
         get: Spread::get,
-        of: Some(Spread::of),
         valid: &[0.0, f64::MIN_POSITIVE, 0.5, 1.0],
         invalid: &[
             -f64::MIN_POSITIVE,
@@ -29,7 +28,7 @@ fn a_spread_is_finite_and_within_its_range() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Spread::try_from(2.0), Err(SpreadOutOfRange(2.0)));
+    assert_eq!(Spread::try_from(2.0), Err(TryFromSpreadError(2.0)));
 }
 
 /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,
@@ -64,7 +63,6 @@ fn a_resonance_is_finite_and_within_zero_to_one() {
     let c = RangeContract {
         new: Resonance::new,
         get: Resonance::get,
-        of: Some(Resonance::of),
         valid: &[0.0, 0.3, 0.999_999, 1.0 - f64::EPSILON, 1.0],
         invalid: &[
             -0.0000001,
@@ -78,8 +76,8 @@ fn a_resonance_is_finite_and_within_zero_to_one() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Resonance::try_from(1.5), Err(ResonanceOutOfRange(1.5)));
-    assert_eq!(Resonance::try_from(-0.5), Err(ResonanceOutOfRange(-0.5)));
+    assert_eq!(Resonance::try_from(1.5), Err(TryFromResonanceError(1.5)));
+    assert_eq!(Resonance::try_from(-0.5), Err(TryFromResonanceError(-0.5)));
     assert_eq!(Resonance::new(1.0), Some(Resonance::SELF_OSCILLATION));
 }
 
@@ -110,7 +108,6 @@ fn a_feedback_is_finite_and_below_unity() {
     let c = RangeContract {
         new: Feedback::new,
         get: Feedback::get,
-        of: Some(Feedback::of),
         valid: &[0.0, 0.3, 0.98, 0.99],
         invalid: &[
             -f64::MIN_POSITIVE,
@@ -125,7 +122,7 @@ fn a_feedback_is_finite_and_below_unity() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Feedback::try_from(1.0), Err(FeedbackOutOfRange(1.0)));
+    assert_eq!(Feedback::try_from(1.0), Err(TryFromFeedbackError(1.0)));
     assert_eq!(Feedback::new(0.99), Some(Feedback::MAX_STABLE));
 }
 
@@ -154,7 +151,6 @@ fn a_mix_is_finite_and_within_zero_to_one() {
     let c = RangeContract {
         new: Mix::new,
         get: Mix::get,
-        of: Some(Mix::of),
         valid: &[0.0, f64::MIN_POSITIVE, 0.5, 1.0],
         invalid: &[
             -f64::MIN_POSITIVE,
@@ -168,7 +164,7 @@ fn a_mix_is_finite_and_within_zero_to_one() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Mix::try_from(1.5), Err(MixOutOfRange(1.5)));
+    assert_eq!(Mix::try_from(1.5), Err(TryFromMixError(1.5)));
     assert_eq!(Mix::new(0.0), Some(Mix::DRY));
     assert_eq!(Mix::new(1.0), Some(Mix::WET));
 }
@@ -198,5 +194,10 @@ fn a_mix_default_is_the_valid_wet() {
 fn a_mix_orders_by_its_raw() {
     assert!(Mix::DRY < Mix::WET);
     assert_eq!(Mix::DRY.min(Mix::WET), Mix::DRY);
-    assert_eq!(Mix::of(0.5).clamp(Mix::DRY, Mix::of(0.25)), Mix::of(0.25));
+    assert_eq!(
+        Mix::new(0.5)
+            .unwrap()
+            .clamp(Mix::DRY, Mix::new(0.25).unwrap()),
+        Mix::new(0.25).unwrap()
+    );
 }

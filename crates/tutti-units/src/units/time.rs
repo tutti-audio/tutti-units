@@ -125,7 +125,7 @@ impl Hz {
     /// whole fraction of the rate (a quarter, an eighth) turns an exact fraction of `TAU`.
     #[inline]
     #[must_use]
-    pub fn angle_per_frame(self, rate: SampleRate) -> Radians {
+    pub fn to_radians_per_frame(self, rate: SampleRate) -> Radians {
         Radians::new(core::f64::consts::TAU * (self.get() / rate.get()))
     }
 }
@@ -199,7 +199,7 @@ impl Seconds {
     ///
     /// ```
     /// use tutti_units::{SampleRate, Seconds};
-    /// assert_eq!(Seconds::new(-0.5).to_frame_offset(SampleRate::SR_48K), -24_000);
+    /// assert_eq!(Seconds::new(-0.5).to_frame_offset(SampleRate::HZ_48000), -24_000);
     /// ```
     #[inline]
     pub fn to_frame_offset(self, sample_rate: SampleRate) -> i64 {
@@ -226,13 +226,13 @@ impl Seconds {
     /// is a decay length, not a frame count, so none of the `to_samples*` rounding
     /// applies. A design coefficient, in `f64`; a bank narrows it once.
     #[inline]
-    pub fn one_pole_coeff(self, rate: SampleRate) -> f64 {
+    pub fn to_one_pole_coefficient(self, rate: SampleRate) -> f64 {
         Self::one_pole(self.0 * rate.get())
     }
 
     /// The fraction of the gap a one-pole smoother with this time constant leaves each sample
     /// at `rate`: `r = exp(−1 / (τ · rate))`, the complement of
-    /// [`one_pole_coeff`](Self::one_pole_coeff) (`y = x + r · (y − x)`; 0 is instant, 1 holds).
+    /// [`to_one_pole_coefficient`](Self::to_one_pole_coefficient) (`y = x + r · (y − x)`; 0 is instant, 1 holds).
     ///
     /// Designed directly, never as `1 − c`: for a time constant under a frame `c` is within
     /// rounding of 1 and `1 − c` loses `r`'s digits, where `exp` keeps them. A decay length
@@ -240,14 +240,14 @@ impl Seconds {
     /// infinite one holds: 1. A design figure, in `f64`; a bank narrows it once.
     #[inline]
     #[must_use]
-    pub fn one_pole_leave(self, rate: SampleRate) -> f64 {
+    pub fn to_one_pole_decay(self, rate: SampleRate) -> f64 {
         let n = self.0 * rate.get();
         if n > 0.0 { libm::exp(-1.0 / n) } else { 0.0 }
     }
 
     /// The coefficient of a one-pole smoother with this time constant
     /// stepped once per `step` of audio time: `1 − exp(−step / τ)`, as
-    /// [`one_pole_coeff`](Self::one_pole_coeff) with the step in seconds
+    /// [`to_one_pole_coefficient`](Self::to_one_pole_coefficient) with the step in seconds
     /// rather than one sample. For a smoother stepped once per block or per
     /// display frame.
     ///
@@ -256,7 +256,7 @@ impl Seconds {
     /// moves nothing: 0. A design coefficient, in `f64`; a bank narrows it once.
     #[inline]
     #[must_use]
-    pub fn one_pole_coeff_over(self, step: Seconds) -> f64 {
+    pub fn to_one_pole_coefficient_over(self, step: Seconds) -> f64 {
         if self.0 > 0.0 {
             if step.0 > 0.0 {
                 Self::one_pole(self.0 / step.0)
@@ -308,8 +308,8 @@ impl Seconds {
 /// Defined once, here, so every crate names the same type.
 ///
 /// A rate is finite and above zero: [`new`](Self::new) refuses anything else
-/// and [`of`](Self::of) panics on it, for a literal or a constant. The common
-/// rates are named constants (`SR_44K1`, `SR_48K`, ...).
+/// and `SampleRate::new(..).unwrap()` is a constant for a literal. The common
+/// rates are named constants (`HZ_44100`, `HZ_48000`, ...).
 ///
 /// There is no `Default` (a missing rate is visible where it is missing; the
 /// placeholder before a device's is known is [`DEFAULT`](Self::DEFAULT)) and
@@ -320,7 +320,7 @@ impl Seconds {
 /// implicit conversion would launder it in silently. A site that genuinely
 /// holds one writes `SampleRate::new(f64::from(x))`, where review can see it.
 ///
-/// `new` and `of` take Hertz; serde reads and writes the bare `f64` and
+/// `new` takes Hertz; serde reads and writes the bare `f64` and
 /// refuses what `new` refuses.
 /// [`get`](Self::get) is for a boundary the unit types do not cross (C ABI,
 /// IPC, WIT), not for arithmetic the type deliberately omits.
@@ -329,7 +329,7 @@ impl Seconds {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = SampleRateOutOfRange, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY)]
+#[ranged(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY)]
 pub struct SampleRate(f64);
 
 impl SampleRate {
@@ -359,11 +359,11 @@ impl SampleRate {
     ///
     /// # Panics
     ///
-    /// Panics if `lo > hi`, matching `f64::clamp`.
+    /// Panics if `min > max`, matching `f64::clamp`.
     #[inline]
     #[must_use]
-    pub fn clamp(self, lo: Self, hi: Self) -> Self {
-        Self(f64::clamp(self.0, lo.0, hi.0))
+    pub fn clamp(self, min: Self, max: Self) -> Self {
+        Self(f64::clamp(self.0, min.0, max.0))
     }
 }
 
@@ -391,25 +391,25 @@ impl core::fmt::Display for SampleRate {
 
 impl SampleRate {
     /// 44.1 kHz — the historic CD-audio rate.
-    pub const SR_44K1: Self = Self(44_100.0);
+    pub const HZ_44100: Self = Self(44_100.0);
 
     /// 48 kHz — the typical pro-audio default.
-    pub const SR_48K: Self = Self(48_000.0);
+    pub const HZ_48000: Self = Self(48_000.0);
 
     /// 88.2 kHz, twice the CD rate.
-    pub const SR_88K2: Self = Self(88_200.0);
+    pub const HZ_88200: Self = Self(88_200.0);
 
     /// 96 kHz.
-    pub const SR_96K: Self = Self(96_000.0);
+    pub const HZ_96000: Self = Self(96_000.0);
 
     /// 192 kHz.
-    pub const SR_192K: Self = Self(192_000.0);
+    pub const HZ_192000: Self = Self(192_000.0);
 
     /// 22.05 kHz, half the CD rate.
-    pub const SR_22K05: Self = Self(22_050.0);
+    pub const HZ_22050: Self = Self(22_050.0);
 
     /// 8 kHz, the telephone rate.
-    pub const SR_8K: Self = Self(8_000.0);
+    pub const HZ_8000: Self = Self(8_000.0);
 
     /// The placeholder rate for anything built before the device's is known.
     ///
@@ -421,7 +421,7 @@ impl SampleRate {
     /// 44.1 kHz. The placeholder is replaced before the first real block, so
     /// its value only affects rate-dependent defaults computed before
     /// `prepare` (a filter's initial coefficients).
-    pub const DEFAULT: Self = Self::SR_44K1;
+    pub const DEFAULT: Self = Self::HZ_44100;
 
     /// The frames in one second at this rate, rounded up: what a buffer holding
     /// a second of audio needs. A rate is above zero, so at least one frame.

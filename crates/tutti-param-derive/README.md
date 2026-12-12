@@ -21,7 +21,7 @@ enum Filter {
 }
 
 assert_eq!(Filter::COUNT, 3);
-assert_eq!(Filter::HighPass.step(), 1);
+assert_eq!(Filter::HighPass.to_step(), 1);
 assert_eq!(Filter::from_step(2), Filter::BandPass);
 assert_eq!(Filter::from_step(99), Filter::BandPass);
 ```

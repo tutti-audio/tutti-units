@@ -3,7 +3,7 @@
 /// A distance in metres, within `0..=f64::MAX`.
 ///
 /// [`new`](Self::new) refuses NaN, the infinities and anything negative, and so
-/// do `TryFrom<f64>` and serde; [`of`](Self::of) is for a literal;
+/// do `TryFrom<f64>` and serde;
 /// [`clamped`](Self::clamped) saturates. A
 /// separation between two points has no direction, so there is no signed
 /// distance type: [`abs_diff`](Self::abs_diff) is the gap between two
@@ -12,16 +12,16 @@
 /// ```
 /// use tutti_units::{Metres, Seconds, Speed};
 ///
-/// let delay = Metres::of(343.0) / Speed::SOUND_IN_AIR_20C;
+/// let delay = Metres::new(343.0).unwrap() / Speed::SOUND_IN_AIR_20C;
 /// assert_eq!(delay, Seconds::new(1.0));
-/// assert_eq!(Metres::of(2.0) / Metres::of(4.0), 0.5);
+/// assert_eq!(Metres::new(2.0).unwrap() / Metres::new(4.0).unwrap(), 0.5);
 /// assert_eq!(Metres::new(-1.0), None);
 /// ```
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = MetresOutOfRange, min = 0.0, max = f64::MAX, neutral = 0.0)]
+#[ranged(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0)]
 pub struct Metres(f64);
 
 /// A speed in metres per second: finite and above zero. It is the speed of
@@ -29,8 +29,7 @@ pub struct Metres(f64);
 /// the constant a delay is computed from; there is no signed velocity type.
 ///
 /// [`new`](Self::new) refuses NaN, the infinities, zero and anything
-/// negative, and so do `TryFrom<f64>` and serde; [`of`](Self::of) is for a
-/// literal.
+/// negative, and so do `TryFrom<f64>` and serde.
 ///
 /// ```
 /// use tutti_units::Speed;
@@ -42,7 +41,7 @@ pub struct Metres(f64);
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = SpeedOutOfRange, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX)]
+#[ranged(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX)]
 pub struct Speed(f64);
 
 use crate::{Ranged, Seconds};

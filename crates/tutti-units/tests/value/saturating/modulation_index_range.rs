@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{ModulationIndex, ModulationIndexOutOfRange, Unit};
+use tutti_units::{ModulationIndex, TryFromModulationIndexError, Unit};
 
 /// A modulation index is within `0..=f64::MAX`: zero is an index, a negative is not.
 #[test]
@@ -12,7 +12,6 @@ fn a_modulation_index_is_within_zero_and_f64_max() {
     let c = RangeContract {
         new: ModulationIndex::new,
         get: ModulationIndex::get,
-        of: Some(ModulationIndex::of),
         valid: &[0.0, f64::MIN_POSITIVE, 0.5, 8.0, f64::MAX],
         invalid: &[
             -1.0,
@@ -27,15 +26,15 @@ fn a_modulation_index_is_within_zero_and_f64_max() {
     check_range_serde(&c);
     assert_eq!(
         ModulationIndex::try_from(-5.0),
-        Err(ModulationIndexOutOfRange(-5.0))
+        Err(TryFromModulationIndexError(-5.0))
     );
-    assert!(ModulationIndexOutOfRange(-5.0).to_string().contains("-5"));
+    assert!(TryFromModulationIndexError(-5.0).to_string().contains("-5"));
     assert!(
-        ModulationIndexOutOfRange(-5.0)
+        TryFromModulationIndexError(-5.0)
             .to_string()
             .contains("0..=f64::MAX"),
         "{}",
-        ModulationIndexOutOfRange(-5.0)
+        TryFromModulationIndexError(-5.0)
     );
 }
 

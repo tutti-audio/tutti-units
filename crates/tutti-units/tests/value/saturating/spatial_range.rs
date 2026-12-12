@@ -4,9 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{
-    ArcDegrees, Elevation, ElevationOutOfRange, StereoWidth, StereoWidthOutOfRange, Unit,
-};
+use tutti_units::{Elevation, StereoWidth, TryFromElevationError, TryFromStereoWidthError, Unit};
 
 /// A stereo width is finite and within `0.0..=12.0`, both ends included.
 #[test]
@@ -14,7 +12,6 @@ fn a_stereo_width_is_finite_and_within_its_range() {
     let c = RangeContract {
         new: StereoWidth::new,
         get: StereoWidth::get,
-        of: Some(StereoWidth::of),
         valid: &[0.0, 0.5, 1.0, 2.0, 12.0],
         invalid: &[
             -0.0000001,
@@ -30,7 +27,7 @@ fn a_stereo_width_is_finite_and_within_its_range() {
     check_range_serde(&c);
     assert_eq!(
         StereoWidth::try_from(12.5),
-        Err(StereoWidthOutOfRange(12.5))
+        Err(TryFromStereoWidthError(12.5))
     );
 }
 
@@ -58,7 +55,6 @@ fn a_height_is_finite_and_within_the_poles() {
     let c = RangeContract {
         new: Elevation::new,
         get: Elevation::get,
-        of: Some(Elevation::of),
         valid: &[-90.0, -45.0, 0.0, 45.0, 90.0],
         invalid: &[
             -90.0000001,
@@ -72,7 +68,7 @@ fn a_height_is_finite_and_within_the_poles() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Elevation::try_from(91.0), Err(ElevationOutOfRange(91.0)));
+    assert_eq!(Elevation::try_from(91.0), Err(TryFromElevationError(91.0)));
 }
 
 /// `from_raw` holds the range whatever it is handed: a value past a pole lands on it, an
@@ -104,15 +100,18 @@ fn the_poles_order_and_negate_into_each_other() {
 
 /// A tilt past a pole stops there, and an interpolation never leaves the poles.
 #[test]
-fn tilt_by_saturates_at_the_poles_and_lerp_stays_between_them() {
-    assert_eq!(Elevation::UP.tilt_by(ArcDegrees::new(10.0)), Elevation::UP);
+fn a_tilt_past_a_pole_saturates_and_and_lerp_stays_between_them() {
     assert_eq!(
-        Elevation::DOWN.tilt_by(ArcDegrees::new(-10.0)),
+        Elevation::clamped(Elevation::UP.get() + 10.0),
+        Elevation::UP
+    );
+    assert_eq!(
+        Elevation::clamped(Elevation::DOWN.get() + -10.0),
         Elevation::DOWN
     );
     assert_eq!(
-        Elevation::NEUTRAL.tilt_by(ArcDegrees::new(30.0)),
-        Elevation::of(30.0)
+        Elevation::clamped(Elevation::NEUTRAL.get() + 30.0),
+        Elevation::new(30.0).unwrap()
     );
     for t in [-2.0, 0.0, 0.25, 1.0, 3.0] {
         let e = Elevation::DOWN.lerp(Elevation::UP, t);
@@ -122,9 +121,9 @@ fn tilt_by_saturates_at_the_poles_and_lerp_stays_between_them() {
 
 /// A NaN tilt or interpolation parameter reads level, as `from_raw` does.
 #[test]
-fn tilt_by_and_lerp_map_a_nan_to_level() {
+fn a_nan_tilt_and_lerp_map_to_level() {
     assert_eq!(
-        Elevation::UP.tilt_by(ArcDegrees::new(f64::NAN)),
+        Elevation::clamped(Elevation::UP.get() + f64::NAN),
         Elevation::NEUTRAL
     );
     assert_eq!(

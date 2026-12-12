@@ -92,10 +92,10 @@ impl Azimuth {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = ElevationOutOfRange, min = -90.0, max = 90.0, neutral = 0.0)]
+#[ranged(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0)]
 pub struct Elevation(f64);
 // NOT `Additive`: `Elevation + Elevation` is a position sum with no
-// origin, and it would also bypass the pole clamp. `tilt_by` is the addition.
+// origin, and it would also bypass the pole clamp. `Elevation::clamped(elevation.get() + arc.get())` is the addition.
 
 /// Where a source is aimed: a bearing and a height.
 ///
@@ -125,13 +125,6 @@ impl Elevation {
     /// Directly overhead.
     pub const UP: Elevation = Elevation::MAX;
 
-    /// Tilt by a signed arc, clamped at the poles. The replacement for `+`.
-    #[inline]
-    #[must_use]
-    pub fn tilt_by(self, arc: ArcDegrees) -> Elevation {
-        Elevation::from_raw(self.0 + arc.0)
-    }
-
     /// Straight-line interpolation, `t` in `0..=1`. Correct here precisely
     /// because there is no seam to cross.
     #[inline]
@@ -160,7 +153,7 @@ unit! {
 // `shortest_arc_to` are the wrapping forms, and they are the only forms.
 //
 // `Elevation` is left out for a different reason: its `+` must clamp at the
-// poles, which `Affine` also does not do. `tilt_by` is that form.
+// poles, which `Affine` also does not do. `Elevation::clamped` over the sum is that form.
 
 // ── Oscillator phase ────────────────────────────────────────────────────────
 //
@@ -200,7 +193,7 @@ impl Phase {
     pub const START: Phase = Phase(0.0);
 
     /// Wraps any finite value into `[0, 1)`. NaN and the infinities give NaN,
-    /// which no later `advance` recovers from.
+    /// which no later `wrapping_add` recovers from.
     ///
     /// `rem_euclid`, not `%` and not `.fract()`: both of those keep the sign of
     /// the input, so `-0.25` stays `-0.25` instead of becoming `0.75`. That is
@@ -235,15 +228,8 @@ impl Phase {
     /// modulator produces.
     #[inline]
     #[must_use]
-    pub fn advance(self, d: PhaseIncrement) -> Phase {
+    pub fn wrapping_add(self, d: PhaseIncrement) -> Phase {
         Phase::wrapped(self.0 + d.0)
-    }
-
-    /// Shift by a constant offset, wrapping — an LFO's phase-offset control.
-    #[inline]
-    #[must_use]
-    pub fn offset_by(self, offset: PhaseIncrement) -> Phase {
-        self.advance(offset)
     }
 
     /// `sin(2·pi·phase)`: the one sine of a phase. The turn is multiplied by
@@ -275,14 +261,14 @@ unit! {
 }
 // Deliberately NOT `Affine(PhaseIncrement)`, for the same reason
 // `Azimuth` declines it: the generated `+` does not wrap, and an unwrapped
-// phase is the bug. `advance` is the wrapping form.
+// phase is the bug. `wrapping_add` is the wrapping form.
 
 impl PhaseIncrement {
     /// The step that completes `frequency` cycles per second at `sample_rate`.
     ///
     /// At 20 Hz against 192 kHz the step is ~1.04e-4.
     #[inline]
-    pub fn per_sample(frequency: Hz, sample_rate: SampleRate) -> PhaseIncrement {
+    pub fn from_frequency(frequency: Hz, sample_rate: SampleRate) -> PhaseIncrement {
         PhaseIncrement::new(frequency.get() / sample_rate.get())
     }
 }
@@ -307,10 +293,10 @@ pub struct RunningPhase(u64);
 
 impl RunningPhase {
     /// The start of a cycle.
-    pub const START: RunningPhase = RunningPhase(0);
+    pub const ZERO: RunningPhase = RunningPhase(0);
 
     /// The running phase at a setting `phase`, wrapped into one cycle. NaN and the
-    /// infinities give [`START`](Self::START).
+    /// infinities give [`ZERO`](Self::ZERO).
     #[inline]
     #[must_use]
     pub fn at(phase: Phase) -> RunningPhase {
@@ -327,7 +313,7 @@ impl RunningPhase {
     /// Advances by one step, wrapping at a cycle with a wrapping add.
     #[inline]
     #[must_use]
-    pub const fn advance(self, step: PhaseStep) -> RunningPhase {
+    pub const fn wrapping_add(self, step: PhaseStep) -> RunningPhase {
         RunningPhase(self.0.wrapping_add(step.0))
     }
 }
@@ -336,7 +322,7 @@ impl RunningPhase {
 ///
 /// A negative [`PhaseIncrement`] is its two's-complement count, so a reverse-running phase
 /// is the same wrapping add. Built once from a [`PhaseIncrement`] with `From`, then
-/// [`RunningPhase::advance`] reuses it every sample.
+/// [`RunningPhase::wrapping_add`] reuses it every sample.
 ///
 /// Not serialized: a step is derived from a [`PhaseIncrement`] and a rate, which a document
 /// holds instead.
@@ -350,7 +336,7 @@ impl PhaseStep {
     /// A step of `count` times `2^-64` cycles.
     #[inline]
     #[must_use]
-    pub const fn from_count(count: u64) -> PhaseStep {
+    pub const fn new(count: u64) -> PhaseStep {
         PhaseStep(count)
     }
 
@@ -524,7 +510,7 @@ impl From<Elevation> for Radians {
 /// let _ = Radians::new(1.0).clamp(Radians::new(0.0), Radians::new(2.0));
 /// ```
 ///
-/// - `Azimuth + ArcDegrees`: `rotate_by`, which wraps; the operator would not. Same for `Elevation + ArcDegrees` against `tilt_by`, which clamps.
+/// - `Azimuth + ArcDegrees`: `rotate_by`, which wraps; the operator would not. Same for `Elevation + ArcDegrees` against `Elevation::clamped` over the sum, which clamps.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::{Azimuth, ArcDegrees};
@@ -533,7 +519,7 @@ impl From<Elevation> for Radians {
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::{Elevation, ArcDegrees};
-/// let _ = Elevation::of(80.0) + ArcDegrees::new(20.0);
+/// let _ = Elevation::new(80.0).unwrap() + ArcDegrees::new(20.0);
 /// ```
 ///
 /// - `Azimuth - Azimuth`: `shortest_arc_to`; a plain subtraction takes the long way around the seam.
@@ -567,7 +553,7 @@ impl From<Elevation> for Radians {
 /// let _ = Phase::new(1.5) % Phase::new(1.0);
 /// ```
 ///
-/// - `Phase + PhaseIncrement`: `advance`, which wraps; the operator would not.
+/// - `Phase + PhaseIncrement`: `wrapping_add`, which wraps; the operator would not.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::{Phase, PhaseIncrement};

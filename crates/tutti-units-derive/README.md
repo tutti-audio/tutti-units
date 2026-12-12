@@ -4,7 +4,7 @@
 [![docs.rs](https://docs.rs/tutti-units-derive/badge.svg)](https://docs.rs/tutti-units-derive)
 [![license](https://img.shields.io/crates/l/tutti-units-derive.svg)](#license)
 
-`#[derive(Ranged)]` for a range-checked value type: a one-field tuple struct whose `new` refuses a raw it cannot hold instead of clamping. It writes `new`, a const `of` for literals, `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the error type that carries the refused raw. For a closed `f64` interval it also writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
+`#[derive(Ranged)]` for a range-checked value type: a one-field tuple struct whose `new` refuses a raw it cannot hold instead of clamping. It writes `new`, `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the error type that carries the refused raw. For a closed `f64` interval it also writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
 
 Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports the derive, and do not depend on this crate directly: the code it writes names `::tutti_units`, so the deriving crate needs only `tutti-units`. A shape it cannot write (an enum, a generic type, a public field, a missing attribute) is a compile error that names the type and the reason.
 
@@ -20,7 +20,7 @@ pub struct Tilt(f64);
 
 assert_eq!(Tilt::new(2.0), None); // refused, never clamped
 assert_eq!(Tilt::try_from(2.0), Err(TiltOutOfRange(2.0)));
-assert_eq!(Tilt::of(0.5).get(), 0.5);
+assert_eq!(Tilt::new(0.5).unwrap().get(), 0.5);
 // `Unit::from_raw` saturates: a NaN reads the neutral, an infinity the nearer end.
 assert_eq!(Tilt::from_raw(f64::NAN), Tilt::default());
 assert_eq!(Tilt::from_raw(f64::INFINITY), Tilt::MAX);

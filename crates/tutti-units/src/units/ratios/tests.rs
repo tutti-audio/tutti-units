@@ -81,13 +81,16 @@ fn the_three_ratios_have_disjoint_ranges() {
     // The sharp case: 1.0 means "mild bell" as a Q and "self-oscillating"
     // as a ladder resonance. Same number, different instrument.
     assert!(Q(1.0) > Q::BUTTERWORTH);
-    assert_eq!(Resonance::of(1.0), Resonance::SELF_OSCILLATION);
+    assert_eq!(Resonance::new(1.0).unwrap(), Resonance::SELF_OSCILLATION);
 }
 
 /// 100 cents is one semitone, by the span's own converter.
 #[test]
 fn cents_span_converts_to_semitones() {
-    assert_eq!(CentsSpan::of(100.0).to_semitones(), Semitones(1.0));
+    assert_eq!(
+        CentsSpan::new(100.0).unwrap().to_semitones(),
+        Semitones(1.0)
+    );
 }
 
 #[test]

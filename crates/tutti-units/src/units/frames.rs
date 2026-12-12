@@ -14,14 +14,14 @@ use super::*;
 ///
 /// **Range-checked**, within `0..=f64::MAX`: [`new`](Self::new) refuses NaN, the
 /// infinities and anything below zero, and so do `TryFrom<f64>` and serde; a
-/// negative zero is held as zero. [`of`](Self::of) is for a literal. [`clamped`](Self::clamped)
+/// negative zero is held as zero. [`clamped`](Self::clamped)
 /// is the one saturating constructor; [`Unit::from_raw`] is it too, since a
 /// parameter cell holds any float.
 ///
 /// ```
 /// use tutti_units::{SamplePosition, SampleRate, SampleSpan, Seconds};
 ///
-/// let rate = SampleRate::of(48_000.0);
+/// let rate = SampleRate::new(48_000.0).unwrap();
 /// let delay = SampleSpan::from_seconds(Seconds::new(0.25), rate).unwrap();
 /// assert_eq!(delay.get(), 12_000.0);
 /// assert_eq!(SamplePosition::new(20_000.0) - delay, SamplePosition::new(8_000.0));
@@ -31,7 +31,7 @@ use super::*;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = SampleSpanOutOfRange, min = 0.0, max = f64::MAX, neutral = 0.0)]
+#[ranged(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0)]
 pub struct SampleSpan(f64);
 
 // NOT `Sub`, `Neg`, `Mul<f64>`, `Div<f64>`: each can leave the range. The
@@ -146,7 +146,7 @@ impl core::ops::Div for SampleSpan {
 }
 
 // The affine pairing with `SamplePosition`: a position moved by a span is a
-// position, and the span between two positions is `span_since`. There is no
+// position, and the span between two positions is `checked_span_since`. There is no
 // `pos - pos -> SampleSpan` operator: a later position minus an earlier one is
 // a span, the reverse is not, and an operator cannot refuse.
 impl core::ops::Add<SampleSpan> for SamplePosition {
@@ -185,7 +185,7 @@ impl SamplePosition {
     /// write position.
     #[inline]
     #[must_use]
-    pub fn span_since(self, earlier: SamplePosition) -> Option<SampleSpan> {
+    pub fn checked_span_since(self, earlier: SamplePosition) -> Option<SampleSpan> {
         SampleSpan::new(self.get() - earlier.get())
     }
 }
@@ -216,14 +216,14 @@ impl ReadPosition {
     /// and a frame count held as a float.
     pub const COUNTS_PER_FRAME: f64 = (1_u64 << Self::FRACTION_BITS) as f64;
     /// No frames back.
-    pub const START: ReadPosition = ReadPosition(0);
+    pub const ZERO: ReadPosition = ReadPosition(0);
     /// The last position, just under `2^32` frames: where every operation saturates.
     pub const MAX: ReadPosition = ReadPosition(u64::MAX);
 
     /// The position `count` times `2^-32` frames on.
     #[inline]
     #[must_use]
-    pub const fn from_count(count: u64) -> ReadPosition {
+    pub const fn new(count: u64) -> ReadPosition {
         ReadPosition(count)
     }
 
@@ -248,7 +248,7 @@ impl ReadPosition {
 
     /// The frames `time` occupies at `rate`, rounded to the nearest `2^-32` frame (the
     /// product is one `f64` multiply, within `2^-53` of itself). NaN and a negative time are
-    /// [`START`](Self::START); a time past the range is [`MAX`](Self::MAX).
+    /// [`ZERO`](Self::ZERO); a time past the range is [`MAX`](Self::MAX).
     #[inline]
     #[must_use]
     pub fn from_time(time: Seconds, rate: SampleRate) -> ReadPosition {
@@ -279,7 +279,7 @@ impl ReadPosition {
         Samples::new((self.0 >> Self::FRACTION_BITS) as usize)
     }
 
-    /// The position `frames` frames nearer the start, [`START`](Self::START) at most.
+    /// The position `frames` frames nearer the start, [`ZERO`](Self::ZERO) at most.
     #[inline]
     #[must_use]
     pub const fn saturating_sub(self, frames: Samples) -> ReadPosition {
@@ -291,7 +291,7 @@ impl ReadPosition {
     /// every operation on a position does.
     #[inline]
     #[must_use]
-    pub const fn advanced(self, step: ReadPosition, n: Samples) -> ReadPosition {
+    pub const fn saturating_add(self, step: ReadPosition, n: Samples) -> ReadPosition {
         ReadPosition(self.0.saturating_add(step.0.saturating_mul(n.get() as u64)))
     }
 }

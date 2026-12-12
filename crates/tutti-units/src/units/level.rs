@@ -265,7 +265,7 @@ impl From<Amplitude> for Gain {
 ///
 /// ```compile_fail,E0599
 /// use tutti_units::Gain;
-/// let _ = Gain::new(0.5).to_db();
+/// let _ = Db::from_amplitude(Gain::new(0.5));
 /// ```
 ///
 /// - `From<Gain> for Amplitude`: a negative gain has no amplitude. `to_amplitude` refuses it; `magnitude` names dropping the sign. (`From<Amplitude> for Gain` is present: total and lossless.)

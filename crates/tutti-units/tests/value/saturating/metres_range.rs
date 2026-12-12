@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{Metres, MetresOutOfRange, Unit};
+use tutti_units::{Metres, TryFromMetresError, Unit};
 
 /// A distance is within `0..=f64::MAX`: zero is a distance, a negative or non-finite raw is not.
 #[test]
@@ -12,7 +12,6 @@ fn a_distance_is_within_zero_and_f64_max() {
     let c = RangeContract {
         new: Metres::new,
         get: Metres::get,
-        of: Some(Metres::of),
         valid: &[0.0, f64::MIN_POSITIVE, 0.5, 343.0, f64::MAX],
         invalid: &[
             -1.0,
@@ -25,12 +24,14 @@ fn a_distance_is_within_zero_and_f64_max() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Metres::try_from(-5.0), Err(MetresOutOfRange(-5.0)));
-    assert!(MetresOutOfRange(-5.0).to_string().contains("-5"));
+    assert_eq!(Metres::try_from(-5.0), Err(TryFromMetresError(-5.0)));
+    assert!(TryFromMetresError(-5.0).to_string().contains("-5"));
     assert!(
-        MetresOutOfRange(-5.0).to_string().contains("0..=f64::MAX"),
+        TryFromMetresError(-5.0)
+            .to_string()
+            .contains("0..=f64::MAX"),
         "{}",
-        MetresOutOfRange(-5.0)
+        TryFromMetresError(-5.0)
     );
 }
 

@@ -4,7 +4,6 @@
 #[cfg(feature = "serde")]
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// What a type's author states: how to build it and which raws it takes.
 #[derive(Debug)]
@@ -13,8 +12,6 @@ pub(crate) struct RangeContract<'a, T, R> {
     pub new: fn(R) -> Option<T>,
     /// The accessor back to the raw.
     pub get: fn(T) -> R,
-    /// Present when the type has `of`.
-    pub of: Option<fn(R) -> T>,
     /// Raws the type accepts.
     pub valid: &'a [R],
     /// Raws the type refuses.
@@ -23,9 +20,9 @@ pub(crate) struct RangeContract<'a, T, R> {
 
 /// Checks that a type keeps the range contract.
 ///
-/// For each valid raw, `new`, `get`, `TryFrom`, `Into` and `of` agree. For each
+/// For each valid raw, `new`, `get`, `TryFrom`, and `Into` agree. For each
 /// invalid raw, `new` is `None`, `TryFrom` errs with an error that carries the
-/// raw (its `Debug` shows it) and `of` panics. The serde half is
+/// raw (its `Debug` shows it). The serde half is
 /// [`check_range_serde`].
 ///
 /// # Panics
@@ -43,9 +40,6 @@ where
         assert_eq!((c.get)(t), r, "get(new({r:?}))");
         assert_eq!(T::try_from(r).ok(), Some(t), "try_from({r:?})");
         assert_eq!(Into::<R>::into(t), r, "into({r:?})");
-        if let Some(of) = c.of {
-            assert_eq!(of(r), t, "of({r:?})");
-        }
     }
     for &r in c.invalid {
         assert!((c.new)(r).is_none(), "new accepted {r:?}");
@@ -54,12 +48,6 @@ where
             format!("{err:?}").contains(&format!("{r:?}")),
             "the error for {r:?} does not carry it: {err:?}"
         );
-        if let Some(of) = c.of {
-            assert!(
-                catch_unwind(AssertUnwindSafe(|| of(r))).is_err(),
-                "of accepted {r:?}"
-            );
-        }
     }
 }
 

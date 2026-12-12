@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{PlaybackRate, PlaybackRateOutOfRange, Unit};
+use tutti_units::{PlaybackRate, TryFromPlaybackRateError, Unit};
 
 /// A rate is within `0.25..=4.0`, both ends included; NaN, the infinities, zero and negatives are refused.
 #[test]
@@ -12,7 +12,6 @@ fn a_rate_is_within_a_quarter_and_four() {
     let c = RangeContract {
         new: PlaybackRate::new,
         get: PlaybackRate::get,
-        of: Some(PlaybackRate::of),
         valid: &[0.25, 0.5, 1.0, 2.0, 4.0],
         invalid: &[
             0.2499,
@@ -30,13 +29,15 @@ fn a_rate_is_within_a_quarter_and_four() {
     check_range_serde(&c);
     assert_eq!(
         PlaybackRate::try_from(8.0),
-        Err(PlaybackRateOutOfRange(8.0))
+        Err(TryFromPlaybackRateError(8.0))
     );
-    assert!(PlaybackRateOutOfRange(8.0).to_string().contains("8"));
+    assert!(TryFromPlaybackRateError(8.0).to_string().contains("8"));
     assert!(
-        PlaybackRateOutOfRange(8.0).to_string().contains("0.25..=4"),
+        TryFromPlaybackRateError(8.0)
+            .to_string()
+            .contains("0.25..=4"),
         "{}",
-        PlaybackRateOutOfRange(8.0)
+        TryFromPlaybackRateError(8.0)
     );
 }
 

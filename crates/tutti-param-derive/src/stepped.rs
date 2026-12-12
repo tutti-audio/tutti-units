@@ -25,7 +25,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
         impl #param::Stepped for #ty {
             const COUNT: u32 = #count;
 
-            fn step(self) -> u32 {
+            fn to_step(self) -> u32 {
                 match self {
                     #(#ty::#names => #steps,)*
                 }

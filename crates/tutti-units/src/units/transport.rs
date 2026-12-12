@@ -30,12 +30,12 @@ use super::*;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = BpmOutOfRange, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY)]
+#[ranged(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY)]
 pub struct Bpm(f64);
 
 // NOT `Additive`: the difference of two tempos is not a tempo, and
 // returning `Bpm` would let it be fed to a beat-rate calculation. Use
-// `differs_from` for the "did the tempo move?" test.
+// `is_apart_by_more_than` for the "did the tempo move?" test.
 // NOT `Scalable`, and no `Neg`: a scaled or negated tempo can leave the range
 // (a negative factor, an overflow). Scale the raw number and call `new`.
 impl Bpm {
@@ -53,15 +53,15 @@ impl Bpm {
         Bpm(self.0.max(other.0))
     }
 
-    /// Clamps into `lo..=hi`, in this unit.
+    /// Clamps into `min..=max`, in this unit.
     ///
     /// # Panics
     ///
-    /// Panics if `lo > hi`, matching `f64::clamp`.
+    /// Panics if `min > max`, matching `f64::clamp`.
     #[inline]
     #[must_use]
-    pub fn clamp(self, lo: Bpm, hi: Bpm) -> Bpm {
-        Bpm(self.0.clamp(lo.0, hi.0))
+    pub fn clamp(self, min: Bpm, max: Bpm) -> Bpm {
+        Bpm(self.0.clamp(min.0, max.0))
     }
 
     /// The tempo of a beat that lasts `period`: 60 over its seconds. `None`
@@ -70,7 +70,7 @@ impl Bpm {
     ///
     /// ```
     /// use tutti_units::{Bpm, Seconds};
-    /// assert_eq!(Bpm::from_beat_period(Seconds::new(0.5)), Some(Bpm::of(120.0)));
+    /// assert_eq!(Bpm::from_beat_period(Seconds::new(0.5)), Some(Bpm::new(120.0).unwrap()));
     /// ```
     #[inline]
     #[must_use]
@@ -85,11 +85,11 @@ impl Bpm {
     ///
     /// ```
     /// use tutti_units::{Bpm, Seconds};
-    /// assert_eq!(Bpm::of(120.0).beat_period(), Seconds::new(0.5));
+    /// assert_eq!(Bpm::new(120.0).unwrap().to_beat_period(), Seconds::new(0.5));
     /// ```
     #[inline]
     #[must_use]
-    pub fn beat_period(self) -> Seconds {
+    pub fn to_beat_period(self) -> Seconds {
         Seconds::new(60.0 / self.0)
     }
 
@@ -98,11 +98,11 @@ impl Bpm {
     ///
     /// ```
     /// use tutti_units::{BeatDuration, Bpm, Seconds};
-    /// assert_eq!(Bpm::of(90.0).beats_in(Seconds::new(2.0)), BeatDuration::new(3.0));
+    /// assert_eq!(Bpm::new(90.0).unwrap().to_beats(Seconds::new(2.0)), BeatDuration::new(3.0));
     /// ```
     #[inline]
     #[must_use]
-    pub fn beats_in(self, span: Seconds) -> BeatDuration {
+    pub fn to_beats(self, span: Seconds) -> BeatDuration {
         BeatDuration::new(span.get() * self.0 / 60.0)
     }
 
@@ -112,13 +112,13 @@ impl Bpm {
     ///
     /// ```
     /// use tutti_units::{Bpm, SampleRate};
-    /// let rate = SampleRate::of(48_000.0);
-    /// assert_eq!(Bpm::of(120.0).frames_per_beat(rate).map(|f| f.get()), Some(24_000.0));
-    /// assert_eq!(Bpm::of(f64::MIN_POSITIVE).frames_per_beat(rate), None);
+    /// let rate = SampleRate::new(48_000.0).unwrap();
+    /// assert_eq!(Bpm::new(120.0).unwrap().to_frames_per_beat(rate).map(|f| f.get()), Some(24_000.0));
+    /// assert_eq!(Bpm::new(f64::MIN_POSITIVE).unwrap().to_frames_per_beat(rate), None);
     /// ```
     #[inline]
     #[must_use]
-    pub fn frames_per_beat(self, rate: SampleRate) -> Option<FramesPerBeat> {
+    pub fn to_frames_per_beat(self, rate: SampleRate) -> Option<FramesPerBeat> {
         FramesPerBeat::new(rate.get() * 60.0 / self.0)
     }
 
@@ -131,7 +131,7 @@ impl Bpm {
     /// on every buffer from ULP noise.
     #[inline]
     #[must_use]
-    pub fn differs_from(self, other: Bpm, epsilon: Bpm) -> bool {
+    pub fn is_apart_by_more_than(self, other: Bpm, epsilon: Bpm) -> bool {
         (self.0 - other.0).abs() > epsilon.0
     }
 }
@@ -140,7 +140,7 @@ impl Bpm {
 impl Default for Bpm {
     #[inline]
     fn default() -> Bpm {
-        Bpm::of(120.0)
+        Bpm::new(120.0).unwrap()
     }
 }
 
@@ -207,7 +207,7 @@ impl Beat {
     /// integer part.
     #[inline]
     #[must_use]
-    pub fn cycles_in(self, span: BeatsPerCycle) -> f64 {
+    pub fn to_cycles(self, span: BeatsPerCycle) -> f64 {
         self.0 / span.0
     }
 }
@@ -223,7 +223,7 @@ impl Beat {
 /// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
 /// anything outside [`MIN`](Self::MIN)..=[`MAX`](Self::MAX) (`0.25..=4.0`, a
 /// resampler limit), and so do `TryFrom<f64>` and serde, so no backend setter
-/// can accept a speed another rejects. [`of`](Self::of) is for a literal.
+/// can accept a speed another rejects.
 /// [`clamped`](Self::clamped) is the one saturating constructor, for a value
 /// that arrives from a knob or a document; [`Unit::from_raw`] is it too, since
 /// a parameter cell holds any float. A NaN rate cannot exist.
@@ -239,7 +239,7 @@ impl Beat {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = PlaybackRateOutOfRange, min = 0.25, max = 4.0, neutral = 1.0)]
+#[ranged(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0)]
 pub struct PlaybackRate(f64);
 // NOT `Additive`: 2× plus 2× is not 4× — rates compose by multiplication.
 // NOT `Scalable`: scaling by a bare `f64` is how rate kinds get multiplied
@@ -406,29 +406,29 @@ impl BeatDuration {
 ///
 /// The one conversion between a span of beats and a count of frames: a
 /// reader placing a beat in a block multiplies a [`BeatDuration`] by it
-/// ([`frames_in`](Self::frames_in)), and one stepping back from frames
-/// divides by it ([`beats_over`](Self::beats_over)), so every reader groups
+/// ([`to_frames`](Self::to_frames)), and one stepping back from frames
+/// divides by it ([`to_beats`](Self::to_beats)), so every reader groups
 /// the arithmetic the same way and lands a beat on the same frame.
 ///
-/// Made from a tempo with [`Bpm::frames_per_beat`].
+/// Made from a tempo with [`Bpm::to_frames_per_beat`].
 ///
 /// ```
 /// use tutti_units::{BeatDuration, Bpm, FramesPerBeat, SampleRate};
 ///
-/// let fpb = Bpm::of(120.0).frames_per_beat(SampleRate::of(48_000.0)).unwrap();
+/// let fpb = Bpm::new(120.0).unwrap().to_frames_per_beat(SampleRate::new(48_000.0).unwrap()).unwrap();
 /// assert_eq!(fpb.get(), 24_000.0);
-/// assert_eq!(fpb.frames_in(BeatDuration::new(-0.5)), -12_000.0);
-/// assert_eq!(fpb.beats_over(6_000.0), BeatDuration::new(0.25));
+/// assert_eq!(fpb.to_frames(BeatDuration::new(-0.5)), -12_000.0);
+/// assert_eq!(fpb.to_beats(6_000.0), BeatDuration::new(0.25));
 /// assert_eq!(FramesPerBeat::new(f64::INFINITY), None);
 /// ```
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = FramesPerBeatOutOfRange, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX)]
+#[ranged(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX)]
 pub struct FramesPerBeat(f64);
 // NOT `Additive` or `Scalable`: a rate between two measures composes only by
-// converting through them, which `frames_in` and `beats_over` name.
+// converting through them, which `to_frames` and `to_beats` name.
 impl FramesPerBeat {
     /// The frames `span` covers, `span` times this: fractional, and negative
     /// for a negative span. A bare `f64` because no unit holds a signed
@@ -436,15 +436,15 @@ impl FramesPerBeat {
     /// it.
     #[inline]
     #[must_use]
-    pub fn frames_in(self, span: BeatDuration) -> f64 {
+    pub fn to_frames(self, span: BeatDuration) -> f64 {
         span.get() * self.0
     }
 
     /// The beats `frames` span, `frames` over this: the inverse of
-    /// [`frames_in`](Self::frames_in), over the same bare count of frames.
+    /// [`to_frames`](Self::to_frames), over the same bare count of frames.
     #[inline]
     #[must_use]
-    pub fn beats_over(self, frames: f64) -> BeatDuration {
+    pub fn to_beats(self, frames: f64) -> BeatDuration {
         BeatDuration::new(frames / self.0)
     }
 }
@@ -452,14 +452,14 @@ impl FramesPerBeat {
 /// A cycle's length in beats, for a clock that follows the transport: finite
 /// and above zero, so a cycle position is always the beat divided by it.
 ///
-/// A larger span is slower. `new` and `of` take beats, and serde reads and writes
+/// A larger span is slower. `new` takes beats, and serde reads and writes
 /// the bare `f64` and refuses what `new` refuses.
 #[repr(transparent)]
 #[derive(PartialOrd)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = BeatsPerCycleOutOfRange, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY)]
+#[ranged(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY)]
 pub struct BeatsPerCycle(f64);
 
 impl BeatsPerCycle {
@@ -472,10 +472,10 @@ impl BeatsPerCycle {
 }
 
 impl TryFrom<BeatDuration> for BeatsPerCycle {
-    type Error = BeatsPerCycleOutOfRange;
+    type Error = TryFromBeatsPerCycleError;
 
     #[inline]
-    fn try_from(span: BeatDuration) -> Result<Self, BeatsPerCycleOutOfRange> {
+    fn try_from(span: BeatDuration) -> Result<Self, TryFromBeatsPerCycleError> {
         Self::try_from(span.0)
     }
 }
@@ -508,19 +508,19 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Bpm;
-/// let _ = Bpm::of(120.0) - Bpm::of(60.0);
+/// let _ = Bpm::new(120.0).unwrap() - Bpm::new(60.0).unwrap();
 /// ```
 ///
 /// - `Bpm * f64`, `-Bpm`, `Bpm::from(f64)`, `Unit::from_raw`: each can build a zero, negative or non-finite tempo, which a `Bpm` never is. The named replacement is the checked constructor: scale the raw number (`get`) and call `Bpm::new`, which returns `None` when the result is not a tempo.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Bpm;
-/// let _ = Bpm::of(120.0) * 2.0;
+/// let _ = Bpm::new(120.0).unwrap() * 2.0;
 /// ```
 ///
 /// ```compile_fail,E0600
 /// use tutti_units::Bpm;
-/// let _ = -Bpm::of(120.0);
+/// let _ = -Bpm::new(120.0).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0308
@@ -545,28 +545,28 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
 /// let _: f64 = Beat::new(1.0).into();
 /// ```
 ///
-/// - `BeatDuration * FramesPerBeat`, `FramesPerBeat * f64`, `FramesPerBeat + FramesPerBeat`: a beat span becomes frames only through `FramesPerBeat::frames_in` and frames become beats only through `FramesPerBeat::beats_over`, so every reader groups the product the same way; a scaled or summed rate is a different tempo, made with `Bpm::frames_per_beat`.
+/// - `BeatDuration * FramesPerBeat`, `FramesPerBeat * f64`, `FramesPerBeat + FramesPerBeat`: a beat span becomes frames only through `FramesPerBeat::to_frames` and frames become beats only through `FramesPerBeat::to_beats`, so every reader groups the product the same way; a scaled or summed rate is a different tempo, made with `Bpm::to_frames_per_beat`.
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::{BeatDuration, FramesPerBeat};
-/// let _ = BeatDuration::new(1.0) * FramesPerBeat::of(24_000.0);
+/// let _ = BeatDuration::new(1.0) * FramesPerBeat::new(24_000.0).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::FramesPerBeat;
-/// let _ = FramesPerBeat::of(24_000.0) * 2.0;
+/// let _ = FramesPerBeat::new(24_000.0).unwrap() * 2.0;
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::FramesPerBeat;
-/// let _ = FramesPerBeat::of(24_000.0) + FramesPerBeat::of(12_000.0);
+/// let _ = FramesPerBeat::new(24_000.0).unwrap() + FramesPerBeat::new(12_000.0).unwrap();
 /// ```
 ///
-/// - A beat-synced rate is a `BeatsPerCycle` (beats per cycle), never an `Hz`: the two are inverse, since doubling the span halves the rate, so the substitution would be a silent reciprocal. `Beat::cycles_in` is the only interpreter.
+/// - A beat-synced rate is a `BeatsPerCycle` (beats per cycle), never an `Hz`: the two are inverse, since doubling the span halves the rate, so the substitution would be a silent reciprocal. `Beat::to_cycles` is the only interpreter.
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::{BeatsPerCycle, Hz};
-/// let _: Hz = BeatsPerCycle::of(4.0).into();
+/// let _: Hz = BeatsPerCycle::new(4.0).unwrap().into();
 /// ```
 #[cfg(doctest)]
 struct OmittedTransportOperators;

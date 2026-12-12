@@ -85,7 +85,7 @@ fn a_range_checked_quantity_refuses_a_word_outside_its_range() {
     assert_eq!(SampleRate::from_word(0.0_f64.to_bits()), None);
     assert_eq!(
         SampleRate::from_word(48_000.0_f64.to_bits()),
-        Some(SampleRate::SR_48K)
+        Some(SampleRate::HZ_48000)
     );
     assert_eq!(Bpm::from_word(0.0_f64.to_bits()), None);
     assert_eq!(PlaybackRate::from_word(8.0_f64.to_bits()), None);
@@ -94,7 +94,7 @@ fn a_range_checked_quantity_refuses_a_word_outside_its_range() {
         PlaybackRate::new(0.5)
     );
 
-    let cell = AtomicCell::new(Bpm::of(120.0));
-    cell.store(Bpm::of(90.0));
-    assert_eq!(cell.load(), Bpm::of(90.0));
+    let cell = AtomicCell::new(Bpm::new(120.0).unwrap());
+    cell.store(Bpm::new(90.0).unwrap());
+    assert_eq!(cell.load(), Bpm::new(90.0).unwrap());
 }

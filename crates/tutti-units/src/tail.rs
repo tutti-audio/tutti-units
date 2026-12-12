@@ -60,7 +60,7 @@ use serde::{Deserialize, Serialize};
 /// let delay = Tail::Finite(Samples::new(24_000));
 /// let reverb = Tail::Finite(Samples::new(96_000));
 /// assert_eq!(delay.then(reverb), Tail::Finite(Samples::new(120_000))); // cascade
-/// assert_eq!(delay.beside(reverb), reverb); // parallel
+/// assert_eq!(delay.max(reverb), reverb); // parallel
 /// assert_eq!(Tail::Unbounded.then(delay), Tail::Unbounded);
 /// assert_eq!(Tail::Unknown.samples(), None);
 /// ```
@@ -157,7 +157,7 @@ impl Tail {
     /// takes the max rather than the sum: the question is when the signal last
     /// leaves.
     #[must_use]
-    pub fn beside(self, other: Self) -> Self {
+    pub fn max(self, other: Self) -> Self {
         match (self, other) {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Self::Unbounded,
             (Self::Unknown, _) | (_, Self::Unknown) => Self::Unknown,
@@ -208,7 +208,7 @@ mod tests {
     /// NaN, negatives and `-∞` are unknown rather than unbounded or none.
     #[test]
     fn from_seconds_reads_only_plus_infinity_as_unbounded() {
-        let rate = SampleRate::of(48_000.0);
+        let rate = SampleRate::new(48_000.0).unwrap();
         assert_eq!(
             Tail::from_seconds(Seconds::new(f64::INFINITY), rate),
             Tail::Unbounded
@@ -246,7 +246,7 @@ mod tests {
         let a = Tail::Finite(Samples::new(2000));
         let b = Tail::Finite(Samples::new(3000));
         assert_eq!(a.then(b), Tail::Finite(Samples::new(5000)));
-        assert_eq!(a.beside(b), Tail::Finite(Samples::new(3000)));
+        assert_eq!(a.max(b), Tail::Finite(Samples::new(3000)));
     }
 
     /// A merge keeps the longer leg, not the shorter: tail asks when a signal
@@ -255,8 +255,8 @@ mod tests {
     fn a_merge_is_not_the_shorter_leg() {
         let slow = Tail::Finite(Samples::new(3000));
         let fast = Tail::Finite(Samples::new(100));
-        assert_eq!(slow.beside(fast), Tail::Finite(Samples::new(3000)));
-        assert_ne!(slow.beside(fast), fast);
+        assert_eq!(slow.max(fast), Tail::Finite(Samples::new(3000)));
+        assert_ne!(slow.max(fast), fast);
     }
 
     /// Nothing that never decays can be composed away.
@@ -265,8 +265,8 @@ mod tests {
         let n = Tail::Finite(Samples::new(100));
         assert_eq!(Tail::Unbounded.then(n), Tail::Unbounded);
         assert_eq!(n.then(Tail::Unbounded), Tail::Unbounded);
-        assert_eq!(Tail::Unbounded.beside(n), Tail::Unbounded);
-        assert_eq!(n.beside(Tail::Unbounded), Tail::Unbounded);
+        assert_eq!(Tail::Unbounded.max(n), Tail::Unbounded);
+        assert_eq!(n.max(Tail::Unbounded), Tail::Unbounded);
     }
 
     /// An unreported processor poisons a composition rather than counting as zero:
@@ -275,7 +275,7 @@ mod tests {
     fn unknown_survives_composition() {
         let n = Tail::Finite(Samples::new(100));
         assert_eq!(Tail::Unknown.then(n), Tail::Unknown);
-        assert_eq!(n.beside(Tail::Unknown), Tail::Unknown);
+        assert_eq!(n.max(Tail::Unknown), Tail::Unknown);
         // But `Unbounded` still outranks it — that much IS known.
         assert_eq!(Tail::Unknown.then(Tail::Unbounded), Tail::Unbounded);
     }
@@ -285,6 +285,6 @@ mod tests {
     #[test]
     fn composing_no_tails_stays_none() {
         assert_eq!(Tail::None.then(Tail::None), Tail::None);
-        assert_eq!(Tail::None.beside(Tail::None), Tail::None);
+        assert_eq!(Tail::None.max(Tail::None), Tail::None);
     }
 }

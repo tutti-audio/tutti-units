@@ -81,30 +81,31 @@ mod transport;
 use crate::samples::Samples;
 
 pub use amounts::{
-    Balance, BalanceOutOfRange, Bipolar, BipolarOutOfRange, BitDepth, BitDepthOutOfRange, Drive,
-    Feedback, FeedbackOutOfRange, Mix, MixOutOfRange, Pan, PanOutOfRange, Spread, SpreadOutOfRange,
-    StereoWidth, StereoWidthOutOfRange,
+    Balance, Bipolar, BitDepth, Drive, Feedback, Mix, Pan, Spread, StereoWidth,
+    TryFromBalanceError, TryFromBipolarError, TryFromBitDepthError, TryFromFeedbackError,
+    TryFromMixError, TryFromPanError, TryFromSpreadError, TryFromStereoWidthError,
 };
 pub use angles::{
-    ArcDegrees, Azimuth, Direction, Elevation, ElevationOutOfRange, Phase, PhaseIncrement,
-    PhaseStep, Radians, RunningPhase,
+    ArcDegrees, Azimuth, Direction, Elevation, Phase, PhaseIncrement, PhaseStep, Radians,
+    RunningPhase, TryFromElevationError,
 };
 pub use ballistics::{Ballistics, TryFromBallisticsError};
-pub use distance::{Metres, MetresOutOfRange, Speed, SpeedOutOfRange};
-pub use frames::{ReadPosition, SampleSpan, SampleSpanOutOfRange};
+pub use distance::{Metres, Speed, TryFromMetresError, TryFromSpeedError};
+pub use frames::{ReadPosition, SampleSpan, TryFromSampleSpanError};
 pub use level::{Amplitude, Db, Gain};
 pub use measures::Velocity;
 pub use modulation::{
-    FrequencyRatio, FrequencyRatioOutOfRange, ModulationIndex, ModulationIndexOutOfRange,
+    FrequencyRatio, ModulationIndex, TryFromFrequencyRatioError, TryFromModulationIndexError,
 };
 pub use ratios::{
-    Cents, CentsSpan, CentsSpanOutOfRange, CompressionRatio, HoldFactor, HoldFactorOutOfRange, Q,
-    Resonance, ResonanceOutOfRange, Semitones,
+    Cents, CentsSpan, CompressionRatio, HoldFactor, Q, Resonance, Semitones, TryFromCentsSpanError,
+    TryFromHoldFactorError, TryFromResonanceError,
 };
-pub use time::{Hz, SampleRate, SampleRateOutOfRange, Seconds, TimecodeFrames};
+pub use time::{Hz, SampleRate, Seconds, TimecodeFrames, TryFromSampleRateError};
 pub use transport::{
-    Beat, BeatDuration, BeatsPerCycle, BeatsPerCycleOutOfRange, Bpm, BpmOutOfRange, FramesPerBeat,
-    FramesPerBeatOutOfRange, PlaybackRate, PlaybackRateOutOfRange, SamplePosition,
+    Beat, BeatDuration, BeatsPerCycle, Bpm, FramesPerBeat, PlaybackRate, SamplePosition,
+    TryFromBeatsPerCycleError, TryFromBpmError, TryFromFramesPerBeatError,
+    TryFromPlaybackRateError,
 };
 
 /// Marker trait implemented by every unit newtype over an `f64`.

@@ -33,7 +33,7 @@ unit! {
     /// ~1.8e19 in release (a buffer size that reads off the end of the world); a
     /// saturating one silently returns zero and hides the ordering bug that
     /// produced it. The three real uses are named instead:
-    /// [`align_to`](Samples::align_to), [`remaining_after`](Samples::remaining_after)
+    /// [`align_to`](Samples::align_to), [`saturating_sub`](Samples::saturating_sub)
     /// and [`checked_sub`](Samples::checked_sub).
     ///
     /// ```compile_fail,E0369
@@ -83,7 +83,7 @@ impl Samples {
     /// turn that bug into an out-of-bounds read.
     #[inline]
     #[must_use]
-    pub const fn remaining_after(self, taken: Samples) -> Samples {
+    pub const fn saturating_sub(self, taken: Samples) -> Samples {
         Samples(self.0.saturating_sub(taken.0))
     }
 
@@ -232,7 +232,7 @@ mod tests {
     #[test]
     fn frames_convert_to_a_span_and_back() {
         use crate::units::{SampleRate, Seconds};
-        let rate = SampleRate::of(48_000.0);
+        let rate = SampleRate::new(48_000.0).unwrap();
         assert_eq!(Samples(48_000).to_seconds(rate), Seconds::new(1.0));
         assert_eq!(Samples(0).to_seconds(rate), Seconds::new(0.0));
         // Round-trips through the forward direction it is the inverse of.
@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn a_long_frame_count_round_trips_through_seconds() {
         use crate::units::SampleRate;
-        let rate = SampleRate::of(48_000.0);
+        let rate = SampleRate::new(48_000.0).unwrap();
         for frames in [Samples((1 << 24) + 1), Samples(48_000 * 3600 + 1)] {
             assert_eq!(frames.to_seconds(rate).to_samples(rate), frames);
         }
@@ -269,11 +269,11 @@ mod tests {
     #[test]
     fn remaining_after_and_align_to_are_mirror_images() {
         let buffer = Samples(512);
-        assert_eq!(buffer.remaining_after(Samples(100)), Samples(412));
+        assert_eq!(buffer.saturating_sub(Samples(100)), Samples(412));
         assert_eq!(Samples(100).align_to(buffer), Samples(412));
 
         // Both saturate rather than wrap, in their own direction.
-        assert_eq!(buffer.remaining_after(Samples(900)), Samples::ZERO);
+        assert_eq!(buffer.saturating_sub(Samples(900)), Samples::ZERO);
         assert_eq!(Samples(900).align_to(buffer), Samples::ZERO);
     }
 

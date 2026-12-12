@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{CentsSpan, CentsSpanOutOfRange, Unit};
+use tutti_units::{CentsSpan, TryFromCentsSpanError, Unit};
 
 /// A cents span is within `0..=f64::MAX`: NaN, the infinities and every negative are refused.
 #[test]
@@ -12,21 +12,23 @@ fn a_cents_span_is_within_zero_and_f64_max() {
     let c = RangeContract {
         new: CentsSpan::new,
         get: CentsSpan::get,
-        of: Some(CentsSpan::of),
         valid: &[0.0, f64::MIN_POSITIVE, 0.5, 12.0, 1200.0, f64::MAX],
         invalid: &[-0.001, -50.0, f64::NEG_INFINITY, f64::INFINITY, f64::NAN],
     };
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(CentsSpan::try_from(-50.0), Err(CentsSpanOutOfRange(-50.0)));
-    assert!(CentsSpanOutOfRange(-50.0).to_string().contains("-50"));
+    assert_eq!(
+        CentsSpan::try_from(-50.0),
+        Err(TryFromCentsSpanError(-50.0))
+    );
+    assert!(TryFromCentsSpanError(-50.0).to_string().contains("-50"));
     assert!(
-        CentsSpanOutOfRange(-50.0)
+        TryFromCentsSpanError(-50.0)
             .to_string()
             .contains("0..=f64::MAX"),
         "{}",
-        CentsSpanOutOfRange(-50.0)
+        TryFromCentsSpanError(-50.0)
     );
 }
 

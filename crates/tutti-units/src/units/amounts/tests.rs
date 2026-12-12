@@ -14,11 +14,14 @@ fn cross_coupled_feedback_is_bounded_as_a_pair() {
     assert!((d.get() - c.get()).abs() < 1e-15);
 
     // A pair that is already stable passes through untouched.
-    let (d, c) = Feedback::stable_pair(Feedback::of(0.5), Feedback::of(0.2));
-    assert_eq!((d, c), (Feedback::of(0.5), Feedback::of(0.2)));
+    let (d, c) = Feedback::stable_pair(Feedback::new(0.5).unwrap(), Feedback::new(0.2).unwrap());
+    assert_eq!(
+        (d, c),
+        (Feedback::new(0.5).unwrap(), Feedback::new(0.2).unwrap())
+    );
 
     // Ratio preserved when scaling is needed.
-    let (d, c) = Feedback::stable_pair(Feedback::of(0.8), Feedback::of(0.4));
+    let (d, c) = Feedback::stable_pair(Feedback::new(0.8).unwrap(), Feedback::new(0.4).unwrap());
     assert!((d.get() / c.get() - 2.0).abs() < 1e-15);
 }
 
@@ -41,9 +44,12 @@ fn stable_pair_keeps_the_ratio() {
             "got {got:?}, want {want:?}"
         );
     };
-    let pair = |d, c| Feedback::stable_pair(Feedback::of(d), Feedback::of(c));
+    let pair = |d, c| Feedback::stable_pair(Feedback::new(d).unwrap(), Feedback::new(c).unwrap());
     // Under the bound: untouched, and exactly so.
-    assert_eq!(pair(0.5, 0.25), (Feedback::of(0.5), Feedback::of(0.25)));
+    assert_eq!(
+        pair(0.5, 0.25),
+        (Feedback::new(0.5).unwrap(), Feedback::new(0.25).unwrap())
+    );
     // The ratio is kept: 0.99 · 0.9 / 1.8 each.
     near(pair(0.9, 0.9), (0.495, 0.495));
     // 0.99 · 0.9 / 1.35 and 0.99 · 0.45 / 1.35.
@@ -103,14 +109,14 @@ fn balance_never_boosts_and_the_far_side_falls_monotonically() {
     }
 }
 
-/// Without serde the same refusals hold through `new`, `TryFrom` and `of`.
+/// Without serde the same refusals hold through `new` and `TryFrom`.
 #[test]
 fn bipolar_refuses_what_is_outside_minus_one_to_one() {
     for bad in [-1.001, 1.001, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert_eq!(Bipolar::new(bad), None, "{bad}");
         assert!(Bipolar::try_from(bad).is_err(), "{bad}");
         assert!(
-            std::panic::catch_unwind(|| Bipolar::of(bad)).is_err(),
+            std::panic::catch_unwind(|| Bipolar::new(bad).unwrap()).is_err(),
             "{bad}"
         );
     }
@@ -126,11 +132,19 @@ fn bipolar_refuses_what_is_outside_minus_one_to_one() {
 fn bipolar_orders_negates_and_saturates_only_by_name() {
     assert!(Bipolar::MIN < Bipolar::ZERO && Bipolar::ZERO < Bipolar::MAX);
     assert_eq!(-Bipolar::MAX, Bipolar::MIN);
-    assert_eq!(Bipolar::of(0.25).min(Bipolar::of(-0.5)), Bipolar::of(-0.5));
-    assert_eq!(Bipolar::of(0.25).max(Bipolar::of(-0.5)), Bipolar::of(0.25));
     assert_eq!(
-        Bipolar::of(0.75).clamp(Bipolar::of(-0.5), Bipolar::of(0.5)),
-        Bipolar::of(0.5)
+        Bipolar::new(0.25).unwrap().min(Bipolar::new(-0.5).unwrap()),
+        Bipolar::new(-0.5).unwrap()
+    );
+    assert_eq!(
+        Bipolar::new(0.25).unwrap().max(Bipolar::new(-0.5).unwrap()),
+        Bipolar::new(0.25).unwrap()
+    );
+    assert_eq!(
+        Bipolar::new(0.75)
+            .unwrap()
+            .clamp(Bipolar::new(-0.5).unwrap(), Bipolar::new(0.5).unwrap()),
+        Bipolar::new(0.5).unwrap()
     );
     assert_eq!(Bipolar::clamped(-2.0), Bipolar::MIN);
     assert_eq!(Bipolar::clamped(2.0), Bipolar::MAX);
@@ -139,5 +153,5 @@ fn bipolar_orders_negates_and_saturates_only_by_name() {
     assert_eq!(Bipolar::clamped(f64::NEG_INFINITY), Bipolar::MIN);
     assert_eq!(<Bipolar as Unit>::from_raw(9.0), Bipolar::MAX);
     assert_eq!(<Bipolar as Unit>::from_raw(-0.5).get(), -0.5);
-    assert_eq!(<Bipolar as Quantity>::get(Bipolar::of(0.5)), 0.5);
+    assert_eq!(<Bipolar as Quantity>::get(Bipolar::new(0.5).unwrap()), 0.5);
 }

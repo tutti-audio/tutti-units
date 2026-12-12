@@ -37,14 +37,14 @@ use super::*;
 ///
 /// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
 /// anything outside `0..=1`, and so do `TryFrom<f64>` and serde.
-/// [`of`](Self::of) is for a literal. [`Unit::from_raw`] is the one saturating
+/// [`Unit::from_raw`] is the one saturating
 /// constructor, since a parameter cell holds any float: a NaN reads
 /// [`WET`](Self::WET), the default.
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = MixOutOfRange, min = 0.0, max = 1.0, neutral = 1.0)]
+#[ranged(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0)]
 pub struct Mix(f64);
 // NOT `Scalable` / `Additive`: see the type doc. Two blends
 // summing to 1.4 is off the end of the crossfade.
@@ -76,7 +76,7 @@ impl Mix {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = PanOutOfRange, min = -1.0, max = 1.0, neutral = 0.0)]
+#[ranged(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0)]
 pub struct Pan(f64);
 // NOT `Scalable`: half of a pan position is not a pan position — the
 // same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
@@ -103,7 +103,7 @@ impl Pan {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = BalanceOutOfRange, min = -1.0, max = 1.0, neutral = 0.0)]
+#[ranged(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0)]
 pub struct Balance(f64);
 // NOT `Scalable` / `Additive`: a position on a segment, as `Pan` is; half a
 // balance is not a balance, and two do not sum.
@@ -142,7 +142,7 @@ impl Balance {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = FeedbackOutOfRange, min = 0.0, max = 0.99, neutral = 0.0)]
+#[ranged(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0)]
 pub struct Feedback(f64);
 
 impl Feedback {
@@ -181,7 +181,7 @@ impl Feedback {
 ///
 /// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
 /// anything outside `-1..=1`, and so do `TryFrom<f64>` and serde.
-/// [`of`](Self::of) is for a literal. [`clamped`](Self::clamped) is the one
+/// [`clamped`](Self::clamped) is the one
 /// saturating constructor; [`Unit::from_raw`] is it too, since a parameter
 /// cell holds any float.
 ///
@@ -197,7 +197,7 @@ impl Feedback {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = BipolarOutOfRange, min = -1.0, max = 1.0, neutral = 0.0)]
+#[ranged(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0)]
 pub struct Bipolar(f64);
 
 // NOT `Additive` and NOT `Scalable`: a sum or a scaled amount can leave
@@ -236,7 +236,7 @@ impl Drive {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = SpreadOutOfRange, min = 0.0, max = 1.0, neutral = 0.0)]
+#[ranged(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0)]
 pub struct Spread(f64);
 
 impl Spread {
@@ -262,7 +262,7 @@ impl Spread {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = StereoWidthOutOfRange, min = 0.0, max = 12.0, neutral = 1.0)]
+#[ranged(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0)]
 pub struct StereoWidth(f64);
 
 impl StereoWidth {
@@ -286,7 +286,7 @@ impl StereoWidth {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = BitDepthOutOfRange, min = 1.0, max = 32.0, neutral = 8.0)]
+#[ranged(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0)]
 pub struct BitDepth(f64);
 // NOT `Additive`: two word lengths do not sum into a third; the bits a quantizer
 // keeps are chosen, not accumulated.
@@ -300,65 +300,65 @@ pub struct BitDepth(f64);
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Bipolar;
-/// let _ = Bipolar::of(0.5) + Bipolar::of(0.25);
+/// let _ = Bipolar::new(0.5).unwrap() + Bipolar::new(0.25).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Bipolar;
-/// let _ = Bipolar::of(0.5) * 0.5;
+/// let _ = Bipolar::new(0.5).unwrap() * 0.5;
 /// ```
 ///
 /// - `Mix + Mix`, `Mix * f64`, `-Mix`: a blend position does not compose, scale or negate (the derive emits `Neg` only for a symmetric range); half of a crossfade point is not a crossfade point.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Mix;
-/// let _ = Mix::of(0.5) + Mix::of(0.25);
+/// let _ = Mix::new(0.5).unwrap() + Mix::new(0.25).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Mix;
-/// let _ = Mix::of(0.5) * 0.5;
+/// let _ = Mix::new(0.5).unwrap() * 0.5;
 /// ```
 ///
 /// ```compile_fail,E0600
 /// use tutti_units::Mix;
-/// let _ = -Mix::of(0.5);
+/// let _ = -Mix::new(0.5).unwrap();
 /// ```
 ///
 /// - `Pan * f64`, `Pan + Pan`: a position on a segment, so the same argument `Mix` makes: half a pan position is not a pan position, and two of them do not sum. Interpolation is a `lerp`, not a `*`.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Pan;
-/// let _ = Pan::of(0.5) * 0.5;
+/// let _ = Pan::new(0.5).unwrap() * 0.5;
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Pan;
-/// let _ = Pan::of(0.5) + Pan::of(0.25);
+/// let _ = Pan::new(0.5).unwrap() + Pan::new(0.25).unwrap();
 /// ```
 ///
 /// - `Balance * f64`, `Balance + Balance`: a position on a segment, as `Pan` is. There is no `From` between `Balance` and `Pan`: a balance only attenuates, a pan places a source.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Balance;
-/// let _ = Balance::of(0.5) * 0.5;
+/// let _ = Balance::new(0.5).unwrap() * 0.5;
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Balance;
-/// let _ = Balance::of(0.5) + Balance::of(0.25);
+/// let _ = Balance::new(0.5).unwrap() + Balance::new(0.25).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::{Balance, Pan};
-/// let _: Pan = Balance::of(0.5).into();
+/// let _: Pan = Balance::new(0.5).unwrap().into();
 /// ```
 ///
 /// - `Feedback * f64`: scaling walks a coefficient across the stability bound unchecked. `Feedback::new` / `from_raw` / `stable_pair` are the ways in.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Feedback;
-/// let _ = Feedback::of(0.5) * 1.5;
+/// let _ = Feedback::new(0.5).unwrap() * 1.5;
 /// ```
 ///
 /// - `Drive * f64`: a shaper's response is nonlinear, so twice the drive is not twice anything.
@@ -372,12 +372,12 @@ pub struct BitDepth(f64);
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::BitDepth;
-/// let _ = BitDepth::of(8.0) + BitDepth::of(8.0);
+/// let _ = BitDepth::new(8.0).unwrap() + BitDepth::new(8.0).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::BitDepth;
-/// let _ = BitDepth::of(8.0) * 2.0;
+/// let _ = BitDepth::new(8.0).unwrap() * 2.0;
 /// ```
 ///
 /// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).

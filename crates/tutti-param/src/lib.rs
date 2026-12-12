@@ -6,10 +6,10 @@
 //! given a `Param<Db>`'s value. [`Stepped`] is the other kind of parameter, a switch or a
 //! mode that is one of a fixed number of steps; `#[derive(Stepped)]` writes it for an enum.
 //!
-//! Creating a cell allocates (`Param::new`, `Param::clone`, [`detach`](Param::detach)):
+//! Creating a cell allocates (`Param::new`, `Param::clone`, [`make_unique`](Param::make_unique)):
 //! do it on a control thread. Reads and writes never lock, allocate or wait.
 //! [`Param::to_cell`] returns the shared cell as a [`ParamCell`], which converts to and from an
-//! [`atomic_float::AtomicF64`], re-exported here as [`atomic_float`]. [`Param::detach`] and [`ParamCell::detached`] both give a fresh
+//! [`atomic_float::AtomicF64`], re-exported here as [`atomic_float`]. [`Param::make_unique`] and [`ParamCell::to_unshared`] both give a fresh
 //! private cell that holds the current value; the other holders keep the old one.
 //!
 //! The crate needs 64-bit atomics (the cell is an atomic `f64`), is `no_std` with `alloc`
@@ -56,7 +56,7 @@ pub use stepped::Stepped;
 /// }
 ///
 /// assert_eq!(Wave::COUNT, 3);
-/// assert_eq!(Wave::Saw.step(), 1);
+/// assert_eq!(Wave::Saw.to_step(), 1);
 /// assert_eq!(Wave::from_step(2), Wave::Square);
 /// assert_eq!(Wave::from_step(40), Wave::Square); // holds at the last step
 /// ```

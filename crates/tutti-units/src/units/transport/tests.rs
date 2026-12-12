@@ -79,21 +79,21 @@ fn sample_position_survives_a_long_file() {
 fn beat_duration_to_seconds_is_the_readout_conversion() {
     // At 120 BPM a beat is half a second.
     assert_eq!(
-        BeatDuration(1.0).to_seconds(Bpm::of(120.0)),
+        BeatDuration(1.0).to_seconds(Bpm::new(120.0).unwrap()),
         Seconds::new(0.5)
     );
     assert_eq!(
-        BeatDuration(4.0).to_seconds(Bpm::of(120.0)),
+        BeatDuration(4.0).to_seconds(Bpm::new(120.0).unwrap()),
         Seconds::new(2.0)
     );
     assert_eq!(
-        BeatDuration(1.0).to_seconds(Bpm::of(60.0)),
+        BeatDuration(1.0).to_seconds(Bpm::new(60.0).unwrap()),
         Seconds::new(1.0)
     );
     // The slowest tempo a `Bpm` holds (zero is not one) yields zero rather
     // than inf.
     assert_eq!(
-        BeatDuration(1.0).to_seconds(Bpm::of(f64::MIN_POSITIVE)),
+        BeatDuration(1.0).to_seconds(Bpm::new(f64::MIN_POSITIVE).unwrap()),
         Seconds::new(0.0)
     );
 }
@@ -112,12 +112,12 @@ fn cycles_in_reads_the_divisor_as_a_span_not_a_frequency() {
     // The reciprocal that shipped twice: a *longer* span is a *slower*
     // source. Under the Hz reading, 2.0 would be twice as fast and land on
     // cycle 8 here.
-    assert_eq!(Beat(4.0).cycles_in(BeatsPerCycle::of(2.0)), 2.0);
-    assert_eq!(Beat(4.0).cycles_in(BeatsPerCycle::of(0.5)), 8.0);
+    assert_eq!(Beat(4.0).to_cycles(BeatsPerCycle::new(2.0).unwrap()), 2.0);
+    assert_eq!(Beat(4.0).to_cycles(BeatsPerCycle::new(0.5).unwrap()), 8.0);
 
     // Un-wrapped: the integer part is the cycle index a stepped shape
     // addresses itself by, the fraction is the phase.
-    let c = Beat(5.0).cycles_in(BeatsPerCycle::of(2.0));
+    let c = Beat(5.0).to_cycles(BeatsPerCycle::new(2.0).unwrap());
     assert_eq!(c.floor(), 2.0);
     assert_eq!(c.fract(), 0.5);
 }
@@ -127,8 +127,8 @@ fn cycles_in_is_computed_in_f64() {
     // Dividing `beat as f32` by an f32 span is exact for power-of-two spans
     // and drifts on everything else.
     let beat = Beat(1_000_000.0);
-    let span = BeatsPerCycle::of(3.0);
-    let wide = beat.cycles_in(span);
+    let span = BeatsPerCycle::new(3.0).unwrap();
+    let wide = beat.to_cycles(span);
     let narrowed = ((beat.get() as f32) / (span.get() as f32)) as f64;
     assert!(
         (wide.fract() - narrowed.fract()).abs() > 0.01,
@@ -158,9 +158,9 @@ fn rem_euclid_wraps_negative_overshoot_inside_the_span() {
 
 #[test]
 fn bpm_differs_from_ignores_ulp_noise() {
-    let a = Bpm::of(120.0);
-    assert!(!a.differs_from(Bpm::of(120.000_000_1), Bpm::of(0.001)));
-    assert!(a.differs_from(Bpm::of(140.0), Bpm::of(0.001)));
+    let a = Bpm::new(120.0).unwrap();
+    assert!(!a.is_apart_by_more_than(Bpm::new(120.000_000_1).unwrap(), Bpm::new(0.001).unwrap()));
+    assert!(a.is_apart_by_more_than(Bpm::new(140.0).unwrap(), Bpm::new(0.001).unwrap()));
 }
 
 /// **A beat of half a second is exactly 120 bpm, and a beat of no length has no tempo.**
@@ -168,11 +168,11 @@ fn bpm_differs_from_ignores_ulp_noise() {
 fn a_beat_period_is_sixty_over_its_seconds() {
     assert_eq!(
         Bpm::from_beat_period(Seconds::new(0.5)),
-        Some(Bpm::of(120.0))
+        Some(Bpm::new(120.0).unwrap())
     );
     assert_eq!(
         Bpm::from_beat_period(Seconds::new(2.0)),
-        Some(Bpm::of(30.0))
+        Some(Bpm::new(30.0).unwrap())
     );
     for bad in [0.0, -0.5, f64::NAN, f64::INFINITY] {
         let tempo = Bpm::from_beat_period(Seconds::new(bad));
@@ -184,7 +184,7 @@ fn a_beat_period_is_sixty_over_its_seconds() {
     // The largest finite period still has a finite, positive tempo.
     assert_eq!(
         Bpm::from_beat_period(Seconds::new(f64::MAX)),
-        Some(Bpm::of(60.0 / f64::MAX))
+        Some(Bpm::new(60.0 / f64::MAX).unwrap())
     );
 }
 
@@ -192,12 +192,12 @@ fn a_beat_period_is_sixty_over_its_seconds() {
 /// to its tempo.**
 #[test]
 fn a_tempos_beat_period_is_sixty_over_its_bpm() {
-    assert_eq!(Bpm::of(120.0).beat_period(), Seconds::new(0.5));
-    assert_eq!(Bpm::of(30.0).beat_period(), Seconds::new(2.0));
+    assert_eq!(Bpm::new(120.0).unwrap().to_beat_period(), Seconds::new(0.5));
+    assert_eq!(Bpm::new(30.0).unwrap().to_beat_period(), Seconds::new(2.0));
     for bpm in [30.0, 60.0, 120.0, 240.0] {
-        let tempo = Bpm::of(bpm);
+        let tempo = Bpm::new(bpm).unwrap();
         assert_eq!(
-            Bpm::from_beat_period(tempo.beat_period()),
+            Bpm::from_beat_period(tempo.to_beat_period()),
             Some(tempo),
             "{bpm}"
         );
@@ -211,20 +211,23 @@ fn a_tempos_beat_period_is_sixty_over_its_bpm() {
 #[test]
 fn the_beats_in_a_span_are_bpm_times_seconds_over_sixty() {
     assert_eq!(
-        Bpm::of(90.0).beats_in(Seconds::new(2.0)),
+        Bpm::new(90.0).unwrap().to_beats(Seconds::new(2.0)),
         BeatDuration::new(3.0)
     );
     assert_eq!(
-        Bpm::of(120.0).beats_in(Seconds::new(0.25)),
+        Bpm::new(120.0).unwrap().to_beats(Seconds::new(0.25)),
         BeatDuration::new(0.5)
     );
     assert_eq!(
-        Bpm::of(120.0).beats_in(Seconds::new(-1.0)),
+        Bpm::new(120.0).unwrap().to_beats(Seconds::new(-1.0)),
         BeatDuration::new(-2.0)
     );
     for tempo in [30.0, 60.0, 120.0, 240.0] {
-        let tempo = Bpm::of(tempo);
-        assert_eq!(tempo.beats_in(tempo.beat_period()), BeatDuration::new(1.0));
+        let tempo = Bpm::new(tempo).unwrap();
+        assert_eq!(
+            tempo.to_beats(tempo.to_beat_period()),
+            BeatDuration::new(1.0)
+        );
     }
 }
 
@@ -244,19 +247,25 @@ fn a_beat_from_outside_must_be_finite() {
 /// back, 6 000 frames is a quarter beat, and one frame is 1/24 000 of a beat.
 #[test]
 fn frames_per_beat_converts_beats_and_frames_at_rate_times_sixty_over_tempo() {
-    let fpb = Bpm::of(120.0)
-        .frames_per_beat(SampleRate::of(48_000.0))
+    let fpb = Bpm::new(120.0)
+        .unwrap()
+        .to_frames_per_beat(SampleRate::new(48_000.0).unwrap())
         .expect("a finite count");
     assert_eq!(fpb.get(), 24_000.0);
-    assert_eq!(fpb.frames_in(BeatDuration(-0.5)), -12_000.0);
-    assert_eq!(fpb.beats_over(6_000.0), BeatDuration(0.25));
-    assert_eq!(fpb.beats_over(1.0), BeatDuration(1.0 / 24_000.0));
+    assert_eq!(fpb.to_frames(BeatDuration(-0.5)), -12_000.0);
+    assert_eq!(fpb.to_beats(6_000.0), BeatDuration(0.25));
+    assert_eq!(fpb.to_beats(1.0), BeatDuration(1.0 / 24_000.0));
 }
 
 /// A tempo so slow that 60 over it overflows has no finite count of frames per
 /// beat: the clock does not move.
 #[test]
 fn the_slowest_tempo_has_no_frames_per_beat() {
-    let rate = SampleRate::of(48_000.0);
-    assert_eq!(Bpm::of(f64::MIN_POSITIVE).frames_per_beat(rate), None);
+    let rate = SampleRate::new(48_000.0).unwrap();
+    assert_eq!(
+        Bpm::new(f64::MIN_POSITIVE)
+            .unwrap()
+            .to_frames_per_beat(rate),
+        None
+    );
 }

@@ -53,7 +53,7 @@ pub struct Losses {
 
 impl Losses {
     /// No losses.
-    pub const NONE: Self = Self {
+    pub const ZERO: Self = Self {
         lost: 0,
         evicted: 0,
         refused: 0,
@@ -67,7 +67,7 @@ impl Losses {
     pub const fn lost(n: u64) -> Self {
         Self {
             lost: n,
-            ..Self::NONE
+            ..Self::ZERO
         }
     }
 
@@ -76,7 +76,7 @@ impl Losses {
     pub const fn evicted(n: u64) -> Self {
         Self {
             evicted: n,
-            ..Self::NONE
+            ..Self::ZERO
         }
     }
 
@@ -85,7 +85,7 @@ impl Losses {
     pub const fn refused(n: u64) -> Self {
         Self {
             refused: n,
-            ..Self::NONE
+            ..Self::ZERO
         }
     }
 
@@ -94,7 +94,7 @@ impl Losses {
     pub const fn late(n: u64) -> Self {
         Self {
             late: n,
-            ..Self::NONE
+            ..Self::ZERO
         }
     }
 
@@ -135,7 +135,7 @@ impl AddAssign for Losses {
 
 impl Sum for Losses {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-        iter.fold(Self::NONE, Add::add)
+        iter.fold(Self::ZERO, Add::add)
     }
 }
 
@@ -156,7 +156,7 @@ mod tests {
         assert_eq!(sum, four(11, 22, 33, 44));
         assert_eq!(sum.dropped(), 66);
         assert_eq!(sum.total(), 110);
-        let mut acc = Losses::NONE;
+        let mut acc = Losses::ZERO;
         acc += Losses::refused(5);
         assert_eq!(acc.refused, 5);
         assert_eq!(
@@ -166,7 +166,7 @@ mod tests {
             Losses {
                 lost: 1,
                 late: 1,
-                ..Losses::NONE
+                ..Losses::ZERO
             }
         );
     }

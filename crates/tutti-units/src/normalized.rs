@@ -24,23 +24,23 @@ use crate::Ranged;
 ///
 /// assert_eq!(Normalized::new(0.25).map(Normalized::get), Some(0.25));
 /// assert_eq!(Normalized::new(40.0), None);
-/// assert_eq!(Normalized::clamped(40.0), Normalized::of(1.0));
-/// assert_eq!(Normalized::clamped(f64::NAN), Normalized::of(0.0));
+/// assert_eq!(Normalized::clamped(40.0), Normalized::new(1.0).unwrap());
+/// assert_eq!(Normalized::clamped(f64::NAN), Normalized::new(0.0).unwrap());
 /// ```
 #[repr(transparent)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = NormalizedOutOfRange, min = 0.0, max = 1.0, neutral = 0.0)]
+#[ranged(error = TryFromNormalizedError, min = 0.0, max = 1.0, neutral = 0.0)]
 pub struct Normalized(f64);
 
 impl Normalized {
-    /// How far along `done` frames of `of` are: `done / of`, pinned onto
-    /// `0..=1` as [`clamped`](Self::clamped) pins it (`of == 0` reads as
+    /// How far along `done` frames of `total` are: `done / total`, pinned onto
+    /// `0..=1` as [`clamped`](Self::clamped) pins it (`total == 0` reads as
     /// arrived unless `done` is 0 too, which reads as not started). The one
     /// spelling of a frame count as progress.
     #[must_use]
-    pub fn progress(done: crate::Samples, of: crate::Samples) -> Self {
-        Self::clamped(done.get() as f64 / of.get() as f64)
+    pub fn from_ratio(done: crate::Samples, total: crate::Samples) -> Self {
+        Self::clamped(done.get() as f64 / total.get() as f64)
     }
 }

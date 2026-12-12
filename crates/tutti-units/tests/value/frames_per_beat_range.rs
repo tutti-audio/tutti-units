@@ -2,7 +2,7 @@
 //! agrees with it.
 
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{FramesPerBeat, FramesPerBeatOutOfRange};
+use tutti_units::{FramesPerBeat, TryFromFramesPerBeatError};
 
 /// A beat spans a finite count of frames above zero, so a beat span times it
 /// is always a finite count of frames.
@@ -11,7 +11,6 @@ fn a_count_of_frames_per_beat_is_finite_and_above_zero() {
     let c = RangeContract {
         new: FramesPerBeat::new,
         get: FramesPerBeat::get,
-        of: Some(FramesPerBeat::of),
         valid: &[f64::MIN_POSITIVE, 1.0, 24_000.0, f64::MAX],
         invalid: &[
             0.0,
@@ -27,6 +26,6 @@ fn a_count_of_frames_per_beat_is_finite_and_above_zero() {
     crate::range_contract::check_range_serde(&c);
     assert_eq!(
         FramesPerBeat::try_from(0.0),
-        Err(FramesPerBeatOutOfRange(0.0))
+        Err(TryFromFramesPerBeatError(0.0))
     );
 }

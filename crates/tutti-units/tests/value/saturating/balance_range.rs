@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{Balance, BalanceOutOfRange, Unit};
+use tutti_units::{Balance, TryFromBalanceError, Unit};
 
 /// A balance is finite and within `-1.0..=1.0`, both ends included.
 #[test]
@@ -12,7 +12,6 @@ fn a_balance_is_finite_and_within_its_range() {
     let c = RangeContract {
         new: Balance::new,
         get: Balance::get,
-        of: Some(Balance::of),
         valid: &[-1.0, -0.25, 0.0, 0.75, 1.0],
         invalid: &[
             -1.0000001,
@@ -26,7 +25,7 @@ fn a_balance_is_finite_and_within_its_range() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(Balance::try_from(3.0), Err(BalanceOutOfRange(3.0)));
+    assert_eq!(Balance::try_from(3.0), Err(TryFromBalanceError(3.0)));
 }
 
 /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,

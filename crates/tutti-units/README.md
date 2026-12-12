@@ -26,7 +26,7 @@ assert_eq!(trim + trim, Db::new(-12.0));
 
 // Seconds to frames. The rounding is in the name, because allocating a delay line
 // and counting elapsed frames want different answers from one span.
-let rate = SampleRate::SR_48K;
+let rate = SampleRate::HZ_48000;
 let block = Seconds::new(0.010_51); // 504.48 frames
 assert_eq!(block.to_samples_floor(rate), Samples::new(504));
 assert_eq!(block.to_samples_ceil(rate), Samples::new(505));

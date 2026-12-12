@@ -60,7 +60,7 @@ impl CompressionRatio {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = HoldFactorOutOfRange, min = 1.0, max = 4294967295.0, neutral = 1.0)]
+#[ranged(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0)]
 pub struct HoldFactor(f64);
 // NOT `Additive`: two holds do not sum into a third.
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
@@ -109,7 +109,7 @@ impl Q {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = ResonanceOutOfRange, min = 0.0, max = 1.0, neutral = 0.0)]
+#[ranged(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0)]
 pub struct Resonance(f64);
 
 impl Resonance {
@@ -170,8 +170,7 @@ impl Cents {
 /// direction, so a negative one is unwritable rather than clamped at each use.
 ///
 /// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
-/// anything below zero, and so do `TryFrom<f64>` and serde. [`of`](Self::of)
-/// is for a literal. [`clamped`](Self::clamped) is the one saturating
+/// anything below zero, and so do `TryFrom<f64>` and serde. [`clamped`](Self::clamped) is the one saturating
 /// constructor, for a value that arrives from a lane or a knob;
 /// [`Unit::from_raw`] is it too, since a cell holds any float.
 ///
@@ -186,7 +185,7 @@ impl Cents {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "f64", into = "f64"))]
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
-#[ranged(error = CentsSpanOutOfRange, min = 0.0, max = f64::MAX, neutral = 0.0)]
+#[ranged(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0)]
 pub struct CentsSpan(f64);
 
 // NOT `Additive` and NOT `Scalable`: a difference or a negative factor leaves
@@ -250,36 +249,36 @@ impl Semitones {
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::CentsSpan;
-/// let _ = CentsSpan::of(10.0) + CentsSpan::of(5.0);
+/// let _ = CentsSpan::new(10.0).unwrap() + CentsSpan::new(5.0).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::CentsSpan;
-/// let _ = CentsSpan::of(10.0) - CentsSpan::of(5.0);
+/// let _ = CentsSpan::new(10.0).unwrap() - CentsSpan::new(5.0).unwrap();
 /// ```
 ///
 /// - `CentsSpan * f64`, `-CentsSpan`: a negative factor leaves the range. Scale the raw number and call `new` (or `clamped`, where saturating is meant).
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::CentsSpan;
-/// let _ = CentsSpan::of(10.0) * 2.0;
+/// let _ = CentsSpan::new(10.0).unwrap() * 2.0;
 /// ```
 ///
 /// ```compile_fail,E0600
 /// use tutti_units::CentsSpan;
-/// let _ = -CentsSpan::of(10.0);
+/// let _ = -CentsSpan::new(10.0).unwrap();
 /// ```
 ///
 /// - `HoldFactor + HoldFactor`, `HoldFactor * f64`: a hold is a count of frames read after rounding; a sum or a scaled factor can fall below 1. Build the new factor from the raw number with `HoldFactor::new` (refusing) or `HoldFactor::clamped`.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::HoldFactor;
-/// let _ = HoldFactor::of(2.0) + HoldFactor::of(2.0);
+/// let _ = HoldFactor::new(2.0).unwrap() + HoldFactor::new(2.0).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::HoldFactor;
-/// let _ = HoldFactor::of(2.0) * 0.25;
+/// let _ = HoldFactor::new(2.0).unwrap() * 0.25;
 /// ```
 ///
 /// - `From<raw> for Unit`: a bare float must not become a unit unnamed at the call site. A range-checked type has `From<CentsSpan> for f64` beside `TryFrom<f64>`.

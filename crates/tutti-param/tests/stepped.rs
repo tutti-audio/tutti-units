@@ -21,8 +21,8 @@ enum Rate {
 /// step from `COUNT` on.
 fn assert_codec<T: Stepped + std::fmt::Debug>(values: &[T]) {
     for &v in values {
-        assert!(v.step() < T::COUNT);
-        assert_eq!(T::from_step(v.step()), v);
+        assert!(v.to_step() < T::COUNT);
+        assert_eq!(T::from_step(v.to_step()), v);
     }
     let last = T::from_step(T::COUNT - 1);
     assert_eq!(T::from_step(T::COUNT), last);
@@ -35,7 +35,7 @@ fn an_enum_is_stepped_in_declaration_order() {
     assert_codec(&[Wave::Sine, Wave::Saw, Wave::Square]);
     assert_eq!(Wave::COUNT, 3);
     assert_eq!(
-        [Wave::Sine, Wave::Saw, Wave::Square].map(Stepped::step),
+        [Wave::Sine, Wave::Saw, Wave::Square].map(Stepped::to_step),
         [0, 1, 2]
     );
     assert_eq!(Wave::from_step(3), Wave::Square);
@@ -46,7 +46,7 @@ fn an_enum_is_stepped_in_declaration_order() {
 fn the_derive_ignores_discriminants() {
     assert_codec(&[Rate::Slow, Rate::Fast, Rate::Off]);
     assert_eq!(
-        [Rate::Slow, Rate::Fast, Rate::Off].map(Stepped::step),
+        [Rate::Slow, Rate::Fast, Rate::Off].map(Stepped::to_step),
         [0, 1, 2]
     );
     assert_eq!(Rate::from_step(1), Rate::Fast);

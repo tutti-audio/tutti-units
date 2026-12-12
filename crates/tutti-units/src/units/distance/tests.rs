@@ -22,11 +22,11 @@ use super::*;
 #[test]
 fn a_distance_over_the_speed_of_sound_is_its_delay() {
     assert_eq!(
-        Metres::of(343.0) / Speed::SOUND_IN_AIR_20C,
+        Metres::new(343.0).unwrap() / Speed::SOUND_IN_AIR_20C,
         Seconds::new(1.0)
     );
     assert_eq!(
-        Metres::of(171.5) / Speed::SOUND_IN_AIR_20C,
+        Metres::new(171.5).unwrap() / Speed::SOUND_IN_AIR_20C,
         Seconds::new(0.5)
     );
     assert_eq!(Metres::ZERO / Speed::SOUND_IN_AIR_20C, Seconds::new(0.0));
@@ -36,24 +36,24 @@ fn a_distance_over_the_speed_of_sound_is_its_delay() {
 /// inverse-distance gain.
 #[test]
 fn a_ratio_of_distances_is_a_bare_number() {
-    assert_eq!(Metres::of(1.0) / Metres::of(4.0), 0.25);
-    assert_eq!(Metres::of(6.0) / Metres::of(3.0), 2.0);
+    assert_eq!(Metres::new(1.0).unwrap() / Metres::new(4.0).unwrap(), 0.25);
+    assert_eq!(Metres::new(6.0).unwrap() / Metres::new(3.0).unwrap(), 2.0);
 }
 
 /// **`abs_diff` is the gap in either order**, and `Add` sums and stays in range.
 #[test]
 fn abs_diff_is_the_gap_and_add_keeps_the_range() {
-    let (a, b) = (Metres::of(5.0), Metres::of(2.0));
-    assert_eq!(a.abs_diff(b), Metres::of(3.0));
-    assert_eq!(b.abs_diff(a), Metres::of(3.0));
+    let (a, b) = (Metres::new(5.0).unwrap(), Metres::new(2.0).unwrap());
+    assert_eq!(a.abs_diff(b), Metres::new(3.0).unwrap());
+    assert_eq!(b.abs_diff(a), Metres::new(3.0).unwrap());
     assert_eq!(a.abs_diff(a), Metres::ZERO);
-    assert_eq!(a + b, Metres::of(7.0));
+    assert_eq!(a + b, Metres::new(7.0).unwrap());
     let mut c = a;
     c += b;
-    assert_eq!(c, Metres::of(7.0));
+    assert_eq!(c, Metres::new(7.0).unwrap());
     assert_eq!(
-        Metres::of(f64::MAX) + Metres::of(f64::MAX),
-        Metres::of(f64::MAX)
+        Metres::new(f64::MAX).unwrap() + Metres::new(f64::MAX).unwrap(),
+        Metres::new(f64::MAX).unwrap()
     );
 }
 
@@ -61,17 +61,20 @@ fn abs_diff_is_the_gap_and_add_keeps_the_range() {
 /// overflow.
 #[test]
 fn scaled_refuses_a_product_that_is_not_a_distance() {
-    assert_eq!(Metres::of(2.0).scaled(1.5), Some(Metres::of(3.0)));
-    assert_eq!(Metres::of(2.0).scaled(0.0), Some(Metres::ZERO));
-    assert_eq!(Metres::of(2.0).scaled(-1.0), None);
-    assert_eq!(Metres::of(2.0).scaled(f64::NAN), None);
-    assert_eq!(Metres::of(f64::MAX).scaled(2.0), None);
+    assert_eq!(
+        Metres::new(2.0).unwrap().scaled(1.5),
+        Some(Metres::new(3.0).unwrap())
+    );
+    assert_eq!(Metres::new(2.0).unwrap().scaled(0.0), Some(Metres::ZERO));
+    assert_eq!(Metres::new(2.0).unwrap().scaled(-1.0), None);
+    assert_eq!(Metres::new(2.0).unwrap().scaled(f64::NAN), None);
+    assert_eq!(Metres::new(f64::MAX).unwrap().scaled(2.0), None);
 }
 
 /// A distance and a speed order in their own unit.
 #[test]
 fn a_distance_and_a_speed_order() {
-    assert!(Metres::of(1.0) < Metres::of(3.0));
-    assert!(Speed::of(300.0) < Speed::SOUND_IN_AIR_20C);
+    assert!(Metres::new(1.0).unwrap() < Metres::new(3.0).unwrap());
+    assert!(Speed::new(300.0).unwrap() < Speed::SOUND_IN_AIR_20C);
     assert_eq!(Metres::default(), Metres::ZERO);
 }

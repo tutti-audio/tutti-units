@@ -24,29 +24,32 @@ fn a_frequency_and_its_period_are_one_route() {
 fn seconds_to_samples_names_its_rounding() {
     // 0.5 s at 44100 is exactly 22050 frames — every variant agrees.
     assert_eq!(
-        Seconds(0.5).to_samples(SampleRate::SR_44K1),
+        Seconds(0.5).to_samples(SampleRate::HZ_44100),
         Samples::new(22_050)
     );
     assert_eq!(
-        Seconds(0.5).to_samples_floor(SampleRate::SR_44K1),
+        Seconds(0.5).to_samples_floor(SampleRate::HZ_44100),
         Samples::new(22_050)
     );
     assert_eq!(
-        Seconds(0.5).to_samples_ceil(SampleRate::SR_44K1),
+        Seconds(0.5).to_samples_ceil(SampleRate::HZ_44100),
         Samples::new(22_050)
     );
 
     // 10 ms at 44100 is 441.0; nudge it so the three diverge.
     let odd = Seconds(0.010_5);
-    assert_eq!(odd.to_samples_floor(SampleRate::SR_44K1), Samples::new(463));
-    assert_eq!(odd.to_samples_ceil(SampleRate::SR_44K1), Samples::new(464));
-    assert_eq!(odd.to_samples(SampleRate::SR_44K1), Samples::new(463));
+    assert_eq!(
+        odd.to_samples_floor(SampleRate::HZ_44100),
+        Samples::new(463)
+    );
+    assert_eq!(odd.to_samples_ceil(SampleRate::HZ_44100), Samples::new(464));
+    assert_eq!(odd.to_samples(SampleRate::HZ_44100), Samples::new(463));
 
     // Allocation must never under-size: ceil is >= nearest, always.
     for ms in 1..200 {
         let s = Seconds(ms as f64 * 0.001);
-        assert!(s.to_samples_ceil(SampleRate::SR_48K) >= s.to_samples(SampleRate::SR_48K));
-        assert!(s.to_samples(SampleRate::SR_48K) >= s.to_samples_floor(SampleRate::SR_48K));
+        assert!(s.to_samples_ceil(SampleRate::HZ_48000) >= s.to_samples(SampleRate::HZ_48000));
+        assert!(s.to_samples(SampleRate::HZ_48000) >= s.to_samples_floor(SampleRate::HZ_48000));
     }
 }
 
@@ -55,14 +58,17 @@ fn seconds_to_samples_collapses_nonsense_to_zero() {
     // `NaN as usize` is already 0 and a negative cast already saturates —
     // this pins the behaviour so it is stated rather than inherited.
     assert_eq!(
-        Seconds(f64::NAN).to_samples(SampleRate::SR_48K),
+        Seconds(f64::NAN).to_samples(SampleRate::HZ_48000),
         Samples::ZERO
     );
     assert_eq!(
-        Seconds(f64::INFINITY).to_samples(SampleRate::SR_48K),
+        Seconds(f64::INFINITY).to_samples(SampleRate::HZ_48000),
         Samples::ZERO
     );
-    assert_eq!(Seconds(-1.0).to_samples(SampleRate::SR_48K), Samples::ZERO);
+    assert_eq!(
+        Seconds(-1.0).to_samples(SampleRate::HZ_48000),
+        Samples::ZERO
+    );
 }
 
 #[test]
@@ -71,7 +77,7 @@ fn seconds_to_samples_computes_wide_enough_for_a_long_render() {
     // is why the arithmetic widens to f64 before rounding.
     let hour = Seconds(3600.0);
     assert_eq!(
-        hour.to_samples(SampleRate::SR_48K),
+        hour.to_samples(SampleRate::HZ_48000),
         Samples::new(172_800_000)
     );
 }
@@ -79,24 +85,24 @@ fn seconds_to_samples_computes_wide_enough_for_a_long_render() {
 /// A file header hands out a `u32`, which widens exactly.
 #[test]
 fn a_whole_hertz_rate_is_a_sample_rate() {
-    assert_eq!(SampleRate::from_hz(48_000), Some(SampleRate::SR_48K));
+    assert_eq!(SampleRate::from_hz(48_000), Some(SampleRate::HZ_48000));
     assert_eq!(SampleRate::from_hz(0), None);
 }
 
 #[test]
 fn sample_rate_orders_and_bounds_but_does_not_compose() {
-    assert!(SampleRate::SR_44K1 < SampleRate::SR_48K);
+    assert!(SampleRate::HZ_44100 < SampleRate::HZ_48000);
     assert_eq!(
-        SampleRate::SR_44K1.max(SampleRate::SR_48K),
-        SampleRate::SR_48K
+        SampleRate::HZ_44100.max(SampleRate::HZ_48000),
+        SampleRate::HZ_48000
     );
     assert_eq!(
-        SampleRate::SR_192K.clamp(SampleRate::SR_44K1, SampleRate::SR_48K),
-        SampleRate::SR_48K
+        SampleRate::HZ_192000.clamp(SampleRate::HZ_44100, SampleRate::HZ_48000),
+        SampleRate::HZ_48000
     );
     // Deliberately absent, per the omission ledger beside the definition:
-    // `SR_44K1 + SR_48K` (not a rate), `SR_48K * 2.0` (a scaled rate is a
-    // different *device* rate), and `SR_48K / SR_44K1` (that quotient is a
+    // `HZ_44100 + HZ_48000` (not a rate), `HZ_48000 * 2.0` (a scaled rate is a
+    // different *device* rate), and `HZ_48000 / HZ_44100` (that quotient is a
     // sample-rate conversion ratio, which a consumer derives with its own guards).
 }
 
@@ -105,33 +111,33 @@ fn seconds_to_samples_takes_the_typed_rate() {
     // The converter the DSP processors call: it takes the typed rate, so an
     // untyped rate in a processor field has to justify itself at the call.
     assert_eq!(
-        Seconds(1.0).to_samples(SampleRate::SR_48K),
+        Seconds(1.0).to_samples(SampleRate::HZ_48000),
         Samples::new(48_000)
     );
     // And the rounding split holds through the typed form.
     assert_eq!(
-        Seconds(0.5).to_samples_floor(SampleRate::of(3.0)),
+        Seconds(0.5).to_samples_floor(SampleRate::new(3.0).unwrap()),
         Samples::new(1)
     );
     assert_eq!(
-        Seconds(0.5).to_samples_ceil(SampleRate::of(3.0)),
+        Seconds(0.5).to_samples_ceil(SampleRate::new(3.0).unwrap()),
         Samples::new(2)
     );
 }
 
 #[test]
 fn nyquist_crosses_from_clock_rate_to_signal_frequency() {
-    assert_eq!(SampleRate::SR_48K.nyquist_scaled(1.0), Hz(24_000.0));
-    assert_eq!(SampleRate::SR_44K1.nyquist_scaled(1.0), Hz(22_050.0));
+    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.0), Hz(24_000.0));
+    assert_eq!(SampleRate::HZ_44100.nyquist_scaled(1.0), Hz(22_050.0));
 
     // The margin is a fraction of *Nyquist*, not of the sample rate. The
     // call sites this replaced scaled the rate (`sr * 0.499`), so porting
     // one means doubling its constant — 0.499 of the rate is 0.998 of
     // Nyquist. Getting that backwards halves every filter's usable range,
     // so it is pinned here.
-    assert_eq!(SampleRate::SR_48K.nyquist_scaled(1.0), Hz(24_000.0));
-    assert_eq!(SampleRate::SR_48K.nyquist_scaled(0.5), Hz(12_000.0));
-    let svf = SampleRate::SR_48K.nyquist_scaled(0.998);
+    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.0), Hz(24_000.0));
+    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(0.5), Hz(12_000.0));
+    let svf = SampleRate::HZ_48000.nyquist_scaled(0.998);
     assert!((svf.get() - 48_000.0 * 0.499).abs() < 1e-9);
 }
 
@@ -139,8 +145,8 @@ fn nyquist_crosses_from_clock_rate_to_signal_frequency() {
 fn nyquist_scaled_refuses_to_exceed_nyquist() {
     // A margin above unity would hand back a frequency above Nyquist —
     // the exact aliasing bug the clamp exists to stop.
-    assert_eq!(SampleRate::SR_48K.nyquist_scaled(1.5), Hz(24_000.0));
-    assert_eq!(SampleRate::SR_48K.nyquist_scaled(-0.2), Hz::ZERO);
+    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.5), Hz(24_000.0));
+    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(-0.2), Hz::ZERO);
 }
 
 /// A `Seconds` names every frame: a frame count round-trips exactly through
@@ -148,7 +154,11 @@ fn nyquist_scaled_refuses_to_exceed_nyquist() {
 /// at that point) stopped being able to, and out to a day at 192 kHz.
 #[test]
 fn a_seconds_round_trip_is_exact_for_every_frame_a_project_holds() {
-    for rate in [SampleRate::SR_48K, SampleRate::SR_96K, SampleRate::SR_192K] {
+    for rate in [
+        SampleRate::HZ_48000,
+        SampleRate::HZ_96000,
+        SampleRate::HZ_192000,
+    ] {
         let round_trips =
             |n: usize| Samples::new(n).to_seconds(rate).to_samples(rate) == Samples::new(n);
         let day = (86_400.0 * rate.get()) as usize;
@@ -182,25 +192,17 @@ fn sample_rate_new_refuses_what_is_not_a_finite_positive_rate() {
     }
 }
 
-/// `of` is `new` that panics, so a literal that is no rate cannot compile into
-/// a constant.
-#[test]
-#[should_panic(expected = "not a sample rate: finite and above zero")]
-fn sample_rate_of_panics_on_zero() {
-    let _ = SampleRate::of(0.0);
-}
-
 /// The named rates are the figures they are named for.
 #[test]
 fn the_named_sample_rates_are_their_figures() {
     let named = [
-        (SampleRate::SR_8K, 8_000.0),
-        (SampleRate::SR_22K05, 22_050.0),
-        (SampleRate::SR_44K1, 44_100.0),
-        (SampleRate::SR_48K, 48_000.0),
-        (SampleRate::SR_88K2, 88_200.0),
-        (SampleRate::SR_96K, 96_000.0),
-        (SampleRate::SR_192K, 192_000.0),
+        (SampleRate::HZ_8000, 8_000.0),
+        (SampleRate::HZ_22050, 22_050.0),
+        (SampleRate::HZ_44100, 44_100.0),
+        (SampleRate::HZ_48000, 48_000.0),
+        (SampleRate::HZ_88200, 88_200.0),
+        (SampleRate::HZ_96000, 96_000.0),
+        (SampleRate::HZ_192000, 192_000.0),
     ];
     for (rate, hz) in named {
         assert_eq!(rate.get(), hz);
@@ -210,15 +212,18 @@ fn the_named_sample_rates_are_their_figures() {
 #[test]
 fn frame_offset_keeps_the_sign_where_to_samples_clamps() {
     // -0.5 s at 48 kHz is exactly -24 000 frames.
-    assert_eq!(Seconds(-0.5).to_frame_offset(SampleRate::SR_48K), -24_000);
-    assert_eq!(Seconds(0.5).to_frame_offset(SampleRate::SR_48K), 24_000);
-    assert_eq!(Seconds(-0.5).to_samples(SampleRate::SR_48K), Samples::ZERO);
+    assert_eq!(Seconds(-0.5).to_frame_offset(SampleRate::HZ_48000), -24_000);
+    assert_eq!(Seconds(0.5).to_frame_offset(SampleRate::HZ_48000), 24_000);
+    assert_eq!(
+        Seconds(-0.5).to_samples(SampleRate::HZ_48000),
+        Samples::ZERO
+    );
 }
 
 #[test]
 fn frame_offset_rounds_to_nearest_half_away_from_zero() {
     // At 3 Hz, 1/9 s is a third of a frame.
-    let rate = SampleRate::of(3.0);
+    let rate = SampleRate::new(3.0).unwrap();
     let third = Seconds(1.0 / 9.0);
     let neg = Seconds(-1.0 / 9.0);
     assert_eq!(third.to_frame_offset(rate), 0);
@@ -233,28 +238,34 @@ fn frame_offset_rounds_to_nearest_half_away_from_zero() {
 
 #[test]
 fn frame_offset_of_nonsense_is_zero_and_huge_saturates() {
-    assert_eq!(Seconds(f64::NAN).to_frame_offset(SampleRate::SR_48K), 0);
-    assert_eq!(Seconds(1e300).to_frame_offset(SampleRate::SR_48K), i64::MAX);
+    assert_eq!(Seconds(f64::NAN).to_frame_offset(SampleRate::HZ_48000), 0);
     assert_eq!(
-        Seconds(-1e300).to_frame_offset(SampleRate::SR_48K),
-        i64::MIN
-    );
-    assert_eq!(
-        Seconds(f64::INFINITY).to_frame_offset(SampleRate::SR_48K),
+        Seconds(1e300).to_frame_offset(SampleRate::HZ_48000),
         i64::MAX
     );
     assert_eq!(
-        Seconds(f64::NEG_INFINITY).to_frame_offset(SampleRate::SR_48K),
+        Seconds(-1e300).to_frame_offset(SampleRate::HZ_48000),
+        i64::MIN
+    );
+    assert_eq!(
+        Seconds(f64::INFINITY).to_frame_offset(SampleRate::HZ_48000),
+        i64::MAX
+    );
+    assert_eq!(
+        Seconds(f64::NEG_INFINITY).to_frame_offset(SampleRate::HZ_48000),
         i64::MIN
     );
 }
 
 #[test]
 fn one_second_holds_the_rate_rounded_up_and_at_least_one_frame() {
-    assert_eq!(SampleRate::SR_44K1.one_second(), Samples::new(44_100));
-    assert_eq!(SampleRate::SR_48K.one_second(), Samples::new(48_000));
-    assert_eq!(SampleRate::of(44_100.5).one_second(), Samples::new(44_101));
-    assert_eq!(SampleRate::of(0.2).one_second(), Samples::new(1));
+    assert_eq!(SampleRate::HZ_44100.one_second(), Samples::new(44_100));
+    assert_eq!(SampleRate::HZ_48000.one_second(), Samples::new(48_000));
+    assert_eq!(
+        SampleRate::new(44_100.5).unwrap().one_second(),
+        Samples::new(44_101)
+    );
+    assert_eq!(SampleRate::new(0.2).unwrap().one_second(), Samples::new(1));
 }
 
 /// A frequency is the reciprocal of its period in `f64`, with no narrowing between.
@@ -270,7 +281,10 @@ fn a_frequency_narrows_to_the_f32_closed_form() {
     for hz in [20.0_f32, 261.625_58, 440.0, 1_000.0, 18_000.0] {
         let period = Hz(f64::from(hz)).period().unwrap().get() as f32;
         assert!((period - 1.0 / hz).abs() <= period * f32::EPSILON);
-        let nyquist = SampleRate::of(f64::from(hz)).nyquist_scaled(1.0).get() as f32;
+        let nyquist = SampleRate::new(f64::from(hz))
+            .unwrap()
+            .nyquist_scaled(1.0)
+            .get() as f32;
         assert_eq!(nyquist, hz / 2.0);
     }
 }
@@ -279,7 +293,7 @@ fn a_frequency_narrows_to_the_f32_closed_form() {
 #[test]
 fn a_sample_rate_is_a_quantity_of_its_hertz() {
     assert_eq!(
-        <f64 as crate::Real>::from_unit(SampleRate::SR_48K),
+        <f64 as crate::Real>::from_unit(SampleRate::HZ_48000),
         48_000.0
     );
 }
@@ -290,9 +304,9 @@ fn a_sample_rate_is_a_quantity_of_its_hertz() {
 /// so the result is `TAU / 4`, which is `FRAC_PI_2` bit for bit (`TAU` is `2 * PI`).
 #[test]
 fn a_quarter_rate_frequency_turns_a_quarter_turn_per_frame() {
-    let w = Hz(12_000.0).angle_per_frame(SampleRate::of(48_000.0));
+    let w = Hz(12_000.0).to_radians_per_frame(SampleRate::new(48_000.0).unwrap());
     assert_eq!(w.get().to_bits(), core::f64::consts::FRAC_PI_2.to_bits());
-    let w = Hz(24_000.0).angle_per_frame(SampleRate::of(48_000.0));
+    let w = Hz(24_000.0).to_radians_per_frame(SampleRate::new(48_000.0).unwrap());
     assert_eq!(w.get().to_bits(), core::f64::consts::PI.to_bits());
 }
 
@@ -395,15 +409,17 @@ fn timecode_frames_compose_as_a_count() {
     );
 }
 
-/// **A one-pole smoother built from `one_pole_coeff` reaches `1 − e⁻¹`
+/// **A one-pole smoother built from `to_one_pole_coefficient` reaches `1 − e⁻¹`
 /// of a unit step after `τ` seconds**, stepped per sample at `rate` and
-/// per block through `one_pole_coeff_over`.
+/// per block through `to_one_pole_coefficient_over`.
 #[test]
 fn one_pole_step_response_reaches_one_minus_inverse_e_after_tau() {
     let want = 1.0 - (-1.0f64).exp();
     for (tau, rate) in [(0.01, 48_000.0), (0.5, 44_100.0), (2.0, 96_000.0)] {
-        let c = Seconds(tau).one_pole_coeff(SampleRate::of(rate));
-        let n = Seconds(tau).to_samples(SampleRate::of(rate)).get();
+        let c = Seconds(tau).to_one_pole_coefficient(SampleRate::new(rate).unwrap());
+        let n = Seconds(tau)
+            .to_samples(SampleRate::new(rate).unwrap())
+            .get();
         let mut y = 0.0f64;
         for _ in 0..n {
             y += c * (1.0 - y);
@@ -411,7 +427,7 @@ fn one_pole_step_response_reaches_one_minus_inverse_e_after_tau() {
         assert!((y - want).abs() < 1e-4, "τ {tau} at {rate}: {y}");
     }
     // Stepped once per 10 ms block, τ = 100 ms: ten steps.
-    let c = Seconds(0.1).one_pole_coeff_over(Seconds(0.01));
+    let c = Seconds(0.1).to_one_pole_coefficient_over(Seconds(0.01));
     let mut y = 0.0f64;
     for _ in 0..10 {
         y += c * (1.0 - y);
@@ -427,28 +443,34 @@ fn one_pole_step_response_reaches_one_minus_inverse_e_after_tau() {
 /// (a zero smoothing time is instant, never frozen).
 #[test]
 fn one_pole_zero_time_is_instant_and_bad_input_is_defined() {
-    let sr = SampleRate::SR_48K;
+    let sr = SampleRate::HZ_48000;
     for tau in [0.0, -0.0, -1.0, f64::NAN, f64::NEG_INFINITY] {
-        assert_eq!(Seconds(tau).one_pole_coeff(sr), 1.0, "τ {tau}");
-        assert_eq!(Seconds(tau).one_pole_coeff_over(Seconds(0.01)), 1.0);
-        assert_eq!(Seconds(tau).one_pole_coeff_over(Seconds(0.0)), 1.0);
+        assert_eq!(Seconds(tau).to_one_pole_coefficient(sr), 1.0, "τ {tau}");
+        assert_eq!(
+            Seconds(tau).to_one_pole_coefficient_over(Seconds(0.01)),
+            1.0
+        );
+        assert_eq!(Seconds(tau).to_one_pole_coefficient_over(Seconds(0.0)), 1.0);
     }
-    assert_eq!(Seconds(f64::INFINITY).one_pole_coeff(sr), 0.0);
+    assert_eq!(Seconds(f64::INFINITY).to_one_pole_coefficient(sr), 0.0);
     for step in [0.0, -0.01, f64::NAN] {
-        assert_eq!(Seconds(0.1).one_pole_coeff_over(Seconds(step)), 0.0);
+        assert_eq!(
+            Seconds(0.1).to_one_pole_coefficient_over(Seconds(step)),
+            0.0
+        );
     }
     // 1000 s at 48 kHz: about 2.08e-8, not cancelled to 0.
-    let long = Seconds(1_000.0).one_pole_coeff(sr);
+    let long = Seconds(1_000.0).to_one_pole_coefficient(sr);
     assert!((long * 48e6 - 1.0).abs() < 1e-6, "{long}");
     // Every finite positive input lands in [0, 1].
     for tau in [1e-9, 1e-3, 1.0, 1e6] {
-        let c = Seconds(tau).one_pole_coeff(sr);
+        let c = Seconds(tau).to_one_pole_coefficient(sr);
         assert!((0.0..=1.0).contains(&c), "τ {tau}: {c}");
     }
 }
 
-/// `one_pole_coeff` is the closed form `1 - exp(-1 / (tau * rate))` to `1e-15` relative and
-/// `one_pole_coeff_over` is `1 - exp(-step / tau)` to `1e-12` relative, both in `f64`; narrowed
+/// `to_one_pole_coefficient` is the closed form `1 - exp(-1 / (tau * rate))` to `1e-15` relative and
+/// `to_one_pole_coefficient_over` is `1 - exp(-step / tau)` to `1e-12` relative, both in `f64`; narrowed
 /// once they are the closed form's `f32`.
 #[test]
 fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
@@ -459,7 +481,7 @@ fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
         (1e-5, 8_000.0),
     ] {
         let closed = 1.0 - (-1.0 / (tau * rate)).exp();
-        let c = Seconds(tau).one_pole_coeff(SampleRate::of(rate));
+        let c = Seconds(tau).to_one_pole_coefficient(SampleRate::new(rate).unwrap());
         assert!(
             ((c - closed) / closed).abs() <= 1e-15,
             "τ {tau}: {c} vs {closed}"
@@ -467,7 +489,7 @@ fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
         assert_eq!(c as f32, closed as f32);
         let step = 1.0 / rate;
         let closed_over = 1.0 - (-step / tau).exp();
-        let over = Seconds(tau).one_pole_coeff_over(Seconds(step));
+        let over = Seconds(tau).to_one_pole_coefficient_over(Seconds(step));
         assert!(
             ((over - closed_over) / closed_over).abs() <= 1e-12,
             "over, τ {tau}"
@@ -481,15 +503,18 @@ fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
 /// holding times are 0 and 1.
 #[test]
 fn one_pole_leave_is_the_exponential_and_is_not_cancelled() {
-    let sr = SampleRate::SR_48K;
+    let sr = SampleRate::HZ_48000;
     let tau = Seconds(0.05 / 48_000.0);
-    assert_eq!(tau.one_pole_leave(sr), (-20.0f64).exp());
+    assert_eq!(tau.to_one_pole_decay(sr), (-20.0f64).exp());
     for t in [0.0, -1.0, f64::NAN, f64::NEG_INFINITY] {
-        assert_eq!(Seconds(t).one_pole_leave(sr), 0.0, "τ {t}");
+        assert_eq!(Seconds(t).to_one_pole_decay(sr), 0.0, "τ {t}");
     }
-    assert_eq!(Seconds(f64::INFINITY).one_pole_leave(sr), 1.0);
+    assert_eq!(Seconds(f64::INFINITY).to_one_pole_decay(sr), 1.0);
     for t in [1e-6, 1e-3, 0.1, 10.0] {
-        let (c, r) = (Seconds(t).one_pole_coeff(sr), Seconds(t).one_pole_leave(sr));
+        let (c, r) = (
+            Seconds(t).to_one_pole_coefficient(sr),
+            Seconds(t).to_one_pole_decay(sr),
+        );
         assert!((c + r - 1.0).abs() < 1e-15, "τ {t}: {c} + {r}");
     }
 }

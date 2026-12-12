@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{BitDepth, BitDepthOutOfRange, Unit};
+use tutti_units::{BitDepth, TryFromBitDepthError, Unit};
 
 /// A bit depth is finite and within `1.0..=32.0`, both ends included.
 #[test]
@@ -12,7 +12,6 @@ fn a_bit_depth_is_finite_and_within_its_range() {
     let c = RangeContract {
         new: BitDepth::new,
         get: BitDepth::get,
-        of: Some(BitDepth::of),
         valid: &[1.0, 3.5, 8.0, 24.0, 32.0],
         invalid: &[
             0.9999999,
@@ -27,7 +26,7 @@ fn a_bit_depth_is_finite_and_within_its_range() {
     check_range_contract(&c);
     #[cfg(feature = "serde")]
     check_range_serde(&c);
-    assert_eq!(BitDepth::try_from(64.0), Err(BitDepthOutOfRange(64.0)));
+    assert_eq!(BitDepth::try_from(64.0), Err(TryFromBitDepthError(64.0)));
 }
 
 /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,

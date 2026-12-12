@@ -11,7 +11,7 @@
 /// use tutti_param::Stepped;
 ///
 /// assert_eq!(<bool as Stepped>::COUNT, 2);
-/// assert_eq!(true.step(), 1);
+/// assert_eq!(true.to_step(), 1);
 /// assert_eq!(u8::from_step(300), 255); // holds at the last step
 /// ```
 pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
@@ -19,7 +19,7 @@ pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
     const COUNT: u32;
 
     /// This value's step, below [`COUNT`](Self::COUNT).
-    fn step(self) -> u32;
+    fn to_step(self) -> u32;
 
     /// The value at `index`, holding at the last step for any index at or
     /// past [`COUNT`](Self::COUNT): a total decode, so an audio-thread read
@@ -30,7 +30,7 @@ pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
 impl Stepped for bool {
     const COUNT: u32 = 2;
 
-    fn step(self) -> u32 {
+    fn to_step(self) -> u32 {
         u32::from(self)
     }
 
@@ -44,7 +44,7 @@ macro_rules! stepped_words {
         impl Stepped for $word {
             const COUNT: u32 = <$word>::MAX as u32 + 1;
 
-            fn step(self) -> u32 {
+            fn to_step(self) -> u32 {
                 u32::from(self)
             }
 
