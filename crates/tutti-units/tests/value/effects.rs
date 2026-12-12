@@ -314,3 +314,104 @@ mod zero_to_one_range {
         assert!(Feedback::MAX_STABLE.get() < 1.0);
     }
 }
+
+mod all_pass_decay_range {
+    //! `AllPassCoefficient`, over `+-(1 - 2^-53)`, and `PerTripDecay`, over `0..=1 - 2^-53`, keep the
+    //! range-checked contract and exclude one, where a pole sits on the unit circle or a loop never decays.
+
+    #[cfg(feature = "serde")]
+    use crate::range_contract::check_range_serde;
+    use crate::range_contract::{RangeContract, check_range_contract};
+    use tutti_units::{
+        AllPassCoefficient, PerTripDecay, TryFromAllPassCoefficientError, TryFromPerTripDecayError,
+        Unit,
+    };
+
+    const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
+
+    /// An all-pass coefficient is finite and strictly inside `-1..1`, signed.
+    #[test]
+    fn an_all_pass_coefficient_is_finite_and_strictly_inside_unity() {
+        let c = RangeContract {
+            new: AllPassCoefficient::new,
+            get: AllPassCoefficient::get,
+            valid: &[-BELOW_ONE, -0.5, 0.0, 0.5, BELOW_ONE],
+            invalid: &[
+                -1.0,
+                1.0,
+                -1.000_000_1,
+                1.000_000_1,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NAN,
+            ],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+        assert_eq!(
+            AllPassCoefficient::try_from(1.0),
+            Err(TryFromAllPassCoefficientError(1.0))
+        );
+    }
+
+    /// The ends are the largest doubles below one in magnitude, and `from_raw` saturates onto them.
+    #[test]
+    fn the_all_pass_ends_are_the_doubles_beside_unity_and_from_raw_saturates() {
+        assert_eq!(AllPassCoefficient::MAX.get(), BELOW_ONE);
+        assert_eq!(AllPassCoefficient::MIN.get(), -BELOW_ONE);
+        assert_eq!(AllPassCoefficient::from_raw(1.0), AllPassCoefficient::MAX);
+        assert_eq!(AllPassCoefficient::from_raw(-3.0), AllPassCoefficient::MIN);
+        assert_eq!(
+            AllPassCoefficient::from_raw(f64::INFINITY),
+            AllPassCoefficient::MAX
+        );
+        assert_eq!(
+            AllPassCoefficient::from_raw(f64::NEG_INFINITY),
+            AllPassCoefficient::MIN
+        );
+        assert_eq!(
+            AllPassCoefficient::from_raw(f64::NAN),
+            AllPassCoefficient::NEUTRAL
+        );
+        assert_eq!(AllPassCoefficient::default(), AllPassCoefficient::NEUTRAL);
+    }
+
+    /// A per-trip decay is finite and within `0..=1 - 2^-53`; one is refused.
+    #[test]
+    fn a_per_trip_decay_is_finite_and_below_unity() {
+        let c = RangeContract {
+            new: PerTripDecay::new,
+            get: PerTripDecay::get,
+            valid: &[0.0, 0.5, 0.99, BELOW_ONE],
+            invalid: &[
+                -f64::MIN_POSITIVE,
+                1.0,
+                2.0,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NAN,
+            ],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+        assert_eq!(
+            PerTripDecay::try_from(1.0),
+            Err(TryFromPerTripDecayError(1.0))
+        );
+    }
+
+    /// The top is the largest double below one, the named ends are the range's ends, and `from_raw`
+    /// saturates with a NaN reading the bottom.
+    #[test]
+    fn the_per_trip_decay_ends_are_named_and_from_raw_saturates() {
+        assert_eq!(PerTripDecay::LONGEST.get(), BELOW_ONE);
+        assert_eq!(PerTripDecay::SILENT.get(), 0.0);
+        assert_eq!(PerTripDecay::from_raw(1.0), PerTripDecay::LONGEST);
+        assert_eq!(PerTripDecay::from_raw(f64::INFINITY), PerTripDecay::LONGEST);
+        assert_eq!(PerTripDecay::from_raw(-0.5), PerTripDecay::SILENT);
+        assert_eq!(PerTripDecay::from_raw(f64::NAN), PerTripDecay::NEUTRAL);
+        assert_eq!(PerTripDecay::default(), PerTripDecay::SILENT);
+    }
+}

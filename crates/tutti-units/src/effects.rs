@@ -115,6 +115,86 @@ impl Feedback {
     }
 }
 
+/// A recirculating all-pass coefficient `g`, open at both ends: `|g| <= 1 - 2^-53`.
+///
+/// The all-pass `(z^-D - g) / (1 - g z^-D)` has unit magnitude response and is stable exactly
+/// when `|g| < 1`; at `|g| = 1` its pole sits on the unit circle. The range stops at the
+/// largest `f64` below one, so an unstable coefficient is unwritable. It is signed: a negative
+/// `g` is as stable as a positive one. Distinct from [`Bipolar`](crate::Bipolar), which admits
+/// `+-1`, and from [`Feedback`], which is unsigned and stops at `0.99`.
+///
+/// [`new`](Self::new) refuses a value outside the range and a non-finite one;
+/// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading `0`.
+///
+/// Not `Additive` or `Scalable`: a sum or a scale of two coefficients leaves the open range.
+///
+/// ```compile_fail,E0369
+/// use tutti_units::AllPassCoefficient;
+/// let _ = AllPassCoefficient::NEUTRAL + AllPassCoefficient::NEUTRAL;
+/// ```
+///
+/// ```compile_fail,E0369
+/// use tutti_units::AllPassCoefficient;
+/// let _ = AllPassCoefficient::NEUTRAL * 2.0;
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(
+    range(
+        error = TryFromAllPassCoefficientError,
+        min = -0.999_999_999_999_999_9,
+        max = 0.999_999_999_999_999_9,
+        neutral = 0.0
+    ),
+    Atomic
+)]
+pub struct AllPassCoefficient(f64);
+
+/// The fraction of amplitude a recirculating path keeps per trip around its loop,
+/// `0..=1 - 2^-53`.
+///
+/// A loop that keeps all of its amplitude never decays, so the range stops at the largest
+/// `f64` below one while still reaching it: an infinite decay time reads the top, a
+/// non-positive one the bottom. Distinct from [`Feedback`], whose `0.99` ceiling is a design
+/// margin for a delay line, not the bound of a decay.
+///
+/// [`new`](Self::new) refuses a value outside the range and a non-finite one;
+/// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading `0`.
+///
+/// Not `Additive` or `Scalable`: a sum or a scale leaves the range.
+///
+/// ```compile_fail,E0369
+/// use tutti_units::PerTripDecay;
+/// let _ = PerTripDecay::NEUTRAL + PerTripDecay::NEUTRAL;
+/// ```
+///
+/// ```compile_fail,E0369
+/// use tutti_units::PerTripDecay;
+/// let _ = PerTripDecay::NEUTRAL * 2.0;
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(
+    range(
+        error = TryFromPerTripDecayError,
+        min = 0.0,
+        max = 0.999_999_999_999_999_9,
+        neutral = 0.0
+    ),
+    Atomic
+)]
+pub struct PerTripDecay(f64);
+
+impl PerTripDecay {
+    /// The whole amplitude is gone after one trip.
+    pub const SILENT: PerTripDecay = PerTripDecay::MIN;
+
+    /// The slowest decay: the largest amplitude fraction below one.
+    pub const LONGEST: PerTripDecay = PerTripDecay::MAX;
+}
+
 /// Compressor ratio: input dB over threshold per 1 dB of output.
 ///
 /// `1.0` is no compression. Below 1.0 would be an *expander*, which this

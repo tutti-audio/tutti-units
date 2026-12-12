@@ -56,7 +56,7 @@
 //! Its `clamped` holds the documented range, saturating an infinity at the bound on its
 //! side, but passes a NaN through as NaN, so a caller that guards non-finite values
 //! downstream still sees one. The checked types refuse a raw they cannot hold:
-//! [`SampleRate`], [`Bpm`], [`Bipolar`], [`Pan`], [`Balance`], [`Spread`], [`Feedback`],
+//! [`SampleRate`], [`Bpm`], [`Bipolar`], [`Pan`], [`Balance`], [`Spread`], [`Feedback`], [`AllPassCoefficient`], [`PerTripDecay`],
 //! [`Mix`], [`BitDepth`], [`HoldFactor`], [`Metres`], [`Speed`], [`FrequencyRatio`] and
 //! [`ModulationIndex`]. [`SampleRate::new`] (finite and above zero) and [`Pan::new`] (finite,
 //! `-1..=1`) return `None` for one, and never clamp. A checked unit with a declared neutral
@@ -113,9 +113,10 @@ pub use control::{
 };
 pub use counts::{Blocks, Calls, Chunks, Losses, Messages, Recoveries, Resyncs};
 pub use effects::{
-    BitDepth, CompressionRatio, Drive, Feedback, HoldFactor, ModulationIndex, Q, Resonance,
-    TryFromBitDepthError, TryFromFeedbackError, TryFromHoldFactorError,
-    TryFromModulationIndexError, TryFromResonanceError,
+    AllPassCoefficient, BitDepth, CompressionRatio, Drive, Feedback, HoldFactor, ModulationIndex,
+    PerTripDecay, Q, Resonance, TryFromAllPassCoefficientError, TryFromBitDepthError,
+    TryFromFeedbackError, TryFromHoldFactorError, TryFromModulationIndexError,
+    TryFromPerTripDecayError, TryFromResonanceError,
 };
 pub use frequency::{Hz, SampleRate, TryFromSampleRateError};
 pub use latency::{Latency, Tail};

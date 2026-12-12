@@ -3,18 +3,19 @@
 //! compile here.
 
 use tutti_units::{
-    Amplitude, ArcDegrees, At, Azimuth, Balance, Ballistics, Beat, BeatDuration, BeatsPerCycle,
-    Bipolar, BitDepth, Blocks, Bpm, Calls, Cents, CentsSpan, Chunks, CompressionRatio, Db,
-    Direction, Drive, Elevation, Feedback, Frame, FramesPerBeat, FrequencyRatio, Gain, HoldFactor,
-    Hz, Latency, LineRange, LoopRange, Losses, Messages, Metres, Mix, ModulationIndex, Moment,
-    Normalized, Pan, ParamId, Phase, PhaseIncrement, PhaseStep, PlaybackRate, Q, Radians,
-    ReadPosition, Recoveries, Resonance, Resyncs, RunningPhase, SamplePosition, SampleRate,
-    SampleSpan, Samples, Seconds, Semitones, Speed, Spread, StereoWidth, Tail, TimecodeFrames,
-    TryFromBalanceError, TryFromBallisticsError, TryFromBeatsPerCycleError, TryFromBipolarError,
-    TryFromBitDepthError, TryFromBpmError, TryFromCentsSpanError, TryFromElevationError,
-    TryFromFeedbackError, TryFromFramesPerBeatError, TryFromFrequencyRatioError,
-    TryFromHoldFactorError, TryFromLoopRangeError, TryFromMetresError, TryFromMixError,
-    TryFromModulationIndexError, TryFromNormalizedError, TryFromPanError, TryFromPlaybackRateError,
+    AllPassCoefficient, Amplitude, ArcDegrees, At, Azimuth, Balance, Ballistics, Beat,
+    BeatDuration, BeatsPerCycle, Bipolar, BitDepth, Blocks, Bpm, Calls, Cents, CentsSpan, Chunks,
+    CompressionRatio, Db, Direction, Drive, Elevation, Feedback, Frame, FramesPerBeat,
+    FrequencyRatio, Gain, HoldFactor, Hz, Latency, LineRange, LoopRange, Losses, Messages, Metres,
+    Mix, ModulationIndex, Moment, Normalized, Pan, ParamId, PerTripDecay, Phase, PhaseIncrement,
+    PhaseStep, PlaybackRate, Q, Radians, ReadPosition, Recoveries, Resonance, Resyncs,
+    RunningPhase, SamplePosition, SampleRate, SampleSpan, Samples, Seconds, Semitones, Speed,
+    Spread, StereoWidth, Tail, TimecodeFrames, TryFromAllPassCoefficientError, TryFromBalanceError,
+    TryFromBallisticsError, TryFromBeatsPerCycleError, TryFromBipolarError, TryFromBitDepthError,
+    TryFromBpmError, TryFromCentsSpanError, TryFromElevationError, TryFromFeedbackError,
+    TryFromFramesPerBeatError, TryFromFrequencyRatioError, TryFromHoldFactorError,
+    TryFromLoopRangeError, TryFromMetresError, TryFromMixError, TryFromModulationIndexError,
+    TryFromNormalizedError, TryFromPanError, TryFromPerTripDecayError, TryFromPlaybackRateError,
     TryFromResonanceError, TryFromSampleRateError, TryFromSampleSpanError, TryFromSpeedError,
     TryFromSpreadError, TryFromStereoWidthError, Velocity,
 };
@@ -90,6 +91,10 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<Radians>();
     assert_send_sync::<ReadPosition>();
     assert_send_sync::<Recoveries>();
+    assert_send_sync::<AllPassCoefficient>();
+    assert_send_sync::<TryFromAllPassCoefficientError>();
+    assert_send_sync::<PerTripDecay>();
+    assert_send_sync::<TryFromPerTripDecayError>();
     assert_send_sync::<Resonance>();
     assert_send_sync::<TryFromResonanceError>();
     assert_send_sync::<Resyncs>();
