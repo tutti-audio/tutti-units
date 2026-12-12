@@ -27,8 +27,8 @@ use quote::quote;
 ///   the closure's parameter, which a NaN or an infinity must fail.
 /// - `min = a, max = b, neutral = n`: a closed `f64` interval written as float literals or the
 ///   path `f64::MAX` (the error reads "within 0..=f64::MAX"). It adds `pub const MIN`, `MAX`
-///   and `NEUTRAL` (the value a NaN reads), `Unit`, `Interval`, `PartialOrd`, `Display`,
-///   `Default` at `NEUTRAL`, and `Neg` when `min == -max`. An `f64` raw never holds negative
+///   and `NEUTRAL` (the value a NaN reads), `Unit` (and its `Quantity`), the const
+///   `min`, `max` and `clamp`, `PartialOrd`, `Display`, `Default` at `NEUTRAL`, and `Neg` when `min == -max`. An `f64` raw never holds negative
 ///   zero: `new` and the interval's `clamped` store `raw + 0.0`, so a -0.0 is accepted and
 ///   held as +0.0.
 /// - `bits = W`: the range `0..=(1 << W) - 1` of an unsigned integer raw. It adds

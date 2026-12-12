@@ -121,8 +121,6 @@ impl Direction {
 impl Elevation {
     /// Directly below.
     pub const DOWN: Elevation = Elevation::MIN;
-    /// The horizontal plane.
-    pub const LEVEL: Elevation = Elevation::NEUTRAL;
     /// Directly overhead.
     pub const UP: Elevation = Elevation::MAX;
 
@@ -283,8 +281,8 @@ impl PhaseIncrement {
     ///
     /// At 20 Hz against 192 kHz the step is ~1.04e-4.
     #[inline]
-    pub fn per_sample(frequency: Hz, sample_rate: impl Into<SampleRate>) -> PhaseIncrement {
-        PhaseIncrement::new(frequency.get() / sample_rate.into().get())
+    pub fn per_sample(frequency: Hz, sample_rate: SampleRate) -> PhaseIncrement {
+        PhaseIncrement::new(frequency.get() / sample_rate.get())
     }
 }
 
@@ -492,13 +490,6 @@ impl From<Elevation> for Radians {
     }
 }
 
-impl From<Phase> for Radians {
-    #[inline]
-    fn from(p: Phase) -> Radians {
-        p.to_radians()
-    }
-}
-
 /// What a family deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
@@ -576,7 +567,7 @@ impl From<Phase> for Radians {
 /// let _ = Phase::new(0.5) + PhaseIncrement::new(0.75);
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `to_raw`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Azimuth;

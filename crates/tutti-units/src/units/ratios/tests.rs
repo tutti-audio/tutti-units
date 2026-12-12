@@ -60,9 +60,9 @@ fn fr(raw: f64) -> FrequencyRatio {
 #[test]
 fn the_ratios_hold_full_f64_figures() {
     let fine = 1.0 + f64::EPSILON;
-    assert_eq!(CompressionRatio::new_clamped(fine).get(), fine);
+    assert_eq!(CompressionRatio::clamped(fine).get(), fine);
     assert_eq!(HoldFactor::new(fine).map(HoldFactor::get), Some(fine));
-    assert_eq!(Q::new_clamped(fine).get(), fine);
+    assert_eq!(Q::clamped(fine).get(), fine);
     assert_eq!(Q::BUTTERWORTH.get(), core::f64::consts::FRAC_1_SQRT_2);
 }
 
@@ -70,13 +70,13 @@ fn the_ratios_hold_full_f64_figures() {
 fn the_three_ratios_have_disjoint_ranges() {
     // Which is why one `Ratio` could not serve all three: a legal value of
     // one is an illegal value of another.
-    assert_eq!(CompressionRatio::new_clamped(0.5), CompressionRatio::UNITY);
-    assert_eq!(CompressionRatio::new_clamped(4.0), CompressionRatio(4.0));
+    assert_eq!(CompressionRatio::clamped(0.5), CompressionRatio::UNITY);
+    assert_eq!(CompressionRatio::clamped(4.0), CompressionRatio(4.0));
 
     // `Q` only has to stay above zero — it divides into the damping term.
-    assert!(Q::new_clamped(0.0).get() > 0.0);
-    assert!(Q::new_clamped(-5.0).get() > 0.0);
-    assert_eq!(Q::new_clamped(10.0), Q(10.0));
+    assert!(Q::clamped(0.0).get() > 0.0);
+    assert!(Q::clamped(-5.0).get() > 0.0);
+    assert_eq!(Q::clamped(10.0), Q(10.0));
 
     // The sharp case: 1.0 means "mild bell" as a Q and "self-oscillating"
     // as a ladder resonance. Same number, different instrument.

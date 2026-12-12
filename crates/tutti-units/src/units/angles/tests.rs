@@ -50,12 +50,15 @@ fn elevation_saturates_where_azimuth_wraps() {
     assert_eq!(Azimuth(120.0).wrap(), Azimuth(120.0));
     assert_eq!(Azimuth(200.0).wrap(), Azimuth(-160.0));
 
-    assert_eq!(Elevation::LEVEL.tilt_by(ArcDegrees(30.0)), Elevation(30.0));
+    assert_eq!(
+        Elevation::NEUTRAL.tilt_by(ArcDegrees(30.0)),
+        Elevation(30.0)
+    );
     assert_eq!(Elevation(80.0).tilt_by(ArcDegrees(30.0)), Elevation::UP);
 
     // Ordering is meaningful here and absent on `Azimuth`.
-    assert!(Elevation::DOWN < Elevation::LEVEL);
-    assert!(Elevation::LEVEL < Elevation::UP);
+    assert!(Elevation::DOWN < Elevation::NEUTRAL);
+    assert!(Elevation::NEUTRAL < Elevation::UP);
 }
 
 #[test]
@@ -63,7 +66,7 @@ fn elevation_lerp_needs_no_seam_handling() {
     assert_eq!(Elevation(0.0).lerp(Elevation(90.0), 0.5), Elevation(45.0));
     assert_eq!(
         Elevation(-90.0).lerp(Elevation(90.0), 0.5),
-        Elevation::LEVEL
+        Elevation::NEUTRAL
     );
 }
 
@@ -252,7 +255,7 @@ fn turns_and_radians_convert_both_ways() {
         Radians::from(Azimuth(180.0)),
         Radians(core::f64::consts::PI)
     );
-    assert_eq!(Radians::from(Elevation::LEVEL), Radians(0.0));
+    assert_eq!(Radians::from(Elevation::NEUTRAL), Radians(0.0));
 }
 
 #[test]

@@ -250,7 +250,7 @@ fn frames_per_beat_converts_beats_and_frames_at_rate_times_sixty_over_tempo() {
     assert_eq!(fpb.get(), 24_000.0);
     assert_eq!(fpb.frames_in(BeatDuration(-0.5)), -12_000.0);
     assert_eq!(fpb.beats_over(6_000.0), BeatDuration(0.25));
-    assert_eq!(fpb.beats_per_frame(), BeatDuration(1.0 / 24_000.0));
+    assert_eq!(fpb.beats_over(1.0), BeatDuration(1.0 / 24_000.0));
 }
 
 /// A tempo so slow that 60 over it overflows has no finite count of frames per

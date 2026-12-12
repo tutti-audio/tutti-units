@@ -33,10 +33,11 @@ impl CompressionRatio {
     /// No compression.
     pub const UNITY: CompressionRatio = CompressionRatio(1.0);
 
-    /// Constrain to a real compression ratio, at least 1. NaN stays NaN.
+    /// Constrain to a real compression ratio, at least 1. A NaN stays NaN, where a `Ranged`
+    /// type's `clamped` maps it to the neutral.
     #[inline]
     #[must_use]
-    pub fn new_clamped(v: f64) -> CompressionRatio {
+    pub fn clamped(v: f64) -> CompressionRatio {
         CompressionRatio(if v < 1.0 { 1.0 } else { v })
     }
 }
@@ -65,11 +66,6 @@ pub struct HoldFactor(f64);
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
 // "twice the hold" is a statement about frames, made on the rounded count.
 
-impl HoldFactor {
-    /// No hold: every frame is a new sample.
-    pub const NONE: HoldFactor = HoldFactor::NEUTRAL;
-}
-
 unit! {
     /// Filter quality factor — how sharply a filter resonates at its cutoff.
     ///
@@ -84,11 +80,11 @@ impl Q {
     /// Butterworth — the maximally flat response, `1/sqrt(2)`.
     pub const BUTTERWORTH: Q = Q(core::f64::consts::FRAC_1_SQRT_2);
 
-    /// Constrain above zero, since `Q` divides into the damping term. NaN
-    /// stays NaN.
+    /// Constrain above zero, since `Q` divides into the damping term. A NaN stays NaN, where
+    /// a `Ranged` type's `clamped` maps it to the neutral.
     #[inline]
     #[must_use]
-    pub fn new_clamped(v: f64) -> Q {
+    pub fn clamped(v: f64) -> Q {
         Q(if v < f64::MIN_POSITIVE {
             f64::MIN_POSITIVE
         } else {
@@ -117,8 +113,6 @@ impl Q {
 pub struct Resonance(f64);
 
 impl Resonance {
-    /// No resonance.
-    pub const NONE: Resonance = Resonance::MIN;
     /// The self-oscillation threshold.
     pub const SELF_OSCILLATION: Resonance = Resonance::MAX;
 }
@@ -246,20 +240,6 @@ impl Semitones {
     #[must_use]
     pub fn from_pitch_ratio(ratio: FrequencyRatio) -> Semitones {
         Semitones(12.0 * libm::log2(ratio.get()))
-    }
-}
-
-impl From<Cents> for Semitones {
-    #[inline]
-    fn from(c: Cents) -> Semitones {
-        c.to_semitones()
-    }
-}
-
-impl From<Semitones> for Cents {
-    #[inline]
-    fn from(s: Semitones) -> Cents {
-        s.to_cents()
     }
 }
 

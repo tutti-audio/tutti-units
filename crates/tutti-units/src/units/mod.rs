@@ -12,7 +12,7 @@
 //!
 //! A `unit!` type is a name on a float, not a validated value: `Velocity::new(-3.0)`
 //! builds. The range such a type documents is what its named constructors and
-//! methods produce (`new_clamped`, `wrapped`, `wrap`), not what a value built
+//! methods produce (`clamped`, `wrapped`, `wrap`), not what a value built
 //! with `new` holds. The range-checked units (`new` returns an `Option`) are
 //! [`Bpm`], [`Bipolar`], [`Pan`], [`Balance`], [`Spread`], [`Feedback`], [`Mix`], [`BitDepth`] and
 //! [`HoldFactor`], which no hand-built value leaves. Those with a declared
@@ -21,7 +21,7 @@
 //!
 //! # Non-finite input
 //!
-//! One rule for every `new_clamped` (`Velocity`, `CompressionRatio` and `Q`, the units
+//! One rule for every `clamped` (`Velocity`, `CompressionRatio` and `Q`, the units
 //! `unit!` builds): a NaN comes out as
 //! NaN, and an infinity saturates at the bound on its side (an unbounded side stays
 //! infinite). A constructor never invents a finite value for a NaN, so a caller that guards
@@ -107,13 +107,10 @@ pub use transport::{
     FramesPerBeatOutOfRange, PlaybackRate, PlaybackRateOutOfRange, SamplePosition,
 };
 
-/// Marker trait implemented by every unit newtype.
+/// Marker trait implemented by every unit newtype over an `f64`.
 ///
-/// `Raw` is the underlying number: a float for a continuous quantity, an
-/// integer for a count.
-pub trait Unit: Copy + Clone + core::fmt::Debug + PartialEq {
-    /// The underlying number.
-    type Raw: Copy;
+/// Counts and positions over an integer are not units; they are never a [`Quantity`].
+pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
     /// Wraps a raw number, asserting it is already in this unit's denomination.
     ///
     /// No conversion, and for a plain unit no validation either: a caller passing seconds
@@ -123,94 +120,27 @@ pub trait Unit: Copy + Clone + core::fmt::Debug + PartialEq {
     /// an infinity the end on its side and a NaN the neutral (`Pan::from_raw(f64::NAN)` is
     /// centre, `Pan::from_raw(9.0)` is hard right). Use that type's `new` to refuse such a
     /// raw instead. Prefer a named converter where one exists.
-    fn from_raw(v: Self::Raw) -> Self;
-    /// Unwraps to the raw float, discarding the unit.
-    fn to_raw(self) -> Self::Raw;
+    fn from_raw(v: f64) -> Self;
 }
 
-/// A unit's ordered min, max and clamp, in the unit's own type.
+/// A value read as an `f64`: what crosses into data with
+/// [`Real::from_unit`](crate::Real::from_unit). Every [`Unit`] is one, and so is a `Ranged`
+/// type over `f64`. Counts and positions (integer raws) are not.
 ///
-/// `#[derive(Ranged)]` over a literal `min`, `max` and `neutral` writes the empty impl. An
-/// implementor holds no NaN, so the order is total over its values; a type that can hold one
-/// does not implement it.
-pub trait Interval: Copy + PartialOrd {
-    /// The smaller of the two.
-    #[inline]
-    #[must_use]
-    fn min(self, other: Self) -> Self {
-        if other < self { other } else { self }
-    }
-
-    /// The larger of the two.
-    #[inline]
-    #[must_use]
-    fn max(self, other: Self) -> Self {
-        if other > self { other } else { self }
-    }
-
-    /// `self` held within `lo..=hi`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `lo > hi`, matching `f64::clamp`.
-    #[inline]
-    #[must_use]
-    fn clamp(self, lo: Self, hi: Self) -> Self {
-        assert!(lo <= hi, "clamp: the lower end is above the upper end");
-        if self < lo {
-            lo
-        } else if self > hi {
-            hi
-        } else {
-            self
-        }
-    }
-}
-
-/// A checked value read as an `f64`: what crosses into data with
-/// [`Real::from_unit`](crate::Real::from_unit). Every `Unit<Raw = f64>` is one,
-/// and so is a `Ranged` type over `f64`. Counts and positions (integer raws)
-/// are not.
+/// A concrete type's inherent `get` is the same function; this method is for generic code.
 pub trait Quantity: Copy {
     /// The value as an `f64`.
-    fn value(self) -> f64;
+    fn get(self) -> f64;
 }
 
-impl<U: Unit<Raw = f64>> Quantity for U {
-    #[inline]
-    fn value(self) -> f64 {
-        self.to_raw()
-    }
-}
-
-// `From` for the conversions with exactly one answer.
-//
-// Between a unit and its own bare number there is no `From` at all: a bare
-// float becomes a unit with `new` and leaves with `get` (`Unit::from_raw` and
-// `to_raw` in generic code), so the quantity is named where the number is
-// written. The omission ledgers in the family tests record it.
-//
-// The rule this file follows, stated once so the split is never accidental:
-//
-// A conversion is `From` when it is total, lossless, and there is only one
-// sensible result. It stays a *named method* when any of those fails:
-//
-//   - It needs another input. `Seconds::to_samples` takes a `SampleRate`,
-//     `BeatDuration::to_seconds` takes a `Bpm`. Not two-type conversions.
-//   - The answer is not unique — the shape to watch for is a conversion with
-//     a policy knob. If two call sites would want different results, a `From`
-//     impl has to pick one and apply it silently at every `.into()`.
-//
-//     The policy belongs to the consumer that holds an opinion about it, not
-//     to a default buried in the impl. `Amplitude` → `Db` is the worked
-//     example: the silence floor is each caller's to pin, which leaves one
-//     answer here (`-inf`) and makes the `From` impl honest.
-//   - The target is a bare scalar. `Cents::to_pitch_ratio` and
-//     `Semitones::to_pitch_ratio` both land on `f64`; as `From` impls they
-//     would be two different meanings of one target type.
-//
-// The impls beside the types delegate to the inherent methods rather than repeating the
-// arithmetic, so there is one implementation and two spellings.
+// One way per conversion. Between a unit and its own bare number there is no `From`: a bare
+// float becomes a unit with `new` and leaves with `get` (`Unit::from_raw` and `Quantity::get`
+// in generic code), so the quantity is named where the number is written. Between two units
+// there is one named method, on the unit the value comes from (`Cents::to_semitones`,
+// `Phase::to_radians`) or the one it lands on (`Db::from_amplitude`), and no `From` beside it.
+// A conversion that needs a second input (`Seconds::to_samples` takes a `SampleRate`) or lands on
+// a bare scalar (`to_pitch_ratio`) is a named method too. The omission ledgers in the family
+// tests record each omitted conversion.
 
 #[cfg(test)]
 mod tests;

@@ -2,7 +2,7 @@
 //! constant.
 
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{Interval, Quantity, Ranged, Unit};
+use tutti_units::{Quantity, Ranged, Unit};
 
 /// A finite value in `0..=2`.
 #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
@@ -77,11 +77,10 @@ fn try_from_carries_the_refused_raw() {
 /// An `f64` raw is a `Quantity` reading its raw.
 #[test]
 fn an_f64_raw_is_a_quantity_reading_its_raw() {
-    assert_eq!(Closed::of(1.5).value(), 1.5);
+    assert_eq!(Quantity::get(Closed::of(1.5)), 1.5);
 }
 
-/// A non-`Unit` `f64` raw gets its `Quantity` from the derive, and an interval type is a
-/// `Unit`, so it already has the blanket one and the two cannot overlap.
+/// The derive writes `Quantity` for every `f64` raw, and an interval type is a `Unit` too.
 #[test]
 fn quantity_is_written_for_a_non_unit_and_an_interval_type_is_a_unit() {
     fn quantity<Q: Quantity>(_: Q) {}
@@ -114,14 +113,14 @@ fn an_interval_saturates_through_from_raw() {
     assert_eq!(Level::from_raw(f64::NAN).get(), 1.0);
     assert_eq!(Level::from_raw(2.5).get(), 2.5);
     assert_eq!(Level::clamped(f64::NAN), Level::default());
-    assert_eq!(Level::of(3.0).to_raw(), 3.0);
+    assert_eq!(Quantity::get(Level::of(3.0)), 3.0);
 }
 
-/// A unit with a declared interval is a `Quantity` through the blanket impl, orders, prints
-/// its raw and has the interval's `min`, `max` and `clamp`.
+/// A unit with a declared interval is a `Quantity`, orders, prints its raw and has the
+/// interval's `min`, `max` and `clamp`.
 #[test]
 fn an_interval_orders_prints_and_clamps() {
-    assert_eq!(Level::of(2.5).value(), 2.5);
+    assert_eq!(Quantity::get(Level::of(2.5)), 2.5);
     assert!(Level::MIN < Level::MAX);
     assert_eq!(Level::of(2.5).to_string(), "2.5");
     assert_eq!(Level::of(1.0).max(Level::of(3.0)), Level::of(3.0));

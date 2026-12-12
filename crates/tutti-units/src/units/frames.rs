@@ -53,15 +53,15 @@ impl SampleSpan {
     /// `None` for a negative or NaN time, and for a product past `f64::MAX`.
     #[inline]
     #[must_use]
-    pub fn from_seconds(time: Seconds, rate: impl Into<SampleRate>) -> Option<SampleSpan> {
-        SampleSpan::new(time.get() * rate.into().get())
+    pub fn from_seconds(time: Seconds, rate: SampleRate) -> Option<SampleSpan> {
+        SampleSpan::new(time.get() * rate.get())
     }
 
     /// The time this span takes at `rate`.
     #[inline]
     #[must_use]
-    pub fn to_seconds(self, rate: impl Into<SampleRate>) -> Seconds {
-        Seconds::new(self.get() / rate.into().get())
+    pub fn to_seconds(self, rate: SampleRate) -> Seconds {
+        Seconds::new(self.get() / rate.get())
     }
 
     /// Whole frames within the span, rounded **down**: the integer index an

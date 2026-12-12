@@ -6,10 +6,10 @@
 //! given a `Param<Db>`'s value. [`Stepped`] is the other kind of parameter, a switch or a
 //! mode that is one of a fixed number of steps; `#[derive(Stepped)]` writes it for an enum.
 //!
-//! Creating a cell allocates (`Param::new`, [`handle`](Param::handle), [`detach`](Param::detach)):
+//! Creating a cell allocates (`Param::new`, `Param::clone`, [`detach`](Param::detach)):
 //! do it on a control thread. Reads and writes never lock, allocate or wait.
-//! [`Param::as_atomic`] returns the shared cell as an [`atomic_float::AtomicF64`], re-exported
-//! here as [`atomic_float`]. [`Param::detach`] and [`ParamCell::detached`] both give a fresh
+//! [`Param::to_cell`] returns the shared cell as a [`ParamCell`], which converts to and from an
+//! [`atomic_float::AtomicF64`], re-exported here as [`atomic_float`]. [`Param::detach`] and [`ParamCell::detached`] both give a fresh
 //! private cell that holds the current value; the other holders keep the old one.
 //!
 //! The crate needs 64-bit atomics (the cell is an atomic `f64`), is `no_std` with `alloc`
@@ -20,7 +20,7 @@
 //! use tutti_units::Hz;
 //!
 //! let cutoff = Param::new(Hz::new(1_000.0)); // setup thread: allocates
-//! let on_audio_thread = cutoff.handle(); // shares the cell
+//! let on_audio_thread = cutoff.clone(); // shares the cell
 //!
 //! cutoff.store(Hz::new(2_000.0)); // a knob moves
 //! assert_eq!(on_audio_thread.load(), Hz::new(2_000.0)); // the next block reads it
@@ -33,7 +33,7 @@ extern crate alloc;
 mod param;
 mod stepped;
 
-// `Param::as_atomic` and `ParamCell`'s conversions name `atomic_float`'s type,
+// `ParamCell`'s conversions name `atomic_float`'s type,
 // so the dependency is part of this crate's API.
 pub use atomic_float;
 pub use param::{Param, ParamCell};

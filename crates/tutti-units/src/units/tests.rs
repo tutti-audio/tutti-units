@@ -8,72 +8,34 @@ use super::*;
 // replacement.
 
 /// The replacement for the omitted `From<raw>` / `From<Unit> for raw`: `new`
-/// and `get` agree with the `Unit` trait's `from_raw` / `to_raw`, one of each
+/// and `get` agree with the `Unit` trait's `from_raw` and `Quantity::get`, one of each
 /// per representation (float, and an integer count).
 #[test]
 fn new_and_get_are_the_one_way_between_a_unit_and_its_raw() {
     assert_eq!(Hz::new(440.0), Hz::from_raw(440.0));
-    assert_eq!(Hz::new(440.0).get(), Hz::new(440.0).to_raw());
+    assert_eq!(Hz::new(440.0).get(), Quantity::get(Hz::new(440.0)));
     assert_eq!(Hz::new(440.0).get(), 440.0);
     assert_eq!(Db::new(-6.0).get(), -6.0);
     assert_eq!(Samples::new(512).get(), 512);
 }
 
+/// A conversion between two units is one named method, never a `From` beside it: 150 cents
+/// are 1.5 semitones, a quarter cycle is a quarter turn of `TAU`, and the round trip is exact
+/// at a whole octave.
 #[test]
-fn from_is_the_spelling_for_single_answer_conversions() {
-    // Each of these delegates to its inherent method, so the two spellings
-    // cannot drift.
+fn a_conversion_between_units_is_a_named_method() {
+    assert_eq!(Cents::new(150.0).to_semitones(), Semitones::new(1.5));
+    assert_eq!(Semitones::new(1.5).to_cents(), Cents::new(150.0));
     assert_eq!(
-        Semitones::from(Cents::new(150.0)),
-        Cents::new(150.0).to_semitones()
+        Phase::new(0.25).to_radians().get(),
+        core::f64::consts::FRAC_PI_2
     );
+    assert_eq!(Db::from_amplitude(Amplitude::new(0.1)).get().round(), -20.0);
+    assert_eq!(Db::new(20.0).to_amplitude(), Amplitude::new(10.0));
     assert_eq!(
-        Cents::from(Semitones::new(1.5)),
-        Semitones::new(1.5).to_cents()
-    );
-    assert_eq!(
-        Radians::from(Phase::new(0.25)),
-        Phase::new(0.25).to_radians()
-    );
-    assert_eq!(
-        Db::from(Amplitude::new(0.5)),
-        Db::from_amplitude(Amplitude::new(0.5))
-    );
-    assert_eq!(Amplitude::from(Db::new(-6.0)), Db::new(-6.0).to_amplitude());
-
-    // And they round-trip where the pair is mutually inverse.
-    assert_eq!(
-        Cents::from(Semitones::from(Cents::new(1200.0))),
+        Cents::new(1200.0).to_semitones().to_cents(),
         Cents::new(1200.0)
     );
-}
-
-/// The `From`/named-method split, as a ledger — the same discipline the
-/// operator omissions in the family tests get, and for the same reason: a split nobody
-/// wrote down drifts unexamined.
-#[test]
-fn conversions_that_stay_named_and_why() {
-    // Needs a second input, so it is not a two-type conversion at all.
-    assert_eq!(
-        Seconds::new(1.0).to_samples(SampleRate::SR_48K),
-        Samples::new(48_000)
-    );
-
-    // What stays named is the case where the second input is real. A
-    // policy knob hiding inside a conversion is not that case — it is
-    // relocated to the consumer instead, which is what lets
-    // `Amplitude` <-> `Db` be a `From`. See the test below.
-
-    // Target is a bare scalar, and two different units convert into it —
-    // as `From` impls these would be two meanings of one target type.
-    assert!(Cents::new(1200.0).to_pitch_ratio() == 2.0);
-    assert!(Semitones::new(12.0).to_pitch_ratio() == 2.0);
-
-    // `ArcDegrees` has no radians conversion at all. `Azimuth` and
-    // `Elevation` do (as `From`), so adding one here would look like
-    // filling a gap — but nothing needs it, and an unused conversion
-    // between a displacement and an angle invites treating one as the
-    // other. Left absent deliberately.
 }
 
 #[test]
@@ -85,24 +47,20 @@ fn clamp_stays_in_the_unit_type() {
     assert_eq!(Mix::DRY.clamp(Mix::DRY, Mix::WET), Mix::DRY);
 }
 
-/// The module's one non-finite rule, for every `new_clamped` (the checked units saturate
+/// The module's one non-finite rule, for every `clamped` (the checked units saturate
 /// through `Unit::from_raw` instead, in their own range tests): NaN stays NaN, an infinity
 /// lands on the bound on its side, and an unbounded side stays infinite.
 #[test]
-fn every_new_clamped_passes_nan_and_saturates_infinity() {
+fn every_clamped_passes_nan_and_saturates_infinity() {
     // Each unit is checked at its own width.
     macro_rules! check {
         ($t:ident, $lo:expr, $hi:expr) => {
             check!($t, $lo, $hi, f32)
         };
         ($t:ident, $lo:expr, $hi:expr, $raw:ident) => {
-            assert!($t::new_clamped($raw::NAN).get().is_nan(), stringify!($t));
-            assert_eq!($t::new_clamped($raw::INFINITY).get(), $hi, stringify!($t));
-            assert_eq!(
-                $t::new_clamped($raw::NEG_INFINITY).get(),
-                $lo,
-                stringify!($t)
-            );
+            assert!($t::clamped($raw::NAN).get().is_nan(), stringify!($t));
+            assert_eq!($t::clamped($raw::INFINITY).get(), $hi, stringify!($t));
+            assert_eq!($t::clamped($raw::NEG_INFINITY).get(), $lo, stringify!($t));
         };
     }
     check!(Velocity, 0.0, 1.0, f64);
@@ -110,11 +68,8 @@ fn every_new_clamped_passes_nan_and_saturates_infinity() {
     check!(CompressionRatio, 1.0, f64::INFINITY, f64);
     check!(Q, f64::MIN_POSITIVE, f64::INFINITY, f64);
     // In-range values pass untouched.
-    assert_eq!(
-        CompressionRatio::new_clamped(4.0),
-        CompressionRatio::new(4.0)
-    );
-    assert_eq!(Q::new_clamped(0.7), Q::new(0.7));
+    assert_eq!(CompressionRatio::clamped(4.0), CompressionRatio::new(4.0));
+    assert_eq!(Q::clamped(0.7), Q::new(0.7));
 }
 
 /// Tiny negatives are within rounding of a whole cycle below zero, and the

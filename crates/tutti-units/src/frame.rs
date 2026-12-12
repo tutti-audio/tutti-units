@@ -178,13 +178,6 @@ impl Frame {
     }
 }
 
-impl From<Frame> for u64 {
-    #[inline]
-    fn from(frame: Frame) -> Self {
-        frame.0
-    }
-}
-
 /// A position advanced by a count. Saturating: see the module docs.
 impl Add<Samples> for Frame {
     type Output = Frame;

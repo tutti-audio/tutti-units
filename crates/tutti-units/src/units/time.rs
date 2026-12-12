@@ -161,16 +161,16 @@ impl Seconds {
     /// A NaN, a negative span or a non-finite product gives zero frames, and
     /// a span too large for `usize` saturates.
     #[inline]
-    pub fn to_samples(self, sample_rate: impl Into<SampleRate>) -> Samples {
-        Self::frames(self.0 * sample_rate.into().get(), libm::round)
+    pub fn to_samples(self, sample_rate: SampleRate) -> Samples {
+        Self::frames(self.0 * sample_rate.get(), libm::round)
     }
 
     /// Frames fully elapsed in this span — rounds **down**.
     ///
     /// The *counting* form: how many whole frames have gone by.
     #[inline]
-    pub fn to_samples_floor(self, sample_rate: impl Into<SampleRate>) -> Samples {
-        Self::frames(self.0 * sample_rate.into().get(), libm::floor)
+    pub fn to_samples_floor(self, sample_rate: SampleRate) -> Samples {
+        Self::frames(self.0 * sample_rate.get(), libm::floor)
     }
 
     /// Frames needed to hold this span — rounds **up**.
@@ -179,8 +179,8 @@ impl Seconds {
     /// least that long, so rounding to nearest would under-allocate for half
     /// of all inputs.
     #[inline]
-    pub fn to_samples_ceil(self, sample_rate: impl Into<SampleRate>) -> Samples {
-        Self::frames(self.0 * sample_rate.into().get(), libm::ceil)
+    pub fn to_samples_ceil(self, sample_rate: SampleRate) -> Samples {
+        Self::frames(self.0 * sample_rate.get(), libm::ceil)
     }
 
     /// Signed frames in this span at `sample_rate`, rounded to nearest, half
@@ -202,8 +202,8 @@ impl Seconds {
     /// assert_eq!(Seconds::new(-0.5).to_frame_offset(SampleRate::SR_48K), -24_000);
     /// ```
     #[inline]
-    pub fn to_frame_offset(self, sample_rate: impl Into<SampleRate>) -> i64 {
-        let raw = self.0 * sample_rate.into().get();
+    pub fn to_frame_offset(self, sample_rate: SampleRate) -> i64 {
+        let raw = self.0 * sample_rate.get();
         // `as` saturates out-of-range and infinite values into `i64`.
         if raw.is_nan() {
             0
@@ -226,8 +226,8 @@ impl Seconds {
     /// is a decay length, not a frame count, so none of the `to_samples*` rounding
     /// applies. A design coefficient, in `f64`; a bank narrows it once.
     #[inline]
-    pub fn one_pole_coeff(self, rate: impl Into<SampleRate>) -> f64 {
-        Self::one_pole(self.0 * rate.into().get())
+    pub fn one_pole_coeff(self, rate: SampleRate) -> f64 {
+        Self::one_pole(self.0 * rate.get())
     }
 
     /// The fraction of the gap a one-pole smoother with this time constant leaves each sample
@@ -240,8 +240,8 @@ impl Seconds {
     /// infinite one holds: 1. A design figure, in `f64`; a bank narrows it once.
     #[inline]
     #[must_use]
-    pub fn one_pole_leave(self, rate: impl Into<SampleRate>) -> f64 {
-        let n = self.0 * rate.into().get();
+    pub fn one_pole_leave(self, rate: SampleRate) -> f64 {
+        let n = self.0 * rate.get();
         if n > 0.0 { libm::exp(-1.0 / n) } else { 0.0 }
     }
 
@@ -384,7 +384,7 @@ impl core::fmt::Display for SampleRate {
 //   and its non-positive guard. A bare operator here would let callers bypass
 //   both.
 //
-// `Mul<f64>`'s replacement is `nyquist` / `nyquist_scaled` below, per the rule
+// `Mul<f64>`'s replacement is `nyquist_scaled` below, per the rule
 // that an omission ships with the method that supersedes it. Without them the
 // scaling escapes to raw floats (`sample_rate * 0.499`,
 // `sample_rate.get() / 2.0`), each an unlabelled anti-aliasing margin.
@@ -431,22 +431,15 @@ impl SampleRate {
         Seconds::new(1.0).to_samples_ceil(self)
     }
 
-    /// The Nyquist frequency: the highest representable at this rate.
+    /// The Nyquist frequency, the highest representable at this rate, scaled by `margin`:
+    /// `margin` 1.0 is Nyquist itself.
     ///
-    /// Returns [`Hz`] because the result is a *signal* frequency — something to
-    /// compare a cutoff against — not a clock rate. That crossing is the whole
-    /// reason the method exists: it is the one sanctioned bridge between the
-    /// two, so a filter clamping its cutoff does not reach for a raw float.
-    #[inline]
-    #[must_use]
-    pub fn nyquist(self) -> Hz {
-        Hz(self.0 * 0.5)
-    }
-
-    /// Nyquist scaled by `margin`, for filters that must stay *below* it.
+    /// Returns [`Hz`] because the result is a *signal* frequency, something to compare a
+    /// cutoff against, not a clock rate. That crossing is the one sanctioned bridge between
+    /// the two, so a filter clamping its cutoff does not reach for a raw float.
     ///
-    /// A biquad or ladder evaluated exactly at Nyquist is degenerate — `tan`
-    /// diverges — so cutoffs clamp slightly under. The margin is the caller's
+    /// A filter must stay *below* Nyquist: a biquad or ladder evaluated exactly at it is
+    /// degenerate (`tan` diverges), so cutoffs clamp slightly under. The margin is the caller's
     /// because the safe distance is topology-specific (an SVF tolerates 0.499,
     /// an all-pass chain wants more headroom); naming it as an argument keeps
     /// that a stated choice rather than a bare literal beside a multiply.
@@ -463,7 +456,7 @@ impl SampleRate {
 /// What a family deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `to_raw`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Hz;

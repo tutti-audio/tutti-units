@@ -5,8 +5,8 @@
 //! `Arc<AtomicF64>`: every continuous unit's raw is `f64`. `SampleRate` is not modulated at
 //! audio rate: construct it directly, don't wrap it in `Param`.
 //!
-//! `load`/`store` never clone the `Arc`. Only `handle()` does, and it is meant for
-//! setup-thread construction, not the audio path.
+//! `load`/`store` never clone the `Arc`. `clone`, [`Param::to_cell`] and `ParamCell::clone` do,
+//! so they belong on a setup thread, not the audio path.
 //!
 //! [`ParamCell`] is a cell addressed without its unit type: the value code that addresses
 //! parameters by kind reads and writes as `f64`.
@@ -70,8 +70,8 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// Cloning shares the cell rather than copying the value, so a control thread
 /// and the audio thread hold the same `Param` and neither allocates to read or
 /// write it. [`load`](Self::load) and [`store`](Self::store) are safe on the
-/// audio thread; [`new`](Self::new), [`handle`](Self::handle) and
-/// [`detach`](Self::detach) are for the control thread.
+/// audio thread; [`new`](Self::new), `clone` and [`detach`](Self::detach) are for the
+/// control thread: `clone` bumps the reference count, so keep it off the audio path.
 ///
 /// The cell holds the unit's raw `f64`.
 /// [`SampleRate`](tutti_units::SampleRate) is not modulated at audio rate, so it
@@ -84,24 +84,24 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// use tutti_param::Param;
 ///
 /// let cutoff = Param::new(Hz::new(1_000.0)); // control thread: allocates
-/// let on_audio_thread = cutoff.handle(); // shares the cell
+/// let on_audio_thread = cutoff.clone(); // shares the cell
 ///
 /// cutoff.store(Hz::new(2_000.0));
 /// assert_eq!(on_audio_thread.load(), Hz::new(2_000.0));
 /// ```
-pub struct Param<U: Unit<Raw = f64>> {
+pub struct Param<U: Unit> {
     inner: Arc<AtomicF64>,
     _unit: PhantomData<U>,
 }
 
-impl<U: Unit<Raw = f64>> Param<U> {
+impl<U: Unit> Param<U> {
     /// Allocates a new cell holding `v`.
     ///
     /// Control-thread only: this is the one constructor that allocates.
     #[inline]
     pub fn new(v: U) -> Self {
         Self {
-            inner: Arc::new(AtomicF64::new(v.to_raw())),
+            inner: Arc::new(AtomicF64::new(v.get())),
             _unit: PhantomData,
         }
     }
@@ -131,7 +131,7 @@ impl<U: Unit<Raw = f64>> Param<U> {
     /// Audio-thread safe; every holder of the cell sees it.
     #[inline]
     pub fn store(&self, v: U) {
-        self.inner.store(v.to_raw(), Ordering::Release);
+        self.inner.store(v.get(), Ordering::Release);
     }
 
     /// Whether both are handles on the same cell.
@@ -139,19 +139,6 @@ impl<U: Unit<Raw = f64>> Param<U> {
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.inner, &other.inner)
-    }
-
-    /// Returns another handle on the same cell, for control-thread automation.
-    ///
-    /// Clones the `Arc`, so keep it off the audio path. Same as `clone`, but
-    /// named so hot-path code visibly avoids it.
-    #[inline]
-    #[must_use]
-    pub fn handle(&self) -> Self {
-        Self {
-            inner: Arc::clone(&self.inner),
-            _unit: PhantomData,
-        }
     }
 
     /// Stops sharing the cell, replacing it with a fresh one that holds the
@@ -171,41 +158,35 @@ impl<U: Unit<Raw = f64>> Param<U> {
         *self = Self::new(self.load());
     }
 
-    /// Returns the shared raw atomic, for APIs that address parameters
-    /// without their unit types.
+    /// The shared cell as a [`ParamCell`], for APIs that address parameters without their
+    /// unit types.
     ///
     /// Clones the `Arc`; do not call on the audio thread.
     #[inline]
     #[must_use]
-    pub fn as_atomic(&self) -> Arc<AtomicF64> {
-        Arc::clone(&self.inner)
-    }
-
-    /// The shared cell as a [`ParamCell`].
-    ///
-    /// Clones the `Arc`; do not call on the audio thread.
-    #[inline]
-    #[must_use]
-    pub fn cell(&self) -> ParamCell {
-        self.as_atomic().into()
+    pub fn to_cell(&self) -> ParamCell {
+        ParamCell(Arc::clone(&self.inner))
     }
 }
 
-impl<U: Unit<Raw = f64>> Clone for Param<U> {
+impl<U: Unit> Clone for Param<U> {
     #[inline]
     fn clone(&self) -> Self {
-        self.handle()
+        Self {
+            inner: Arc::clone(&self.inner),
+            _unit: PhantomData,
+        }
     }
 }
 
-impl<U: Unit<Raw = f64> + Default> Default for Param<U> {
+impl<U: Unit + Default> Default for Param<U> {
     #[inline]
     fn default() -> Self {
         Self::new(U::default())
     }
 }
 
-impl<U: Unit<Raw = f64>> core::fmt::Debug for Param<U> {
+impl<U: Unit> core::fmt::Debug for Param<U> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Param")
             .field("value", &self.load())
@@ -226,22 +207,22 @@ mod tests {
         use tutti_units::Seconds;
         let long = Seconds::new(3600.0 + 1.0e-9); // not an f32
         let a = Param::new(Seconds::new(0.0));
-        let b = a.handle();
+        let b = a.clone();
         a.store(long);
         assert_eq!(b.load().get().to_bits(), long.get().to_bits());
 
-        let cell = a.cell();
+        let cell = a.to_cell();
         assert_eq!(cell.load(Ordering::Acquire).to_bits(), long.get().to_bits());
         cell.store(0.25, Ordering::Release);
         assert_eq!(b.load(), Seconds::new(0.25));
-        assert!(cell.ptr_eq(&b.cell()));
+        assert!(cell.ptr_eq(&b.to_cell()));
     }
 
     /// `detach` keeps the value and cuts the cell both ways.
     #[test]
     fn detach_keeps_the_value_and_severs_the_cell() {
         let live = Param::new(Hz::new(440.0));
-        let mut copy = live.handle();
+        let mut copy = live.clone();
         copy.detach();
         assert_eq!(
             copy.load(),
@@ -267,13 +248,13 @@ mod tests {
     #[test]
     fn a_gain_is_a_param() {
         let tap = Param::new(Gain::new(-0.5));
-        let on_audio_thread = tap.handle();
+        let on_audio_thread = tap.clone();
         assert_eq!(on_audio_thread.load(), Gain::new(-0.5));
         tap.store(Gain::INVERTING);
         assert_eq!(on_audio_thread.load(), Gain::INVERTING);
 
         // A cell written by `f64` keeps the sign.
-        tap.cell()
+        tap.to_cell()
             .store(0.75, core::sync::atomic::Ordering::Relaxed);
         assert_eq!(tap.load(), Gain::new(0.75));
     }
@@ -283,13 +264,13 @@ mod tests {
     #[test]
     fn a_span_is_a_param() {
         let time = Param::new(SampleSpan::of(504.25));
-        let on_audio_thread = time.handle();
+        let on_audio_thread = time.clone();
         assert_eq!(on_audio_thread.load(), SampleSpan::of(504.25));
         time.store(SampleSpan::of(48_000.5));
         assert_eq!(on_audio_thread.load().get(), 48_000.5);
 
         // A cell written by `f64`.
-        let cell = time.cell();
+        let cell = time.to_cell();
         cell.store(-3.0, core::sync::atomic::Ordering::Relaxed);
         assert_eq!(time.load(), SampleSpan::ZERO);
         cell.store(100.0, core::sync::atomic::Ordering::Relaxed);

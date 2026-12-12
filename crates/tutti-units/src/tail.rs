@@ -110,7 +110,7 @@ impl Tail {
     /// [`Unknown`](Self::Unknown): read as "unbounded" (the `!is_finite`
     /// test alone) a bounce would ring out forever, and read as zero it would
     /// truncate.
-    pub fn from_seconds(seconds: Seconds, sample_rate: impl Into<SampleRate>) -> Self {
+    pub fn from_seconds(seconds: Seconds, sample_rate: SampleRate) -> Self {
         let s = seconds.get();
         if s.is_nan() || s < 0.0 {
             return Self::Unknown;

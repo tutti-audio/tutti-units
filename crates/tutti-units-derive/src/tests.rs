@@ -24,7 +24,7 @@ fn a_ranged_error_is_eq_only_for_an_integer_raw() {
     assert!(!eq(quote!(f64)) && !eq(quote!(Db)) && !eq(quote!(f32)));
 }
 
-/// `Quantity` is written for an `f64` raw of the predicate form only.
+/// `Quantity` is written for an `f64` raw, in the predicate and the interval form.
 #[test]
 fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
     let out = |raw: proc_macro2::TokenStream, flag: proc_macro2::TokenStream| {
@@ -40,7 +40,7 @@ fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
         #[ranged(error = E, min = 0.0, max = 1.0, neutral = 0.5)]
         struct S(f64);
     });
-    assert!(!interval.contains("Quantity for S"), "{interval}");
+    assert!(interval.contains("Quantity for S"), "{interval}");
 }
 
 /// The `bits` form adds `MAX` and `masked`, its width assert and an `Eq` error.
@@ -70,7 +70,7 @@ fn a_ranged_bits_form_adds_max_masked_and_the_width_assert() {
 }
 
 /// The literal interval form writes each ability, derives its predicate and words from the
-/// literals, and writes no `Quantity` beside the `Unit` impl.
+/// literals, and writes the `Quantity` its `Unit` needs.
 #[test]
 fn a_ranged_interval_writes_every_ability() {
     let out = ranged_out(quote! {
@@ -85,7 +85,10 @@ fn a_ranged_interval_writes_every_ability() {
         "if raw . is_nan () { Self :: NEUTRAL }",
         "Unit for S",
         "fn from_raw (raw : f64) -> Self { Self :: clamped (raw) }",
-        "Interval for S",
+        "const fn min (self , other : Self) -> Self",
+        "const fn max (self , other : Self) -> Self",
+        "const fn clamp (self , min : Self , max : Self) -> Self",
+        "Quantity for S",
         "PartialOrd for S",
         "Display for S",
         "Default for S",
@@ -95,7 +98,6 @@ fn a_ranged_interval_writes_every_ability() {
         assert!(out.contains(ability), "missing `{ability}` in {out}");
     }
     assert!(out.contains("within -1..=1"), "{out}");
-    assert!(!out.contains("Quantity"), "{out}");
 }
 
 /// A path bound other than `f64::MAX` is refused with the accepted forms named.

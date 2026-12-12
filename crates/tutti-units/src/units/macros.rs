@@ -115,12 +115,14 @@ macro_rules! unit {
             pub const fn get(self) -> $raw { self.0 }
         }
 
+        impl Quantity for $name {
+            #[inline]
+            fn get(self) -> f64 { self.0 }
+        }
+
         impl Unit for $name {
-            type Raw = $raw;
             #[inline]
-            fn from_raw(v: $raw) -> Self { Self(v) }
-            #[inline]
-            fn to_raw(self) -> $raw { self.0 }
+            fn from_raw(v: f64) -> Self { Self(v) }
         }
 
         unit!(@ability Display $name, $raw);

@@ -445,13 +445,6 @@ impl FramesPerBeat {
     pub fn beats_over(self, frames: f64) -> BeatDuration {
         BeatDuration::new(frames / self.0)
     }
-
-    /// The beats one frame spans: one over this.
-    #[inline]
-    #[must_use]
-    pub fn beats_per_frame(self) -> BeatDuration {
-        BeatDuration::new(1.0 / self.0)
-    }
 }
 
 /// A cycle's length in beats, for a clock that follows the transport: finite
@@ -538,7 +531,7 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
 /// let _ = Bpm::from_raw(120.0);
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `to_raw`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Beat;

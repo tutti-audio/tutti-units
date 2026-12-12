@@ -49,7 +49,7 @@ fn stable_pair_keeps_the_ratio() {
     // 0.99 · 0.9 / 1.35 and 0.99 · 0.45 / 1.35.
     near(pair(0.9, 0.45), (0.66, 0.33));
     // One coefficient at the bound and the other none: nothing to scale.
-    assert_eq!(pair(0.99, 0.0), (Feedback::MAX_STABLE, Feedback::NONE));
+    assert_eq!(pair(0.99, 0.0), (Feedback::MAX_STABLE, Feedback::NEUTRAL));
 }
 
 fn balance_at(b: f64) -> (f64, f64) {
@@ -66,7 +66,7 @@ fn balance_attenuates_the_far_side_linearly_and_keeps_centre_at_unity() {
     assert_eq!(balance_at(0.5), (0.5, 1.0));
     assert_eq!(balance_at(1.0), (0.0, 1.0));
     assert_eq!(
-        Balance::CENTER.gains(),
+        Balance::NEUTRAL.gains(),
         (Amplitude::UNITY, Amplitude::UNITY)
     );
 }
@@ -139,5 +139,5 @@ fn bipolar_orders_negates_and_saturates_only_by_name() {
     assert_eq!(Bipolar::clamped(f64::NEG_INFINITY), Bipolar::MIN);
     assert_eq!(<Bipolar as Unit>::from_raw(9.0), Bipolar::MAX);
     assert_eq!(<Bipolar as Unit>::from_raw(-0.5).get(), -0.5);
-    assert_eq!(<Bipolar as Unit>::to_raw(Bipolar::of(0.5)), 0.5);
+    assert_eq!(<Bipolar as Quantity>::get(Bipolar::of(0.5)), 0.5);
 }

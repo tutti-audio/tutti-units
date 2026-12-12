@@ -247,7 +247,7 @@ macro_rules! real_impl {
             const NAN: Self = $t::NAN;
             #[inline]
             fn from_unit<Q: Quantity>(q: Q) -> Self {
-                Self::from_design(q.value())
+                Self::from_design(q.get())
             }
             #[inline]
             fn from_design(x: f64) -> Self {
@@ -447,8 +447,8 @@ mod tests {
     fn a_ranged_f64_and_a_unit_are_both_quantities() {
         use crate::{Normalized, Quantity};
         let n = Normalized::of(0.25);
-        assert_eq!(n.value(), n.get());
-        assert_eq!(Hz::new(440.0).value(), 440.0);
+        assert_eq!(Quantity::get(n), n.get());
+        assert_eq!(Quantity::get(Hz::new(440.0)), 440.0);
         assert_eq!(f32::from_unit(n), 0.25_f32);
     }
 

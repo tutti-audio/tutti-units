@@ -11,7 +11,7 @@ fn velocity_scales_by_name_and_stays_in_range() {
     assert_eq!(Velocity(0.8).scaled(0.5), Velocity(0.4));
     assert_eq!(Velocity(0.8).scaled(4.0), Velocity::MAX);
     assert_eq!(Velocity(0.8).scaled(-1.0), Velocity::SILENT);
-    assert_eq!(Velocity::new_clamped(1.7), Velocity::MAX);
+    assert_eq!(Velocity::clamped(1.7), Velocity::MAX);
 }
 
 /// The MIDI 2.0 center code is mezzo-forte, not "half as loud".

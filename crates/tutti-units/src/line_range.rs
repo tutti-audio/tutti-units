@@ -28,7 +28,7 @@ impl<U: Quantity> LineRange<U> {
     #[must_use]
     pub fn new(lo: U, hi: U) -> Option<Self> {
         // `lo <= hi` is false when either end is NaN.
-        (lo.value() <= hi.value()).then_some(Self { lo, hi })
+        (lo.get() <= hi.get()).then_some(Self { lo, hi })
     }
 
     /// The lowest value.

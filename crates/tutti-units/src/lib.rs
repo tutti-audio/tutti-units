@@ -37,9 +37,8 @@
 //!
 //! | Trait | What it is for | What you call |
 //! | --- | --- | --- |
-//! | [`Unit`] | Marks a unit newtype and names its raw number, so a cell or a table can be generic over units. | `from_raw` and `to_raw` in generic code; `new` and `get` on a concrete type. |
-//! | [`Quantity`] | A value readable as an `f64`: every unit over `f64` and every [`Ranged`] `f64` type. Counts and positions are not. | Rarely directly; it is the bound of [`Real::from_unit`]. |
-//! | [`Interval`] | The ordered units with no NaN: `min`, `max` and `clamp` in the unit's own type. | `a.min(b)`, `a.max(b)`, `x.clamp(lo, hi)`. |
+//! | [`Unit`] | Marks a unit newtype over an `f64`, so a cell or a table can be generic over units. | `from_raw` in generic code; `new` and `get` on a concrete type. |
+//! | [`Quantity`] | A value readable as an `f64`: every [`Unit`] and every [`Ranged`] `f64` type. Counts and positions are not. | `get` in generic code; it is the bound of [`Real::from_unit`]. |
 //! | [`Real`] | `f32` and `f64` as one generic type, with `libm` math, for DSP written over either width. | `R::from_unit(hz)`, `R::lit(0.5)`, `R::from_design(g)`, `R::from_count(n)`, and its math methods. |
 //!
 //! ## What this crate does not own
@@ -55,7 +54,7 @@
 //!
 //! A label unit is a name on a float, not a validated value: `Velocity::new(-3.0)` builds,
 //! and the range such a type documents is only what its other constructors produce.
-//! Its `new_clamped` holds the documented range, saturating an infinity at the bound on its
+//! Its `clamped` holds the documented range, saturating an infinity at the bound on its
 //! side, but passes a NaN through as NaN, so a caller that guards non-finite values
 //! downstream still sees one. The checked types refuse a raw they cannot hold:
 //! [`SampleRate`], [`Bpm`], [`Bipolar`], [`Pan`], [`Balance`], [`Spread`], [`Feedback`],
@@ -213,14 +212,14 @@ pub use tail::Tail;
 /// `min = -1.0, max = 1.0, neutral = 0.0` (float literals or `f64::MAX`, an `f64` raw) in place of `what`
 /// and `valid` states a closed interval once: `new` refuses outside it, and the derive
 /// writes `pub const MIN` and `MAX`, a const `clamped` (a NaN is the neutral, an infinity its
-/// nearer end), the [`Unit`] impl (`from_raw` is `clamped`), [`Interval`], `PartialOrd`,
-/// `Display`, `Default` at the neutral and, when `min` is `-max`, `Neg`. It writes no
-/// `Quantity`: the blanket impl over a `Unit` is the type's. The type derives neither `Default`
+/// nearer end), the [`Unit`] impl (`from_raw` is `clamped`), the const `min`, `max` and `clamp`, `PartialOrd`,
+/// `Display`, `Default` at the neutral and, when `min` is `-max`, `Neg`. Every `f64` raw gets
+/// its [`Quantity`]. The type derives neither `Default`
 /// nor `PartialOrd`. An `f64` raw never holds negative zero: `new`, `from_raw` and `clamped`
 /// store `raw + 0.0`, so a -0.0 reads as +0.0.
 ///
 /// ```
-/// use tutti_units::{Interval, Ranged, Unit};
+/// use tutti_units::{Ranged, Unit};
 ///
 /// /// A tilt, `-1..=1`.
 /// #[derive(Clone, Copy, Debug, PartialEq, Ranged)]
@@ -234,6 +233,7 @@ pub use tail::Tail;
 /// assert_eq!(Tilt::of(0.5).max(Tilt::MIN), Tilt::of(0.5));
 /// ```
 pub use tutti_units_derive::Ranged;
+pub use units::Quantity;
 pub use units::{
     Amplitude, ArcDegrees, Azimuth, Balance, BalanceOutOfRange, Ballistics, Beat, BeatDuration,
     BeatsPerCycle, BeatsPerCycleOutOfRange, Bipolar, BipolarOutOfRange, BitDepth,
@@ -247,7 +247,6 @@ pub use units::{
     SampleSpan, SampleSpanOutOfRange, Seconds, Semitones, Speed, SpeedOutOfRange, Spread,
     SpreadOutOfRange, StereoWidth, StereoWidthOutOfRange, TimecodeFrames, Unit, Velocity,
 };
-pub use units::{Interval, Quantity};
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

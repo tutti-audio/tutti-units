@@ -35,10 +35,11 @@ impl Velocity {
     /// controller sending no velocity data should be treated as.
     pub const CENTER: Velocity = Velocity(0.5);
 
-    /// Constrain into `0..=1`.
+    /// Constrain into `0..=1`. A NaN stays NaN, where a `Ranged` type's `clamped` maps it to
+    /// the neutral.
     #[inline]
     #[must_use]
-    pub fn new_clamped(v: f64) -> Velocity {
+    pub fn clamped(v: f64) -> Velocity {
         Velocity(v).clamp(Self::SILENT, Self::MAX)
     }
 
@@ -51,7 +52,7 @@ impl Velocity {
     #[inline]
     #[must_use]
     pub fn scaled(self, factor: f64) -> Velocity {
-        Velocity::new_clamped(self.0 * factor)
+        Velocity::clamped(self.0 * factor)
     }
 }
 
@@ -79,7 +80,7 @@ impl Velocity {
 /// let _: Amplitude = Velocity::new(0.5).into();
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `to_raw`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Velocity;

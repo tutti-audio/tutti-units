@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{BitDepth, BitDepthOutOfRange, Interval, Unit};
+use tutti_units::{BitDepth, BitDepthOutOfRange, Unit};
 
 /// A bit depth is finite and within `1.0..=32.0`, both ends included.
 #[test]

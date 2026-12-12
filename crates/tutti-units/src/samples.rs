@@ -122,8 +122,8 @@ impl Samples {
     /// span keeps its frame: an hour at 48 kHz is resolved to well under a
     /// nanosecond.
     #[inline]
-    pub fn to_seconds(self, rate: impl Into<super::units::SampleRate>) -> super::units::Seconds {
-        super::units::Seconds::new(self.0 as f64 / rate.into().get())
+    pub fn to_seconds(self, rate: super::units::SampleRate) -> super::units::Seconds {
+        super::units::Seconds::new(self.0 as f64 / rate.get())
     }
 }
 

@@ -4,7 +4,7 @@
 #[cfg(feature = "serde")]
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
-use tutti_units::{HoldFactor, HoldFactorOutOfRange, Interval, Unit};
+use tutti_units::{HoldFactor, HoldFactorOutOfRange, Unit};
 
 /// A hold factor is finite and within `1.0..=4294967295.0`, both ends included.
 #[test]

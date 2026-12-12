@@ -5,7 +5,7 @@
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
 use tutti_units::{
-    ArcDegrees, Elevation, ElevationOutOfRange, Interval, StereoWidth, StereoWidthOutOfRange, Unit,
+    ArcDegrees, Elevation, ElevationOutOfRange, StereoWidth, StereoWidthOutOfRange, Unit,
 };
 
 /// A stereo width is finite and within `0.0..=12.0`, both ends included.
@@ -83,13 +83,13 @@ fn from_raw_saturates_and_a_nan_reads_level() {
     assert_eq!(Elevation::from_raw(-120.0), Elevation::DOWN);
     assert_eq!(Elevation::from_raw(f64::INFINITY), Elevation::UP);
     assert_eq!(Elevation::from_raw(f64::NEG_INFINITY), Elevation::DOWN);
-    assert_eq!(Elevation::from_raw(f64::NAN), Elevation::LEVEL);
+    assert_eq!(Elevation::from_raw(f64::NAN), Elevation::NEUTRAL);
 }
 
 /// The default is the neutral, and it is a valid value.
 #[test]
 fn an_elevation_default_is_the_valid_neutral() {
-    assert_eq!(Elevation::default(), Elevation::LEVEL);
+    assert_eq!(Elevation::default(), Elevation::NEUTRAL);
     assert_eq!(Elevation::new(0.0), Some(Elevation::default()));
 }
 
@@ -111,7 +111,7 @@ fn tilt_by_saturates_at_the_poles_and_lerp_stays_between_them() {
         Elevation::DOWN
     );
     assert_eq!(
-        Elevation::LEVEL.tilt_by(ArcDegrees::new(30.0)),
+        Elevation::NEUTRAL.tilt_by(ArcDegrees::new(30.0)),
         Elevation::of(30.0)
     );
     for t in [-2.0, 0.0, 0.25, 1.0, 3.0] {
@@ -125,10 +125,10 @@ fn tilt_by_saturates_at_the_poles_and_lerp_stays_between_them() {
 fn tilt_by_and_lerp_map_a_nan_to_level() {
     assert_eq!(
         Elevation::UP.tilt_by(ArcDegrees::new(f64::NAN)),
-        Elevation::LEVEL
+        Elevation::NEUTRAL
     );
     assert_eq!(
         Elevation::DOWN.lerp(Elevation::UP, f64::NAN),
-        Elevation::LEVEL
+        Elevation::NEUTRAL
     );
 }

@@ -5,8 +5,8 @@
 use crate::range_contract::check_range_serde;
 use crate::range_contract::{RangeContract, check_range_contract};
 use tutti_units::{
-    Feedback, FeedbackOutOfRange, Interval, Mix, MixOutOfRange, Resonance, ResonanceOutOfRange,
-    Spread, SpreadOutOfRange, Unit,
+    Feedback, FeedbackOutOfRange, Mix, MixOutOfRange, Resonance, ResonanceOutOfRange, Spread,
+    SpreadOutOfRange, Unit,
 };
 
 /// A spread is finite and within `0.0..=1.0`, both ends included.
@@ -88,19 +88,19 @@ fn a_resonance_is_finite_and_within_zero_to_one() {
 #[test]
 fn a_resonance_from_raw_saturates_and_a_nan_reads_none() {
     assert_eq!(Resonance::from_raw(1.5), Resonance::SELF_OSCILLATION);
-    assert_eq!(Resonance::from_raw(-1.0), Resonance::NONE);
+    assert_eq!(Resonance::from_raw(-1.0), Resonance::NEUTRAL);
     assert_eq!(
         Resonance::from_raw(f64::INFINITY),
         Resonance::SELF_OSCILLATION
     );
-    assert_eq!(Resonance::from_raw(f64::NEG_INFINITY), Resonance::NONE);
-    assert_eq!(Resonance::from_raw(f64::NAN), Resonance::NONE);
+    assert_eq!(Resonance::from_raw(f64::NEG_INFINITY), Resonance::NEUTRAL);
+    assert_eq!(Resonance::from_raw(f64::NAN), Resonance::NEUTRAL);
 }
 
 /// The default is none, and it is a valid value.
 #[test]
 fn a_resonance_default_is_the_valid_none() {
-    assert_eq!(Resonance::default(), Resonance::NONE);
+    assert_eq!(Resonance::default(), Resonance::NEUTRAL);
     assert_eq!(Resonance::new(0.0), Some(Resonance::default()));
 }
 
@@ -134,16 +134,16 @@ fn a_feedback_is_finite_and_below_unity() {
 #[test]
 fn from_raw_saturates_and_a_nan_reads_none() {
     assert_eq!(Feedback::from_raw(1.5), Feedback::MAX_STABLE);
-    assert_eq!(Feedback::from_raw(-0.2), Feedback::NONE);
+    assert_eq!(Feedback::from_raw(-0.2), Feedback::NEUTRAL);
     assert_eq!(Feedback::from_raw(f64::INFINITY), Feedback::MAX_STABLE);
-    assert_eq!(Feedback::from_raw(f64::NEG_INFINITY), Feedback::NONE);
-    assert_eq!(Feedback::from_raw(f64::NAN), Feedback::NONE);
+    assert_eq!(Feedback::from_raw(f64::NEG_INFINITY), Feedback::NEUTRAL);
+    assert_eq!(Feedback::from_raw(f64::NAN), Feedback::NEUTRAL);
 }
 
 /// The default is none, and it is a valid value; the ceiling is below the unity at which a loop never decays.
 #[test]
 fn the_default_is_none_and_the_ceiling_decays() {
-    assert_eq!(Feedback::default(), Feedback::NONE);
+    assert_eq!(Feedback::default(), Feedback::NEUTRAL);
     assert_eq!(Feedback::new(0.0), Some(Feedback::default()));
     assert!(Feedback::MAX_STABLE.get() < 1.0);
 }

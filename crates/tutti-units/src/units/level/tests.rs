@@ -15,10 +15,8 @@ fn db_round_trips_through_amplitude() {
 
 #[test]
 fn db_leaves_the_silence_floor_to_its_consumer() {
-    // The conversion itself applies no floor. This is the property that
-    // makes it a single-answer conversion, and therefore a `From`.
+    // The conversion itself applies no floor.
     assert!(Db::from_amplitude(Amplitude(0.0)).get().is_infinite());
-    assert!(Db::from(Amplitude::SILENT).get().is_infinite());
 
     // -inf is what round-trips exactly: 10^(-inf/20) is 0.0, while
     // 10^(-144/20) is merely very small. A floor applied here would lose
@@ -41,7 +39,7 @@ fn amplitude_is_not_a_normalized_scale() {
     // scale. +6 dB is roughly a doubling.
     assert!(Db(6.0).to_amplitude() > Amplitude::UNITY);
     assert_eq!(Db::UNITY.to_amplitude(), Amplitude::UNITY);
-    assert_eq!(Db::from(Amplitude::UNITY), Db::UNITY);
+    assert_eq!(Db::from_amplitude(Amplitude::UNITY), Db::UNITY);
 
     // Scalable, because trimming a gain is meaningful.
     assert_eq!(Amplitude(2.0) * 0.5, Amplitude::UNITY);
@@ -59,14 +57,17 @@ fn db_adds_because_gain_stages_cascade() {
 /// Silence is `-inf`, as `Db::from_amplitude` says, and the figures are the
 /// decibel definition: `20 · log10(2) = 6.0206`.
 #[test]
-fn amplitude_to_db_leaves_silence_at_minus_infinity() {
-    assert_eq!(Amplitude::SILENT.to_db().get(), f64::NEG_INFINITY);
-    assert_eq!(Amplitude::UNITY.to_db(), Db::UNITY);
-    assert!((Amplitude(2.0).to_db().get() - 6.020_599_913_279_624).abs() < 1e-12);
-    assert!((Amplitude(0.5).to_db().get() + 6.020_599_913_279_624).abs() < 1e-12);
-    assert!((Amplitude(0.1).to_db().get() + 20.0).abs() < 1e-12);
+fn db_from_amplitude_leaves_silence_at_minus_infinity() {
+    assert_eq!(
+        Db::from_amplitude(Amplitude::SILENT).get(),
+        f64::NEG_INFINITY
+    );
+    assert_eq!(Db::from_amplitude(Amplitude::UNITY), Db::UNITY);
+    assert!((Db::from_amplitude(Amplitude(2.0)).get() - 6.020_599_913_279_624).abs() < 1e-12);
+    assert!((Db::from_amplitude(Amplitude(0.5)).get() + 6.020_599_913_279_624).abs() < 1e-12);
+    assert!((Db::from_amplitude(Amplitude(0.1)).get() + 20.0).abs() < 1e-12);
     // The floor is the caller's: it is a different, finite number.
-    assert_ne!(Amplitude::SILENT.to_db(), Db::FLOOR);
+    assert_ne!(Db::from_amplitude(Amplitude::SILENT), Db::FLOOR);
 }
 
 /// The metering floor is 144 dB below full scale, about one 24-bit step
@@ -129,7 +130,7 @@ fn a_gain_converts_to_and_from_an_amplitude() {
     assert_eq!(Gain(0.5).to_amplitude(), Some(Amplitude(0.5)));
     assert_eq!(Gain(-0.5).to_amplitude(), None);
     assert_eq!(
-        Gain(1.0).to_amplitude().map(Amplitude::to_db),
+        Gain(1.0).to_amplitude().map(Db::from_amplitude),
         Some(Db::UNITY)
     );
     for a in [0.0_f64, 0.25, 1.0, 8.0] {

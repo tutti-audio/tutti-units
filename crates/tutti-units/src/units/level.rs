@@ -82,33 +82,6 @@ impl Amplitude {
     /// Unity gain — the signal passes unchanged.
     pub const UNITY: Amplitude = Amplitude(1.0);
 
-    /// This amplitude in decibels. Silence is `-inf`; see
-    /// [`Db::from_amplitude`], which this is.
-    #[inline]
-    #[must_use]
-    pub fn to_db(self) -> Db {
-        Db::from_amplitude(self)
-    }
-}
-
-// Silence converts to `-inf`, per `Db::from_amplitude` — the floor belongs to
-// the consumer. A site that needs a finite floor pins it itself rather than
-// reaching for `.into()`.
-impl From<Amplitude> for Db {
-    #[inline]
-    fn from(amp: Amplitude) -> Db {
-        Db::from_amplitude(amp)
-    }
-}
-
-impl From<Db> for Amplitude {
-    #[inline]
-    fn from(db: Db) -> Amplitude {
-        db.to_amplitude()
-    }
-}
-
-impl Amplitude {
     /// The straight line from `self` to `to` at `t`: `self` at 0, `to` at 1.
     /// A gain ramp is linear in amplitude.
     #[inline]
@@ -141,7 +114,7 @@ unit! {
 // NOT `Div` / `Ratio`: a quotient of gains divides by a zero gain. `recip` is
 // the one reciprocal, and refuses zero.
 // NOT a dB view: a negative gain has no logarithm. Take `to_amplitude` and its
-// `Amplitude::to_db` where a level is meant.
+// `Db::from_amplitude` where a level is meant.
 
 impl Gain {
     /// No signal passes.
@@ -253,7 +226,7 @@ impl From<Amplitude> for Gain {
 /// let _ = Gain::new(0.5) / 2.0;
 /// ```
 ///
-/// - `Gain / Gain`, `Gain::to_db`: a quotient divides by a zero gain, and a negative gain has no logarithm. `Gain::recip` refuses a non-finite reciprocal; `to_amplitude` gives the `Amplitude` whose `to_db` is the level.
+/// - `Gain / Gain`, `Gain::to_db`: a quotient divides by a zero gain, and a negative gain has no logarithm. `Gain::recip` refuses a non-finite reciprocal; `to_amplitude` gives the `Amplitude` that `Db::from_amplitude` turns into the level.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Gain;
@@ -279,7 +252,7 @@ impl From<Amplitude> for Gain {
 /// let _ = Db::new(-6.0).to_amplitude_f32();
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `to_raw`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Db;

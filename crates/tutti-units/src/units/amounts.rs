@@ -86,8 +86,6 @@ pub struct Pan(f64);
 impl Pan {
     /// Hard left.
     pub const LEFT: Pan = Pan::MIN;
-    /// Centered — equal in both channels.
-    pub const CENTER: Pan = Pan::NEUTRAL;
     /// Hard right.
     pub const RIGHT: Pan = Pan::MAX;
 }
@@ -113,8 +111,6 @@ pub struct Balance(f64);
 impl Balance {
     /// Only the left channel.
     pub const LEFT: Balance = Balance::MIN;
-    /// Both channels at unity.
-    pub const CENTER: Balance = Balance::NEUTRAL;
     /// Only the right channel.
     pub const RIGHT: Balance = Balance::MAX;
 
@@ -150,9 +146,6 @@ impl Balance {
 pub struct Feedback(f64);
 
 impl Feedback {
-    /// No recirculation.
-    pub const NONE: Feedback = Feedback::MIN;
-
     /// The largest coefficient that still decays.
     pub const MAX_STABLE: Feedback = Feedback::MAX;
 
@@ -275,8 +268,6 @@ pub struct StereoWidth(f64);
 impl StereoWidth {
     /// Collapsed to mono.
     pub const MONO: StereoWidth = StereoWidth::MIN;
-    /// The source image, unchanged.
-    pub const NATURAL: StereoWidth = StereoWidth::NEUTRAL;
 }
 
 /// A word length in bits, `1..=32`: the resolution a quantizer keeps. A depth of
@@ -389,14 +380,14 @@ pub struct BitDepth(f64);
 /// let _ = BitDepth::of(8.0) * 2.0;
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `to_raw`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Pan;
 /// let _: Pan = 1.0_f64.into();
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `to_raw`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Drive;

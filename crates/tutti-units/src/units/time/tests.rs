@@ -76,15 +76,11 @@ fn seconds_to_samples_computes_wide_enough_for_a_long_render() {
     );
 }
 
+/// A file header hands out a `u32`, which widens exactly.
 #[test]
-fn sample_rate_accepts_every_shape_a_caller_holds() {
-    // File headers and device configs hand out u32; the engine's own
-    // arithmetic is f64. Both widen exactly, which is what lets the
-    // migrated signatures take `impl Into<SampleRate>` without churning
-    // their call sites.
-    assert_eq!(SampleRate::SR_48K, SampleRate::SR_48K);
+fn a_whole_hertz_rate_is_a_sample_rate() {
     assert_eq!(SampleRate::from_hz(48_000), Some(SampleRate::SR_48K));
-    assert_eq!(SampleRate::SR_44K1, SampleRate::SR_44K1);
+    assert_eq!(SampleRate::from_hz(0), None);
 }
 
 #[test]
@@ -112,11 +108,6 @@ fn seconds_to_samples_takes_the_typed_rate() {
         Seconds(1.0).to_samples(SampleRate::SR_48K),
         Samples::new(48_000)
     );
-    // Raw floats still infer through `impl Into`.
-    assert_eq!(
-        Seconds(1.0).to_samples(SampleRate::SR_48K),
-        Samples::new(48_000)
-    );
     // And the rounding split holds through the typed form.
     assert_eq!(
         Seconds(0.5).to_samples_floor(SampleRate::of(3.0)),
@@ -130,8 +121,8 @@ fn seconds_to_samples_takes_the_typed_rate() {
 
 #[test]
 fn nyquist_crosses_from_clock_rate_to_signal_frequency() {
-    assert_eq!(SampleRate::SR_48K.nyquist(), Hz(24_000.0));
-    assert_eq!(SampleRate::SR_44K1.nyquist(), Hz(22_050.0));
+    assert_eq!(SampleRate::SR_48K.nyquist_scaled(1.0), Hz(24_000.0));
+    assert_eq!(SampleRate::SR_44K1.nyquist_scaled(1.0), Hz(22_050.0));
 
     // The margin is a fraction of *Nyquist*, not of the sample rate. The
     // call sites this replaced scaled the rate (`sr * 0.499`), so porting
@@ -279,7 +270,7 @@ fn a_frequency_narrows_to_the_f32_closed_form() {
     for hz in [20.0_f32, 261.625_58, 440.0, 1_000.0, 18_000.0] {
         let period = Hz(f64::from(hz)).period().unwrap().get() as f32;
         assert!((period - 1.0 / hz).abs() <= period * f32::EPSILON);
-        let nyquist = SampleRate::of(f64::from(hz)).nyquist().get() as f32;
+        let nyquist = SampleRate::of(f64::from(hz)).nyquist_scaled(1.0).get() as f32;
         assert_eq!(nyquist, hz / 2.0);
     }
 }
