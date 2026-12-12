@@ -11,7 +11,7 @@ A parameter that one thread sets and audio code reads, with the value's type in 
 - `Param::to_cell` returns the shared cell as a `ParamCell`, which converts to and from an `atomic_float::AtomicF64`; this crate re-exports as `tutti_param::atomic_float`.
 - `Stepped` is a value that is one of a fixed number of steps (a `bool`, a `u8`, or an enum with `#[derive(Stepped)]`): a switch or a mode stored as its step index. The decode from an index is total, so a read on the audio thread cannot fail.
 - `ParamValue` is what a param's value is, a unit or a `Stepped` value, and how its cell's `f64` stands for it: `from_cell_checked` judges a write (a range-checked unit by its own `new`, a plain unit by being finite, a step by being whole) and `from_cell` reads a cell already held. `ParamValue::CIRCULAR` is true for a bearing. `DeclaredUnit` is the erased unit of a param.
-- `ParamKey<D, U>` is the typed address a type `D` declares for a param in the unit `U`: `const CUTOFF: ParamKey<Svf, Hz> = ParamKey::of("cutoff")`, with `at(i)` for the lane of a counted param and `id()` for the erased `ParamId`.
+- `ParamKey<D, U>` is the typed address a type `D` declares for a param in the unit `U`: `const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`, with `at(i)` for the lane of a counted param and `id()` for the erased `ParamId`.
 - It needs 64-bit atomics (`AtomicF64` is built on `AtomicU64`), so it does not build for targets without them.
 - It is `no_std` with `alloc` and `#![forbid(unsafe_code)]`; units come from [tutti-units](https://crates.io/crates/tutti-units).
 
@@ -44,9 +44,9 @@ assert_eq!(slope.clone().load(), Slope::Steep);
 // A type declares a key per param; a write is judged by the unit.
 struct Svf;
 impl Svf {
-    const CUTOFF: ParamKey<Svf, Hz> = ParamKey::of("cutoff");
+    const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff");
 }
-assert_eq!(Svf::CUTOFF.id(), tutti_units::ParamId::of("cutoff"));
+assert_eq!(Svf::CUTOFF.id(), tutti_units::ParamId::from_name("cutoff"));
 assert_eq!(Hz::from_cell_checked(f64::NAN), None);
 assert_eq!(Slope::from_cell_checked(1.0), Some(Slope::Steep));
 ```

@@ -272,12 +272,15 @@ fn bars_after_a_change_at_beat_0_1_start_where_bar_start_says() {
 fn map_defaults_to_constant_four_four() {
     let map = MeterMap::default();
     assert_eq!(map.changes().len(), 1);
-    assert_eq!(map.at(Beat::new(1000.0)), TimeSignature::default());
+    assert_eq!(
+        map.signature_at(Beat::new(1000.0)),
+        TimeSignature::default()
+    );
     // A default map must agree with the bare signature everywhere.
     let plain = TimeSignature::default();
     for b in [-3.5, 0.0, 1.0, 4.0, 17.25] {
         assert_eq!(map.bar_at(Beat::new(b)), plain.bar_at(Beat::new(b)));
-        assert_eq!(map.at(Beat::new(b)), plain);
+        assert_eq!(map.signature_at(Beat::new(b)), plain);
     }
 }
 
@@ -310,7 +313,10 @@ fn map_numbers_bars_continuously_across_a_change() {
     // or repeat.
     assert_eq!(map.bar_at(Beat::new(8.0)).bar, BarNumber::new(3));
     assert!(map.bar_at(Beat::new(8.0)).is_downbeat());
-    assert_eq!(map.at(Beat::new(8.0)).bar_length(), BeatDuration::new(3.0));
+    assert_eq!(
+        map.signature_at(Beat::new(8.0)).bar_length(),
+        BeatDuration::new(3.0)
+    );
     // Then 3-quarter bars.
     assert_eq!(map.bar_at(Beat::new(11.0)).bar, BarNumber::new(4));
     assert_eq!(map.bar_at(Beat::new(14.0)).bar, BarNumber::new(5));
@@ -405,7 +411,10 @@ fn map_accepts_a_sorted_list_from_the_origin_and_keeps_it() {
     ];
     let map = MeterMap::new(changes).unwrap();
     assert_eq!(map.changes(), changes);
-    assert_eq!(map.at(Beat::new(-100.0)), TimeSignature::default());
+    assert_eq!(
+        map.signature_at(Beat::new(-100.0)),
+        TimeSignature::default()
+    );
     // 4/4 for two bars, 7/8 for two (8 to 15), then 4/4 from bar 5.
     assert_eq!(
         map.bar_numbers(),
@@ -681,7 +690,7 @@ fn map_deserialization_refuses_nested_signatures() {
         r#"[{"beat": 0.0, "signature": {"beats_per_bar": 7, "note_value": 8}}]"#,
     )
     .unwrap();
-    let sig = map.at(Beat::ZERO);
+    let sig = map.signature_at(Beat::ZERO);
     assert_eq!(sig, seven_eight());
     assert!(
         sig.bar_length().get().is_finite(),
@@ -784,7 +793,7 @@ fn with_change_at_a_change_beat_replaces_it() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        new.at(Beat::new(4.0)),
+        new.signature_at(Beat::new(4.0)),
         TimeSignature::from_numbers(5, 4).unwrap()
     );
     assert_eq!(new.bar_start(BarNumber::new(2)), Beat::new(4.0));

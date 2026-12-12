@@ -182,17 +182,20 @@ fn a_negative_zero_duration_converts_to_a_positive_zero_span() {
 
 #[test]
 fn a_read_position_of_whole_frames_is_the_count_shifted_up_32_bits() {
-    assert_eq!(ReadPosition::from_frames(Samples::ZERO), ReadPosition::ZERO);
     assert_eq!(
-        ReadPosition::from_frames(Samples::new(1)).get(),
+        ReadPosition::from_samples(Samples::ZERO),
+        ReadPosition::ZERO
+    );
+    assert_eq!(
+        ReadPosition::from_samples(Samples::new(1)).get(),
         1_u64 << 32
     );
     assert_eq!(
-        ReadPosition::from_frames(Samples::new(1_920_000)).get(),
+        ReadPosition::from_samples(Samples::new(1_920_000)).get(),
         1_920_000_u64 << 32
     );
     assert_eq!(
-        ReadPosition::from_frames(Samples::new(1_920_000)).frames(),
+        ReadPosition::from_samples(Samples::new(1_920_000)).frames(),
         Samples::new(1_920_000)
     );
 }
@@ -201,15 +204,15 @@ fn a_read_position_of_whole_frames_is_the_count_shifted_up_32_bits() {
 fn a_read_position_saturates_at_two_to_the_32_frames() {
     let top = u32::MAX as usize;
     assert_eq!(
-        ReadPosition::from_frames(Samples::new(top)).get(),
+        ReadPosition::from_samples(Samples::new(top)).get(),
         u64::from(u32::MAX) << 32
     );
     assert_eq!(
-        ReadPosition::from_frames(Samples::new(top + 1)),
+        ReadPosition::from_samples(Samples::new(top + 1)),
         ReadPosition::MAX
     );
     assert_eq!(
-        ReadPosition::from_time(Seconds::new(1e12), SampleRate::HZ_48000),
+        ReadPosition::from_seconds(Seconds::new(1e12), SampleRate::HZ_48000),
         ReadPosition::MAX
     );
 }
@@ -219,13 +222,13 @@ fn a_read_position_of_a_time_is_its_frames_to_the_quantum() {
     // 9.9 s at 192 kHz is 1 900 800 frames; 0.3 of a frame is 3/10 * 2^32 counts, rounded.
     let rate = SampleRate::HZ_192000;
     assert_eq!(
-        ReadPosition::from_time(Seconds::new(9.9), rate).frames(),
+        ReadPosition::from_seconds(Seconds::new(9.9), rate).frames(),
         Samples::new(1_900_800)
     );
-    let one_tenth = ReadPosition::from_time(Seconds::new(0.1 / 192_000.0), rate);
+    let one_tenth = ReadPosition::from_seconds(Seconds::new(0.1 / 192_000.0), rate);
     assert!((one_tenth.get() as f64 * QUANTUM - 0.1).abs() <= QUANTUM);
     assert_eq!(
-        ReadPosition::from_time(Seconds::new(0.25), SampleRate::HZ_48000).get(),
+        ReadPosition::from_seconds(Seconds::new(0.25), SampleRate::HZ_48000).get(),
         12_000_u64 << 32
     );
 }
@@ -234,12 +237,12 @@ fn a_read_position_of_a_time_is_its_frames_to_the_quantum() {
 fn a_read_position_of_a_negative_or_nan_time_is_the_start() {
     for t in [-1.0, -1e-30, f64::NAN, f64::NEG_INFINITY] {
         assert_eq!(
-            ReadPosition::from_time(Seconds::new(t), SampleRate::HZ_48000),
+            ReadPosition::from_seconds(Seconds::new(t), SampleRate::HZ_48000),
             ReadPosition::ZERO
         );
     }
     assert_eq!(
-        ReadPosition::from_time(Seconds::new(f64::INFINITY), SampleRate::HZ_48000),
+        ReadPosition::from_seconds(Seconds::new(f64::INFINITY), SampleRate::HZ_48000),
         ReadPosition::MAX
     );
 }
@@ -292,9 +295,9 @@ fn advanced_is_n_exact_steps_and_saturates() {
     assert_eq!(at_once, one_by_one);
     assert_eq!(at_once.frames(), Samples::new(750));
     assert_eq!(
-        ReadPosition::from_frames(Samples::new(10))
+        ReadPosition::from_samples(Samples::new(10))
             .saturating_add(ReadPosition::ZERO, Samples::new(5)),
-        ReadPosition::from_frames(Samples::new(10)),
+        ReadPosition::from_samples(Samples::new(10)),
         "a zero step stays put"
     );
     assert_eq!(

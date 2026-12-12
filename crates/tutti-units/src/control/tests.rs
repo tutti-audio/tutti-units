@@ -80,7 +80,7 @@ fn fnv1a32(name: &str) -> u32 {
     })
 }
 
-/// The reference FNV-1a vectors (Landon Curt Noll's test suite) pin the hash `ParamId::of`
+/// The reference FNV-1a vectors (Landon Curt Noll's test suite) pin the hash `ParamId::from_name`
 /// folds.
 #[test]
 fn param_id_of_folds_the_published_fnv1a_vectors() {
@@ -92,7 +92,7 @@ fn param_id_of_folds_the_published_fnv1a_vectors() {
     ] {
         assert_eq!(fnv1a32(name), hash, "{name:?}");
         let folded = (hash >> 24) ^ (hash & 0x00ff_ffff);
-        assert_eq!(ParamId::of(name).get(), folded << 8, "{name:?}");
+        assert_eq!(ParamId::from_name(name).get(), folded << 8, "{name:?}");
     }
 }
 
@@ -100,16 +100,16 @@ fn param_id_of_folds_the_published_fnv1a_vectors() {
 #[test]
 fn param_id_of_leaves_lane_zero_and_depends_on_every_byte() {
     for name in ["", "a", "cutoff", "résonance", "gain"] {
-        assert_eq!(ParamId::of(name).get() & 0xff, 0, "{name:?}");
+        assert_eq!(ParamId::from_name(name).get() & 0xff, 0, "{name:?}");
     }
-    assert_ne!(ParamId::of("cutoff"), ParamId::of("cutof"));
-    assert_ne!(ParamId::of("ab"), ParamId::of("ba"));
+    assert_ne!(ParamId::from_name("cutoff"), ParamId::from_name("cutof"));
+    assert_ne!(ParamId::from_name("ab"), ParamId::from_name("ba"));
 }
 
 /// `at` replaces the low 8 bits and keeps the hash, on any lane, from any lane.
 #[test]
 fn param_id_at_sets_only_the_lane() {
-    let base = ParamId::of("gains");
+    let base = ParamId::from_name("gains");
     for lane in [0_u8, 1, 30, 254, 255] {
         let id = base.at(lane);
         assert_eq!(id.get() & 0xff, u32::from(lane));
@@ -124,7 +124,7 @@ fn param_id_at_sets_only_the_lane() {
 /// A pair collides exactly when its 24-bit hashes are equal, whatever the lanes.
 #[test]
 fn param_id_collides_compares_the_hash_not_the_lane() {
-    let (a, b) = (ParamId::of("cutoff"), ParamId::of("gain"));
+    let (a, b) = (ParamId::from_name("cutoff"), ParamId::from_name("gain"));
     assert!(!a.collides(b) && !b.collides(a));
     assert!(a.collides(a) && a.collides(a.at(200)) && a.at(1).collides(a.at(2)));
     // Two ids built from numbers: only the low byte differs.
@@ -135,8 +135,8 @@ fn param_id_collides_compares_the_hash_not_the_lane() {
 /// The folded hash is const-evaluable, so a declaration can assert on it.
 #[test]
 fn param_id_is_const_evaluable() {
-    const A: ParamId = ParamId::of("a");
+    const A: ParamId = ParamId::from_name("a");
     const LANE: ParamId = A.at(5);
-    const _: () = assert!(!A.collides(ParamId::of("b")));
+    const _: () = assert!(!A.collides(ParamId::from_name("b")));
     assert_eq!(LANE.get(), 0x0c29_c805);
 }

@@ -21,7 +21,7 @@
 //! let pos = map.bar_at(Beat::new(9.0));
 //! assert_eq!(pos.bar, BarNumber::new(3));
 //! assert_eq!(pos.beat_in_bar, BeatsPerBar::new(3).unwrap()); // third eighth note of the bar
-//! assert_eq!(map.at(Beat::new(9.0)).bar_length(), BeatDuration::new(3.5));
+//! assert_eq!(map.signature_at(Beat::new(9.0)).bar_length(), BeatDuration::new(3.5));
 //! assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
 //! ```
 //!
@@ -579,7 +579,7 @@ impl MeterMap {
         at: Beat,
         signature: TimeSignature,
     ) -> Result<Option<Self>, TryFromMeterMapError> {
-        if self.at(at) == signature && self.changes.last().is_some_and(|c| c.beat <= at) {
+        if self.signature_at(at) == signature && self.changes.last().is_some_and(|c| c.beat <= at) {
             return Ok(None);
         }
         let kept = self.changes.iter().filter(|c| c.beat < at).copied();
@@ -627,7 +627,7 @@ impl MeterMap {
     /// Returns the signature in force at `beat`.
     #[inline]
     #[must_use]
-    pub fn at(&self, beat: Beat) -> TimeSignature {
+    pub fn signature_at(&self, beat: Beat) -> TimeSignature {
         self.changes[self.segment_at(beat)].signature
     }
 

@@ -6,7 +6,7 @@ use tutti_units::ParamId;
 
 /// A param's address in the type `D` that declares it, typed by the unit `U` its value is in.
 ///
-/// A type writes one const per param (`const CUTOFF: ParamKey<Svf, Hz> = ParamKey::of("cutoff")`),
+/// A type writes one const per param (`const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`),
 /// so a caller names a param by the type's word and the compiler checks the unit of what it
 /// writes. The key holds only the [`ParamId`]: it is `Copy`, `Eq` and `Hash` and has no bound on
 /// `D` or `U`, and `ParamId` is its erased form ([`id`](Self::id)).
@@ -18,11 +18,11 @@ use tutti_units::ParamId;
 /// struct Eq;
 ///
 /// impl Eq {
-///     const GAINS: ParamKey<Eq, Db> = ParamKey::of("gains");
+///     const GAINS: ParamKey<Eq, Db> = ParamKey::from_name("gains");
 /// }
 ///
-/// assert_eq!(Eq::GAINS.id(), ParamId::of("gains"));
-/// assert_eq!(Eq::GAINS.at(3).id(), ParamId::of("gains").at(3));
+/// assert_eq!(Eq::GAINS.id(), ParamId::from_name("gains"));
+/// assert_eq!(Eq::GAINS.at(3).id(), ParamId::from_name("gains").at(3));
 /// ```
 pub struct ParamKey<D: ?Sized, U> {
     id: ParamId,
@@ -30,11 +30,11 @@ pub struct ParamKey<D: ?Sized, U> {
 }
 
 impl<D: ?Sized, U> ParamKey<D, U> {
-    /// The key of the param named `name`: its id is [`ParamId::of`], at lane 0.
+    /// The key of the param named `name`: its id is [`ParamId::from_name`], at lane 0.
     #[must_use]
-    pub const fn of(name: &str) -> Self {
+    pub const fn from_name(name: &str) -> Self {
         Self {
-            id: ParamId::of(name),
+            id: ParamId::from_name(name),
             marker: PhantomData,
         }
     }

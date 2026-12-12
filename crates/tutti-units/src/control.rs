@@ -300,7 +300,7 @@ impl ParamId {
     ///
     /// The name is hashed with FNV-1a (32 bit, offset basis `0x811c9dc5`, prime `0x01000193`) over
     /// its UTF-8 bytes, and the hash is xor-folded to 24 bits (`h >> 24 ^ h & 0xffffff`). The id is
-    /// that 24-bit hash in the high bits and the lane in the low 8 bits, so `of(name)` has lane 0
+    /// that 24-bit hash in the high bits and the lane in the low 8 bits, so `from_name(name)` has lane 0
     /// and [`at`](Self::at) picks another.
     ///
     /// The function is part of the id's contract: a saved id is this number, so it never changes.
@@ -310,12 +310,12 @@ impl ParamId {
     /// ```
     /// use tutti_units::ParamId;
     ///
-    /// const CUTOFF: ParamId = ParamId::of("cutoff");
+    /// const CUTOFF: ParamId = ParamId::from_name("cutoff");
     /// assert_eq!(CUTOFF.get(), 0x62f1_4b00);
-    /// assert_eq!(ParamId::of("gain").at(3).get(), 0x5426_e503);
+    /// assert_eq!(ParamId::from_name("gain").at(3).get(), 0x5426_e503);
     /// ```
     #[must_use]
-    pub const fn of(name: &str) -> Self {
+    pub const fn from_name(name: &str) -> Self {
         let bytes = name.as_bytes();
         let mut hash: u32 = 0x811c_9dc5;
         let mut i = 0;
@@ -333,7 +333,7 @@ impl ParamId {
     /// ```
     /// use tutti_units::ParamId;
     ///
-    /// let gains = ParamId::of("gains");
+    /// let gains = ParamId::from_name("gains");
     /// assert_eq!(gains.at(0), gains);
     /// assert_eq!(gains.at(30).get() & 0xff, 30);
     /// assert_eq!(gains.at(30).get() >> 8, gains.get() >> 8);
@@ -352,8 +352,8 @@ impl ParamId {
     /// ```
     /// use tutti_units::ParamId;
     ///
-    /// const _: () = assert!(!ParamId::of("cutoff").collides(ParamId::of("gain")));
-    /// assert!(ParamId::of("cutoff").collides(ParamId::of("cutoff").at(7)));
+    /// const _: () = assert!(!ParamId::from_name("cutoff").collides(ParamId::from_name("gain")));
+    /// assert!(ParamId::from_name("cutoff").collides(ParamId::from_name("cutoff").at(7)));
     /// ```
     ///
     /// A pair that collides fails to compile:
@@ -361,7 +361,7 @@ impl ParamId {
     /// ```compile_fail
     /// use tutti_units::ParamId;
     ///
-    /// const _: () = assert!(!ParamId::of("same").collides(ParamId::of("same")));
+    /// const _: () = assert!(!ParamId::from_name("same").collides(ParamId::from_name("same")));
     /// ```
     #[must_use]
     pub const fn collides(self, other: Self) -> bool {

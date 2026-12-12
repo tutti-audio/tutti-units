@@ -292,8 +292,8 @@ impl SamplePosition {
 /// past a delay's longest line). Past the range a position saturates at [`MAX`](Self::MAX),
 /// and so does every operation on it, so a position never wraps.
 ///
-/// A [`SampleSpan`] or a [`Seconds`] at a rate is a setting; [`from_time`](Self::from_time),
-/// [`from_span`](Self::from_span) and [`from_frames`](Self::from_frames) turn one into a
+/// A [`SampleSpan`] or a [`Seconds`] at a rate is a setting; [`from_seconds`](Self::from_seconds),
+/// [`from_span`](Self::from_span) and [`from_samples`](Self::from_samples) turn one into a
 /// position once, and a read loop takes a position as a whole frame ([`frames`](Self::frames))
 /// and a fraction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -329,7 +329,7 @@ impl ReadPosition {
     /// A whole number of frames, saturating at [`MAX`](Self::MAX).
     #[inline]
     #[must_use]
-    pub const fn from_frames(frames: Samples) -> ReadPosition {
+    pub const fn from_samples(frames: Samples) -> ReadPosition {
         let n = frames.get() as u64;
         if n > u32::MAX as u64 {
             ReadPosition::MAX
@@ -343,13 +343,13 @@ impl ReadPosition {
     /// [`ZERO`](Self::ZERO); a time past the range is [`MAX`](Self::MAX).
     #[inline]
     #[must_use]
-    pub fn from_time(time: Seconds, rate: SampleRate) -> ReadPosition {
+    pub fn from_seconds(time: Seconds, rate: SampleRate) -> ReadPosition {
         // Scaling by 2^32 is exact; `as` saturates at both ends and maps NaN to 0.
         ReadPosition((time.get() * rate.get() * Self::COUNTS_PER_FRAME + 0.5) as u64)
     }
 
     /// The position of `span` frames, rounded to the nearest `2^-32` frame and saturating at
-    /// [`MAX`](Self::MAX): [`from_time`](Self::from_time) for a span already in frames.
+    /// [`MAX`](Self::MAX): [`from_seconds`](Self::from_seconds) for a span already in frames.
     #[inline]
     #[must_use]
     pub fn from_span(span: SampleSpan) -> ReadPosition {
@@ -375,7 +375,7 @@ impl ReadPosition {
     #[inline]
     #[must_use]
     pub const fn saturating_sub(self, frames: Samples) -> ReadPosition {
-        ReadPosition(self.0.saturating_sub(ReadPosition::from_frames(frames).0))
+        ReadPosition(self.0.saturating_sub(ReadPosition::from_samples(frames).0))
     }
 
     /// This position moved on by `n` steps of `step` (a per-frame advance), in exact integer counts: `n` steps land where `n`
