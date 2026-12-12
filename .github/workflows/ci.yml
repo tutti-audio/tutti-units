@@ -23,5 +23,5 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - run: cargo check --workspace --target wasm32-unknown-unknown --locked
-      # tutti-units and tutti-param are no_std: build them for a target with no std.
-      - run: cargo build -p tutti-units -p tutti-param --no-default-features --target x86_64-unknown-none --locked
+      # The crates are no_std: build them for a target with no std (alloc comes with it).
+      - run: cargo build -p tutti-units -p tutti-param -p tutti-music -p tutti-tempo --no-default-features --target x86_64-unknown-none --locked

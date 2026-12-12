@@ -1,0 +1,300 @@
+//! Notes in twelve-tone equal temperament.
+//!
+//! A note is a musical fact: C#4 exists whether or not MIDI does. [`Note`] can
+//! name A9 or A-2, which have no MIDI note number, so no MIDI range limits what
+//! it expresses. A MIDI note number is a conversion a MIDI crate writes, not
+//! this crate's.
+
+use alloc::format;
+use alloc::string::String;
+use tutti_units::{Cents, FrequencyRatio, Hz, Semitones};
+
+/// One of the twelve pitch classes.
+///
+/// Ordered C-first, and spelled with sharps throughout; the flat spelling is
+/// [`flat_name`](Self::flat_name).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum PitchClass {
+    /// C — the origin of the octave numbering.
+    C,
+    /// C sharp, enharmonically D flat.
+    CSharp,
+    /// D.
+    D,
+    /// D sharp, enharmonically E flat.
+    DSharp,
+    /// E.
+    E,
+    /// F.
+    F,
+    /// F sharp, enharmonically G flat.
+    FSharp,
+    /// G.
+    G,
+    /// G sharp, enharmonically A flat.
+    GSharp,
+    /// A — A4 is the 440 Hz tuning reference.
+    A,
+    /// A sharp, enharmonically B flat.
+    ASharp,
+    /// B.
+    B,
+}
+
+impl PitchClass {
+    /// All twelve classes, in ascending order from C.
+    pub const ALL: [PitchClass; 12] = [
+        Self::C,
+        Self::CSharp,
+        Self::D,
+        Self::DSharp,
+        Self::E,
+        Self::F,
+        Self::FSharp,
+        Self::G,
+        Self::GSharp,
+        Self::A,
+        Self::ASharp,
+        Self::B,
+    ];
+
+    /// Returns the semitones above C, in `0..12`.
+    #[inline]
+    #[must_use]
+    pub const fn semitones_above_c(self) -> u8 {
+        self as u8
+    }
+
+    /// Returns the class `semitones` above C, wrapping every 12.
+    #[inline]
+    #[must_use]
+    pub const fn from_semitones_above_c(semitones: u8) -> Self {
+        Self::ALL[(semitones % 12) as usize]
+    }
+
+    /// Returns the sharp spelling: `C`, `C#`, `D`, …
+    #[inline]
+    #[must_use]
+    pub const fn sharp_name(self) -> &'static str {
+        match self {
+            Self::C => "C",
+            Self::CSharp => "C#",
+            Self::D => "D",
+            Self::DSharp => "D#",
+            Self::E => "E",
+            Self::F => "F",
+            Self::FSharp => "F#",
+            Self::G => "G",
+            Self::GSharp => "G#",
+            Self::A => "A",
+            Self::ASharp => "A#",
+            Self::B => "B",
+        }
+    }
+
+    /// Returns the flat spelling: `C`, `Db`, `D`, … The same twelve pitches,
+    /// respelled.
+    #[inline]
+    #[must_use]
+    pub const fn flat_name(self) -> &'static str {
+        match self {
+            Self::C => "C",
+            Self::CSharp => "Db",
+            Self::D => "D",
+            Self::DSharp => "Eb",
+            Self::E => "E",
+            Self::F => "F",
+            Self::FSharp => "Gb",
+            Self::G => "G",
+            Self::GSharp => "Ab",
+            Self::A => "A",
+            Self::ASharp => "Bb",
+            Self::B => "B",
+        }
+    }
+
+    /// Returns whether this class is spelled with an accidental.
+    #[inline]
+    #[must_use]
+    pub const fn is_accidental(self) -> bool {
+        matches!(
+            self,
+            Self::CSharp | Self::DSharp | Self::FSharp | Self::GSharp | Self::ASharp
+        )
+    }
+}
+
+impl core::fmt::Display for PitchClass {
+    /// The sharp spelling, as [`sharp_name`](Self::sharp_name).
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(self.sharp_name())
+    }
+}
+
+/// A note: a pitch class in a numbered octave.
+///
+/// Octaves use scientific pitch notation, where middle C is C4 and A4 is
+/// 440 Hz. This type names no MIDI: a note number is a conversion a MIDI crate
+/// writes.
+///
+///
+/// Ordered by pitch: by octave, then by class within it, which is the order of
+/// [`semitones_above_c0`](Self::semitones_above_c0). The fields stay in the order
+/// `(class, octave)`, so a derived serde writes the same document and the same
+/// positional bytes; the order is written by hand and does not follow them.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Hz, Semitones};
+/// use tutti_music::{Note, PitchClass};
+///
+/// let a4 = Note::A4;
+/// assert_eq!(a4.frequency(), Hz::new(440.0));
+///
+/// let c_sharp_5 = a4.transpose(Semitones::new(4.0));
+/// assert_eq!(c_sharp_5.class(), PitchClass::CSharp);
+/// assert_eq!(c_sharp_5.flat_label(), "Db5");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Note {
+    class: PitchClass,
+    octave: i8,
+}
+
+impl PartialOrd for Note {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Note {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        (self.octave, self.class).cmp(&(other.octave, other.class))
+    }
+}
+
+impl Note {
+    /// Concert A's frequency: A4 = 440 Hz, the one tuning constant this module carries.
+    pub const A4_HZ: Hz = Hz::new(440.0);
+
+    /// Concert A — 440 Hz by definition.
+    pub const A4: Note = Note {
+        class: PitchClass::A,
+        octave: 4,
+    };
+
+    /// Middle C.
+    pub const C4: Note = Note {
+        class: PitchClass::C,
+        octave: 4,
+    };
+
+    /// Builds a note from its class and octave.
+    ///
+    /// Any `i8` octave is accepted, including ones with no MIDI note number.
+    #[inline]
+    #[must_use]
+    pub const fn new(class: PitchClass, octave: i8) -> Self {
+        Self { class, octave }
+    }
+
+    /// Returns the pitch class, discarding the octave.
+    #[inline]
+    #[must_use]
+    pub const fn class(self) -> PitchClass {
+        self.class
+    }
+
+    /// Returns the octave in scientific pitch notation, where middle C is 4.
+    #[inline]
+    #[must_use]
+    pub const fn octave(self) -> i8 {
+        self.octave
+    }
+
+    /// Returns the semitones from C0, which may be negative for sub-zero
+    /// octaves.
+    #[inline]
+    #[must_use]
+    pub const fn semitones_above_c0(self) -> i32 {
+        self.octave as i32 * 12 + self.class.semitones_above_c() as i32
+    }
+
+    /// Returns the note `semitones` above C0 (below it when negative).
+    #[inline]
+    #[must_use]
+    pub fn from_semitones_above_c0(semitones: i32) -> Self {
+        // `rem_euclid`, not `%`: a negative index must wrap into the octave
+        // below rather than reflecting to a negative pitch class.
+        Self {
+            class: PitchClass::from_semitones_above_c(semitones.rem_euclid(12) as u8),
+            octave: semitones.div_euclid(12) as i8,
+        }
+    }
+
+    /// Returns the interval from `self` up to `other` (negative when `other`
+    /// is lower).
+    #[inline]
+    #[must_use]
+    pub fn interval_to(self, other: Note) -> Semitones {
+        Semitones::new(f64::from(
+            other.semitones_above_c0() - self.semitones_above_c0(),
+        ))
+    }
+
+    /// Returns the note a whole number of semitones away. Fractional input is
+    /// truncated —
+    /// a note is an unassigned pitch, so use [`frequency`](Self::frequency) and
+    /// detune from there when you want the space between two notes.
+    #[inline]
+    #[must_use]
+    pub fn transpose(self, by: Semitones) -> Self {
+        Self::from_semitones_above_c0(self.semitones_above_c0() + by.get() as i32)
+    }
+
+    /// Returns the frequency in A440 twelve-tone equal temperament.
+    ///
+    /// This is the plain default. Alternative temperaments — just intonation,
+    /// Pythagorean, meantone — are a tuning table's job, not a note's.
+    #[inline]
+    #[must_use]
+    pub fn frequency(self) -> Hz {
+        let steps = f64::from(self.semitones_above_c0() - Self::A4.semitones_above_c0());
+        Self::A4_HZ * Semitones::new(steps).to_pitch_ratio()
+    }
+
+    /// Returns the nearest note to `freq`, and how far off it is.
+    ///
+    /// The offset is signed and lands in −50..=+50 cents: past that, a
+    /// different note is nearer. `None` for a frequency that is not finite and
+    /// above zero.
+    pub fn nearest_to(freq: Hz) -> Option<(Self, Cents)> {
+        // The named inverse of `frequency`'s `Semitones::to_pitch_ratio`, not a
+        // hand-rolled `12.0 * ratio.log2()`: both directions go through the one
+        // converter. A frequency whose ratio is not a `FrequencyRatio` has no
+        // nearest note.
+        let ratio = FrequencyRatio::new(freq.get() / Self::A4_HZ.get())?;
+        let steps = Semitones::from_pitch_ratio(ratio);
+        let nearest = libm::round(steps.get());
+        let note = Self::from_semitones_above_c0(Self::A4.semitones_above_c0() + nearest as i32);
+        Some((note, Semitones::new(steps.get() - nearest).to_cents()))
+    }
+
+    /// Returns the flat spelling with octave: `A4`, `Db5`.
+    #[must_use]
+    pub fn flat_label(self) -> String {
+        format!("{}{}", self.class.flat_name(), self.octave)
+    }
+}
+
+impl core::fmt::Display for Note {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}{}", self.class, self.octave)
+    }
+}
+
+#[cfg(test)]
+mod tests;

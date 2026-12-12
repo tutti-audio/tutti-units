@@ -32,6 +32,8 @@ tutti-units-derive = { version = "0.1.0", path = "../tutti-units-derive" }
 tutti-rt-atomic-cell = { git = "https://github.com/tutti-audio/tutti-rt", version = "0.1.0" }
 
 [dev-dependencies]
+# The range contract every range-checked type is tested against.
+tutti-test-support = { path = "../../testing/tutti-test-support" }
 # The range-checked types' serde is tested against a real format.
 serde_json = "1"
 # The counts are exercised through a real counter and gauge.
