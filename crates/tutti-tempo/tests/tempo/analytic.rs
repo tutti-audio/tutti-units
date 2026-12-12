@@ -245,12 +245,16 @@ fn anchors_do_not_drift() {
 #[test]
 fn extending_a_map_leaves_the_past_and_the_old_map_alone() {
     let m = TempoMap::constant(Bpm::new(120.0).unwrap());
-    let m2 = m
-        .with_steps([
-            (Beat::new(8.0), Bpm::new(60.0).unwrap()),
-            (Beat::new(16.0), Bpm::new(120.0).unwrap()),
-        ])
-        .unwrap();
+    let extend = |m: &TempoMap, steps: &[(f64, f64)]| {
+        TempoMap::new(
+            m.points().iter().copied().chain(
+                steps
+                    .iter()
+                    .map(|&(beat, bpm)| TempoPoint::step(Beat::new(beat), Bpm::new(bpm).unwrap())),
+            ),
+        )
+    };
+    let m2 = extend(&m, &[(8.0, 60.0), (16.0, 120.0)]).unwrap();
     assert_eq!(m2.points().len(), 3);
     assert_eq!(
         m.seconds_at(Beat::new(4.0)).get(),
@@ -263,10 +267,7 @@ fn extending_a_map_leaves_the_past_and_the_old_map_alone() {
     assert_eq!(m2.seconds_at(Beat::new(20.0)).get(), 14.0);
     assert_eq!(m.points().len(), 1, "the old map is unchanged");
     assert_eq!(m2.tempo_at(Beat::new(9.0)), Bpm::new(60.0).unwrap());
-    assert_eq!(
-        m2.with_steps([(Beat::new(16.0), Bpm::new(90.0).unwrap())]),
-        Err(TempoError::BadOrder(3))
-    );
+    assert_eq!(extend(&m2, &[(16.0, 90.0)]), Err(TempoError::BadOrder(3)));
 }
 
 /// Every refusal, with the index it names. A non-finite or non-positive tempo
