@@ -1,0 +1,26 @@
+[package]
+name = "tutti-param"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "A lock-free parameter cell typed by its unit: a control thread sets it, audio code reads it, and neither allocates or waits"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["audio", "parameter", "real-time", "lock-free", "no_std"]
+categories = ["multimedia::audio", "concurrency", "no-std"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The cell is an atomic `f64`; the crate is `no_std` and uses core's atomics.
+atomic_float = { version = "1.1", default-features = false, features = ["atomic_f64"] }
+# `#[derive(Stepped)]`, re-exported.
+tutti-param-derive = { version = "0.1.0", path = "../tutti-param-derive" }
+# The unit a `Param` carries.
+tutti-units = { version = "0.1.0", path = "../tutti-units" }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

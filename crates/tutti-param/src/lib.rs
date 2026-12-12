@@ -1,0 +1,57 @@
+//! A lock-free parameter cell typed by its unit.
+//!
+//! [`Param<U>`] is a parameter one thread sets and audio code reads: a cutoff, a gain, a
+//! delay time. The value lives in a shared atomic, so the audio thread reads it without a
+//! lock, an allocation or a wait, and the unit is in the type, so a `Param<Hz>` cannot be
+//! given a `Param<Db>`'s value. [`Stepped`] is the other kind of parameter, a switch or a
+//! mode that is one of a fixed number of steps; `#[derive(Stepped)]` writes it for an enum.
+//!
+//! The crate is `no_std` with `alloc` (the cell is an `Arc`) and `#![forbid(unsafe_code)]`.
+//!
+//! ```
+//! use tutti_param::Param;
+//! use tutti_units::Hz;
+//!
+//! let cutoff = Param::new(Hz::new(1_000.0)); // setup thread: allocates
+//! let on_audio_thread = cutoff.handle(); // shares the cell
+//!
+//! cutoff.store(Hz::new(2_000.0)); // a knob moves
+//! assert_eq!(on_audio_thread.load(), Hz::new(2_000.0)); // the next block reads it
+//! ```
+#![forbid(unsafe_code)]
+#![no_std]
+
+extern crate alloc;
+
+mod param;
+mod stepped;
+
+pub use param::{Param, ParamCell};
+pub use stepped::Stepped;
+/// `#[derive(Stepped)]` for a fieldless enum: its steps are its variants in declaration
+/// order, whatever their discriminants, and the last variant holds for any index past it.
+///
+/// A struct, a union, a generic enum, an empty enum and a variant with fields are compile
+/// errors that name the type and the reason. The enum must be `Copy`, `PartialEq`, `Send`
+/// and `Sync`, which [`Stepped`] requires.
+///
+/// ```
+/// use tutti_param::Stepped;
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
+/// enum Wave {
+///     Sine,
+///     Saw,
+///     Square,
+/// }
+///
+/// assert_eq!(Wave::COUNT, 3);
+/// assert_eq!(Wave::Saw.step(), 1);
+/// assert_eq!(Wave::from_step(2), Wave::Square);
+/// assert_eq!(Wave::from_step(40), Wave::Square); // holds at the last step
+/// ```
+pub use tutti_param_derive::Stepped;
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
