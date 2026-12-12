@@ -1,6 +1,7 @@
-use crate::grid::{CellGrid, TempoCell};
+use crate::grid::TempoCell;
 use crate::map::{Cursor, TempoMap};
 use crate::segment::Law;
+use core::num::NonZeroU64;
 use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 
 impl TempoMap {
@@ -186,7 +187,7 @@ impl<'a> TempoView<'a> {
     /// that shrinks with the square of `grid` (about 0.04 frames for 60 to 240
     /// BPM over 8 beats at 128).
     #[must_use]
-    pub fn cell_at(&mut self, frame: Frame, grid: CellGrid) -> TempoCell {
+    pub fn cell_at(&mut self, frame: Frame, grid: NonZeroU64) -> TempoCell {
         let rate = self.rate;
         let (seg, cut, next_cut) = self.map.by_frame(frame, rate, &mut self.hint);
         let on_grid = frame.get() / grid.get() * grid.get();

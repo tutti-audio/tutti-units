@@ -75,7 +75,7 @@
 //! # Ramps as constant-tempo cells
 //!
 //! A reader that can only follow a constant tempo per stretch of frames takes the
-//! map as [`TempoCell`]s on one fixed frame grid ([`CellGrid`]), cut also at the
+//! map as [`TempoCell`]s on one fixed frame grid (a `NonZeroU64` of frames), cut also at the
 //! frame of every point ([`TempoView::next_change`]). [`TempoView::cell_at`] is a
 //! pure function of the map, the rate, the absolute frame and the grid, so how a caller
 //! splits time into blocks cannot change a cell: the same ramp lands on the same
@@ -95,8 +95,7 @@
 //! Off by default (`default = []`).
 //!
 //! - `serde`: `Serialize`/`Deserialize` on `TempoMap` (as its points, read back
-//!   through [`TempoMap::new`]), `TempoPoint`, `Transition` and
-//!   `CellGrid` (read back through their refusing constructors), and
+//!   through [`TempoMap::new`]), `TempoPoint` and `Transition`, and
 //!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
@@ -116,7 +115,7 @@ mod view;
 
 pub use error::TempoError;
 pub use frame_clock::{FrameClock, SegmentOrigin};
-pub use grid::{CellGrid, TempoCell, TryFromCellGridError};
+pub use grid::TempoCell;
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};
 pub use tempo_segment::{FRAME_TOLERANCE, TempoSegment, first_frame_at_or_after};

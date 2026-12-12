@@ -3,7 +3,8 @@
 
 use crate::common::{R, pt};
 use assert_no_alloc::assert_no_alloc;
-use tutti_tempo::{CellGrid, TempoMap, Transition};
+use core::num::NonZeroU64;
+use tutti_tempo::{TempoMap, Transition};
 use tutti_units::{Beat, Frame, Seconds};
 
 #[test]
@@ -21,7 +22,7 @@ fn queries_do_not_allocate() {
         )
     }))
     .unwrap();
-    let grid = CellGrid::new(128).unwrap();
+    let grid = NonZeroU64::new(128).unwrap();
     let mut acc = 0.0;
     assert_no_alloc(|| {
         let mut view = map.view(R);

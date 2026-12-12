@@ -1,4 +1,4 @@
-//! The tempo map's analytic figures, its cell grid and its range contract, and
+//! The tempo map's analytic figures and its cell grid, and
 //! the audio-thread calls' allocation gate. The binary installs `AllocDisabler`,
 //! so an allocation inside an `assert_no_alloc` closure aborts.
 
@@ -11,6 +11,5 @@ mod common;
 mod analytic;
 mod cells;
 mod no_alloc;
-mod range;
 #[cfg(feature = "serde")]
 mod serde;
