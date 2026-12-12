@@ -5,8 +5,8 @@
 use tutti_rt_atomic_cell::{AtomicCell, AtomicWord, Count};
 use tutti_rt_gauge::{counter, gauge};
 use tutti_units::{
-    Beat, Blocks, Bpm, Calls, Chunks, Db, Hz, Losses, Messages, Pan, PlaybackRate, Recoveries,
-    Resyncs, SampleRate, Samples, Seconds,
+    Beat, Blocks, Bpm, Calls, Chunks, ClippedSamples, Db, Hz, Losses, Messages, Pan, PlaybackRate,
+    Recoveries, Resyncs, SampleRate, Samples, Seconds,
 };
 
 /// A counter adds each count's tally and reads it back as the count's own type.
@@ -30,6 +30,7 @@ fn a_count_is_one_tally_holding_its_number() {
     assert_eq!(Calls::new(6).to_words(), [6]);
     assert_eq!(Chunks::new(7).to_words(), [7]);
     assert_eq!(Messages::new(8).to_words(), [8]);
+    assert_eq!(ClippedSamples::new(12).to_words(), [12]);
     assert_eq!(Recoveries::new(9).to_words(), [9]);
     assert_eq!(Resyncs::new(10).to_words(), [10]);
     assert_eq!(Samples::new(11).to_words(), [11]);

@@ -10,6 +10,17 @@ fn a_count_round_trips_through_new_and_get_and_orders() {
         Recoveries::new(u64::MAX) + Recoveries::new(1),
         Recoveries::new(u64::MAX)
     );
+    assert_eq!(
+        ClippedSamples::new(u64::MAX) + ClippedSamples::new(1),
+        ClippedSamples::new(u64::MAX)
+    );
+    assert_eq!(
+        [ClippedSamples::new(2), ClippedSamples::new(3)]
+            .into_iter()
+            .sum::<ClippedSamples>(),
+        ClippedSamples::new(5)
+    );
+    assert_eq!(ClippedSamples::ZERO, ClippedSamples::new(0));
     assert_eq!(Messages::new(2).to_string(), "2");
     assert_eq!(Messages::new(2) + Messages::new(1), Messages::new(3));
     assert_eq!(

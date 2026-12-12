@@ -1,5 +1,5 @@
-//! The count units: [`Blocks`], [`Calls`], [`Chunks`], [`Messages`], [`Recoveries`]
-//! and [`Resyncs`].
+//! The count units: [`Blocks`], [`Calls`], [`Chunks`], [`ClippedSamples`], [`Messages`],
+//! [`Recoveries`] and [`Resyncs`].
 //!
 //! One count unit per thing counted, so none can be added to a count of frames
 //! ([`Samples`](crate::Samples)) or of any other thing. Like `Samples` each is
@@ -84,6 +84,18 @@ impl Chunks {
         Chunks(self.0.saturating_sub(earlier.0))
     }
 }
+
+/// A count of clipped samples: how many values a conversion held at an integer target's
+/// `MIN` or `MAX` because their rounded value fell outside its range.
+///
+/// A count of values, not of frames: a stereo frame that clips on both channels is two.
+/// A NaN read as zero is not a clip, and a conversion into a float clips nothing.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+#[unit(Counted, Saturating, Atomic)]
+pub struct ClippedSamples(u64);
 
 /// A count of MIDI messages: how many messages something happened to (a
 /// message that cannot be translated for a map entry).

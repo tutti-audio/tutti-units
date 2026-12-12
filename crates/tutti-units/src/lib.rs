@@ -111,7 +111,7 @@ pub use clock::{At, Frame, Moment, Samples};
 pub use control::{
     Bipolar, LineRange, Normalized, ParamId, TryFromBipolarError, TryFromNormalizedError, Velocity,
 };
-pub use counts::{Blocks, Calls, Chunks, Losses, Messages, Recoveries, Resyncs};
+pub use counts::{Blocks, Calls, Chunks, ClippedSamples, Losses, Messages, Recoveries, Resyncs};
 pub use effects::{
     AllPassCoefficient, BitDepth, CompressionRatio, Drive, Feedback, HoldFactor, ModulationIndex,
     PerTripDecay, Q, Resonance, TryFromAllPassCoefficientError, TryFromBitDepthError,
