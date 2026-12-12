@@ -1,9 +1,16 @@
 use super::*;
 
-// Each family's omitted operators are `compile_fail` examples beside the family's
+#[cfg(feature = "serde")]
+use crate::Seconds;
+use crate::{
+    Amplitude, Azimuth, Beat, BeatDuration, Cents, CompressionRatio, Db, Hz, Mix, Phase, Q,
+    Radians, SamplePosition, Samples, Semitones, Velocity,
+};
+
+// Each domain's omitted operators are `compile_fail` examples beside the domain's
 // types (an `Omitted...` item in its file), so adding an omitted operator fails a test.
 //
-// Every unit also lacks `From<raw>` and `From<Unit> for raw`; each family lists that
+// Every unit also lacks `From<raw>` and `From<Unit> for raw`; each domain lists that
 // omission, and `new_and_get_are_the_one_way_between_a_unit_and_its_raw` below pins the
 // replacement.
 

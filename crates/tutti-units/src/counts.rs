@@ -28,6 +28,12 @@
 //! use tutti_units::Chunks;
 //! let _ = Chunks::new(1) + Chunks::new(1);
 //! ```
+//!
+//! The one vocabulary an event holder reports its losses in.
+
+use core::iter::Sum;
+use core::ops::{Add, AddAssign};
+use tutti_rt_atomic_cell::Count;
 
 use crate::Unit;
 
@@ -48,6 +54,17 @@ pub struct Blocks(u64);
 #[unit(Counted, Saturating, Atomic)]
 pub struct Calls(u64);
 
+impl Calls {
+    /// Returns the calls counted since `earlier`, a reading of the same
+    /// running count: `self - earlier`, or zero when `earlier` is the later
+    /// one (the count was reset between the readings).
+    #[inline]
+    #[must_use]
+    pub const fn saturating_sub(self, earlier: Calls) -> Calls {
+        Calls(self.0.saturating_sub(earlier.0))
+    }
+}
+
 /// A count of transfer chunks: how many chunks of a pipelined transfer
 /// something happened to.
 #[repr(transparent)]
@@ -56,6 +73,17 @@ pub struct Calls(u64);
 #[cfg_attr(feature = "serde", serde(transparent))]
 #[unit(Counted, Atomic)]
 pub struct Chunks(u64);
+
+impl Chunks {
+    /// Returns the chunks counted since `earlier`, a reading of the same
+    /// running count: `self - earlier`, or zero when `earlier` is the later
+    /// one (the count was reset between the readings).
+    #[inline]
+    #[must_use]
+    pub const fn saturating_sub(self, earlier: Chunks) -> Chunks {
+        Chunks(self.0.saturating_sub(earlier.0))
+    }
+}
 
 /// A count of MIDI messages: how many messages something happened to (a
 /// message that cannot be translated for a map entry).
@@ -86,103 +114,162 @@ pub struct Recoveries(u64);
 #[unit(Counted, Atomic)]
 pub struct Resyncs(u64);
 
-impl Chunks {
-    /// Returns the chunks counted since `earlier`, a reading of the same
-    /// running count: `self - earlier`, or zero when `earlier` is the later
-    /// one (the count was reset between the readings).
-    #[inline]
+/// What an event path lost, in four cumulative counts of **events**.
+///
+/// Never frames: an audio loss stays a `Samples` (a reader's count of lost frames). Every holder of events (an event inlet, the hardware
+/// MIDI ports, an input, a clock master) answers one `Losses` from
+/// its `losses()`, so a caller sums holders (`Add`, `Sum`) and never learns
+/// each one's own getters.
+///
+/// - [`lost`](Self::lost): gone without a trace, or refused at a full ring on
+///   the way in (the writer answers that the ring is full). A message
+///   unreadable on arrival (a SysEx that fails its checksum) is one.
+/// - [`evicted`](Self::evicted): held, then dropped to make room for another.
+///   A full waiting list or a ring that overwrote its oldest.
+/// - [`refused`](Self::refused): a port or a processor declined it: no room at the
+///   destination, or no destination (a group with no port). A MIDI-CI message
+///   that an output could not take whole counts as one, and so does a MIDI 2.0
+///   only message on a MIDI 1.0 port.
+/// - [`late`](Self::late): found past its frame and delivered at the block's
+///   first frame. Not a loss of the event, a loss of its time.
+///
+/// `non_exhaustive`: build one count at a time ([`Losses::lost`] and its
+/// kin, added together) or read a holder's.
+///
+/// ```
+/// use tutti_units::Losses;
+///
+/// let a = Losses::lost(1);
+/// let b = Losses::evicted(2) + Losses::refused(3) + Losses::late(4);
+/// assert_eq!((a + b).dropped(), 6);
+/// assert_eq!([a, b].into_iter().sum::<Losses>().total(), 10);
+/// ```
+///
+/// Not serialized: a `Losses` is a counter reading of one run, and a document holding it
+/// would carry the losses of a run that is over.
+#[non_exhaustive]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Losses {
+    /// Events lost: refused at a full ring, gone without a trace, or
+    /// unreadable on arrival.
+    pub lost: u64,
+    /// Events dropped from a waiting list or overwritten in a ring for room.
+    pub evicted: u64,
+    /// Events a port or processor refused, or that had no port to go to, including
+    /// a MIDI 2.0 only message on a MIDI 1.0 port.
+    pub refused: u64,
+    /// Events delivered after their frame.
+    pub late: u64,
+}
+
+impl Losses {
+    /// No losses.
+    pub const ZERO: Self = Self {
+        lost: 0,
+        evicted: 0,
+        refused: 0,
+        late: 0,
+    };
+
+    /// `n` events [lost](Self::lost) and nothing else. A holder with several
+    /// counts adds one constructor per count, so no count is placed by
+    /// position.
     #[must_use]
-    pub const fn saturating_sub(self, earlier: Chunks) -> Chunks {
-        Chunks(self.0.saturating_sub(earlier.0))
+    pub const fn lost(n: u64) -> Self {
+        Self {
+            lost: n,
+            ..Self::ZERO
+        }
+    }
+
+    /// `n` events [evicted](Self::evicted) and nothing else.
+    #[must_use]
+    pub const fn evicted(n: u64) -> Self {
+        Self {
+            evicted: n,
+            ..Self::ZERO
+        }
+    }
+
+    /// `n` events [refused](Self::refused) and nothing else.
+    #[must_use]
+    pub const fn refused(n: u64) -> Self {
+        Self {
+            refused: n,
+            ..Self::ZERO
+        }
+    }
+
+    /// `n` events [late](Self::late) and nothing else.
+    #[must_use]
+    pub const fn late(n: u64) -> Self {
+        Self {
+            late: n,
+            ..Self::ZERO
+        }
+    }
+
+    /// Events that never arrived: `lost + evicted + refused`. A late event
+    /// arrived, so it is not in it.
+    #[must_use]
+    pub const fn dropped(self) -> u64 {
+        self.lost
+            .saturating_add(self.evicted)
+            .saturating_add(self.refused)
+    }
+
+    /// Every count summed, late included.
+    #[must_use]
+    pub const fn total(self) -> u64 {
+        self.dropped().saturating_add(self.late)
     }
 }
 
-impl Calls {
-    /// Returns the calls counted since `earlier`, a reading of the same
-    /// running count: `self - earlier`, or zero when `earlier` is the later
-    /// one (the count was reset between the readings).
+impl Add for Losses {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self {
+        Self {
+            lost: self.lost.saturating_add(rhs.lost),
+            evicted: self.evicted.saturating_add(rhs.evicted),
+            refused: self.refused.saturating_add(rhs.refused),
+            late: self.late.saturating_add(rhs.late),
+        }
+    }
+}
+
+impl AddAssign for Losses {
+    fn add_assign(&mut self, rhs: Self) {
+        *self = *self + rhs;
+    }
+}
+
+impl Sum for Losses {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Self::ZERO, Add::add)
+    }
+}
+
+/// One tally per count, in field order: a counter of `Losses` keeps `lost`, `evicted`,
+/// `refused` and `late` as four words, each saturating on its own, so a port's losses
+/// are one counter. A many-writer tally of `Losses` wraps per word instead; only the
+/// counter saturates.
+impl Count for Losses {
+    type Words = [u64; 4];
     #[inline]
-    #[must_use]
-    pub const fn saturating_sub(self, earlier: Calls) -> Calls {
-        Calls(self.0.saturating_sub(earlier.0))
+    fn to_words(self) -> [u64; 4] {
+        [self.lost, self.evicted, self.refused, self.late]
+    }
+    #[inline]
+    fn from_words([lost, evicted, refused, late]: [u64; 4]) -> Self {
+        Self {
+            lost,
+            evicted,
+            refused,
+            late,
+        }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_count_round_trips_through_new_and_get_and_orders() {
-        assert_eq!(Blocks::new(7).get(), 7);
-        assert_eq!(Calls::ZERO.get(), 0);
-        assert!(Chunks::new(1) < Chunks::new(2));
-        assert_eq!(Resyncs::new(3).to_string(), "3");
-        assert_eq!(
-            Recoveries::new(u64::MAX) + Recoveries::new(1),
-            Recoveries::new(u64::MAX)
-        );
-        assert_eq!(Messages::new(2).to_string(), "2");
-        assert_eq!(Messages::new(2) + Messages::new(1), Messages::new(3));
-        assert_eq!(
-            Messages::new(u64::MAX) + Messages::new(1),
-            Messages::new(u64::MAX)
-        );
-    }
-
-    #[test]
-    fn zero_is_new_of_zero_and_gets_zero() {
-        assert_eq!(Blocks::ZERO, Blocks::new(0));
-        assert_eq!(Calls::ZERO, Calls::new(0));
-        assert_eq!(Chunks::ZERO, Chunks::new(0));
-        assert_eq!(Messages::ZERO, Messages::new(0));
-        assert_eq!(Resyncs::ZERO, Resyncs::new(0));
-        assert_eq!(crate::Samples::ZERO, crate::Samples::new(0));
-        let zeros = [
-            Blocks::ZERO.get(),
-            Calls::ZERO.get(),
-            Chunks::ZERO.get(),
-            Resyncs::ZERO.get(),
-        ];
-        assert_eq!(zeros, [0; 4]);
-        assert_eq!(crate::Samples::ZERO.get(), 0);
-    }
-
-    #[test]
-    fn add_saturates_rather_than_wrapping() {
-        assert_eq!(Blocks::new(3) + Blocks::new(4), Blocks::new(7));
-        assert_eq!(Calls::new(u64::MAX) + Calls::new(1), Calls::new(u64::MAX));
-        let mut acc = Blocks::new(1);
-        acc += Blocks::new(2);
-        assert_eq!(acc, Blocks::new(3));
-        acc += Blocks::new(u64::MAX);
-        assert_eq!(acc, Blocks::new(u64::MAX));
-    }
-
-    #[test]
-    fn a_sum_totals_and_saturates() {
-        let none: [Calls; 0] = [];
-        assert_eq!(none.into_iter().sum::<Calls>(), Calls::ZERO);
-        assert_eq!(
-            [1, 2, 3].map(Blocks::new).into_iter().sum::<Blocks>(),
-            Blocks::new(6)
-        );
-        assert_eq!(
-            [u64::MAX, 5].map(Blocks::new).into_iter().sum::<Blocks>(),
-            Blocks::new(u64::MAX)
-        );
-    }
-
-    #[test]
-    fn saturating_sub_is_the_count_since_and_zero_past_a_reset() {
-        assert_eq!(
-            Chunks::new(10).saturating_sub(Chunks::new(4)),
-            Chunks::new(6)
-        );
-        assert_eq!(Chunks::new(4).saturating_sub(Chunks::new(10)), Chunks::ZERO);
-        assert_eq!(Chunks::new(7).saturating_sub(Chunks::ZERO), Chunks::new(7));
-        assert_eq!(Calls::new(10).saturating_sub(Calls::new(4)), Calls::new(6));
-        assert_eq!(Calls::new(4).saturating_sub(Calls::new(10)), Calls::ZERO);
-        assert_eq!(Calls::new(7).saturating_sub(Calls::ZERO), Calls::new(7));
-    }
-}
+mod tests;
