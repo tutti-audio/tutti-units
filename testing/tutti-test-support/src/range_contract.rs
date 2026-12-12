@@ -22,7 +22,7 @@ pub struct RangeContract<'a, T, R> {
 ///
 /// For each valid raw, `new`, `get`, `TryFrom`, and `Into` agree. For each
 /// invalid raw, `new` is `None`, `TryFrom` errs with an error that carries the
-/// raw (its `Debug` shows it). The serde half is
+/// raw (its `Debug` and its `Display` show it). The serde half is
 /// [`check_range_serde`].
 ///
 /// # Panics
@@ -32,7 +32,7 @@ pub fn check_range_contract<T, R>(c: &RangeContract<'_, T, R>)
 where
     T: TryFrom<R> + Into<R> + Copy + PartialEq + Debug,
     R: Copy + Debug + PartialEq,
-    <T as TryFrom<R>>::Error: Debug,
+    <T as TryFrom<R>>::Error: Debug + std::fmt::Display,
 {
     both_sides(c);
     for &r in c.valid {
@@ -47,6 +47,10 @@ where
         assert!(
             format!("{err:?}").contains(&format!("{r:?}")),
             "the error for {r:?} does not carry it: {err:?}"
+        );
+        assert!(
+            err.to_string().contains(&format!("{r:?}")),
+            "the error text for {r:?} does not carry it: {err}"
         );
     }
 }

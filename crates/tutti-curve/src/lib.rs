@@ -62,7 +62,7 @@ mod trajectory;
 pub use fade::{DECLICK, FadeLaw, declick_frames};
 pub use frame_progress::FrameProgress;
 pub use law::Law;
-pub use parameter::{Curvature, Exponent, TryFromCurvatureError, TryFromExponentError};
+pub use parameter::{Curvature, Exponent};
 pub use piece::Piece;
 pub use trajectory::{Breakpoint, Trajectory};
 

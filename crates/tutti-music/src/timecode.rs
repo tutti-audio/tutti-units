@@ -10,19 +10,19 @@ use tutti_units::{Seconds, TimecodeFrames, Unit};
 /// five bits, of which a clock reads 24 values).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromTimecodeHoursError, what = "an hour of the day (0 to 23)", valid = |raw| raw < 24))]
+#[unit(range(what = "an hour of the day (0 to 23)", valid = |raw| raw < 24))]
 pub struct TimecodeHours(u8);
 
 /// The minutes of a timecode: `0` to `59`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromTimecodeMinutesError, what = "a minute of the hour (0 to 59)", valid = |raw| raw < 60))]
+#[unit(range(what = "a minute of the hour (0 to 59)", valid = |raw| raw < 60))]
 pub struct TimecodeMinutes(u8);
 
 /// The seconds of a timecode: `0` to `59`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromTimecodeSecondsError, what = "a second of the minute (0 to 59)", valid = |raw| raw < 60))]
+#[unit(range(what = "a second of the minute (0 to 59)", valid = |raw| raw < 60))]
 pub struct TimecodeSeconds(u8);
 
 /// A SMPTE frame rate: the speed of the frames and how the labels count them.

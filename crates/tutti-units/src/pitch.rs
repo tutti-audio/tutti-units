@@ -105,7 +105,7 @@ impl Cents {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromCentsSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct CentsSpan(f64);
 
 // NOT `Additive` and NOT `Scalable`: a difference or a negative factor leaves
@@ -145,7 +145,7 @@ impl CentsSpan {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromFrequencyRatioError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FrequencyRatio(f64);
 
 // Deliberately absent, and the omissions are load-bearing:

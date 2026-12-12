@@ -16,7 +16,7 @@ use quote::quote;
 
 /// Writes a unit's impls from its `#[unit(..)]` list: a quantity's `new`, `get`, [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html),
 /// [`Unit`](https://docs.rs/tutti-units/latest/tutti_units/trait.Unit.html) and `Display` and the algebra it names, a count's `ZERO` and saturating sum, or, with
-/// `range(..)`, a range-checked type's constructor and refused-raw error. Every type of this
+/// `range(..)`, a range-checked type's constructor and `RangeChecked` impl. Every type of this
 /// crate is written with it.
 ///
 /// It is written on a tuple struct `Name(Raw)` with one private field and no generics. The
@@ -41,9 +41,10 @@ use quote::quote;
 /// ```text
 /// #[unit(Ordered, Bounded, Affine(Dur), Serde, Atomic)]          // a quantity over f64
 /// #[unit(Counted, Saturating, Atomic)]                           // a count over an integer
-/// #[unit(range(error = Err, what = "..", valid = |raw| expr))]   // a checked raw
-/// #[unit(range(error = Err, min = a, max = b, neutral = n))]     // a checked f64 interval
-/// #[unit(range(error = Err, bits = W))]                          // a checked unsigned integer
+/// #[unit(range(what = "..", valid = |raw| expr))]   // a checked raw
+/// #[unit(range(min = a, max = b))]                  // a checked integer interval
+/// #[unit(range(min = a, max = b, neutral = n))]     // a checked f64 interval
+/// #[unit(range(bits = W))]                          // a checked unsigned integer
 /// ```
 ///
 /// ## A quantity over `f64`
@@ -95,9 +96,11 @@ use quote::quote;
 ///
 /// ## A range-checked type
 ///
-/// `range(error = Err, ..)` writes `new`, `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the
-/// refused-raw error (`Err(pub Raw)`, with its `Display` and `Error` impls, so the calling crate
-/// needs only `tutti-units`), and [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html) over an `f64` raw. No other ability is written
+/// `range(..)` writes `new`, `get`, `TryFrom<Raw>`, `From<Self> for Raw`,
+/// [`RangeChecked`](https://docs.rs/tutti-units/latest/tutti_units/trait.RangeChecked.html) (the raw, the type's name and the range's words) and
+/// [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html) over an `f64` raw. The refused raw is
+/// [`OutOfRange<Self>`](https://docs.rs/tutti-units/latest/tutti_units/struct.OutOfRange.html), one generic error for every range-checked
+/// type: the derive writes no error type, and the calling crate needs only `tutti-units`. No other ability is written
 /// beside it but `Atomic`, which decodes a word through `new`, so a word outside the range reads
 /// `None`, and `Serde`, which writes the raw and reads it back through `TryFrom<Raw>`: a document cannot hold a refused raw, and loading one
 /// fails with the error's text. Test every type at its edges: a raw inside the range
@@ -106,57 +109,79 @@ use quote::quote;
 /// The type derives `Clone`, `Copy`, `Debug` and `PartialEq` beside `Unit`, as the examples show:
 /// `get` takes `self` by value, which needs `Copy`.
 ///
-/// `range(error = Err, what = "..", valid = |raw| expr)` names the error struct, the
-/// range's words and the predicate, a `const` expression over the raw that a NaN or an
-/// infinity must fail. The error derives `Eq` exactly when the raw is a primitive integer,
-/// so a float raw, or a unit raw such as `Db`, can use the derive. The raw is one name:
-/// import a type before naming it here.
+/// `range(what = "..", valid = |raw| expr)` names the range's words (they read after "is not"
+/// in the error) and the predicate, a `const` expression over the raw that a NaN or an
+/// infinity must fail. `OutOfRange<Self>` is `Eq` exactly when the raw is, so a float raw, or a
+/// unit raw such as `Db`, can use the derive. The raw is one name: import a type before naming
+/// it here.
 ///
 /// ```
-/// use tutti_units::Unit;
+/// use tutti_units::{OutOfRange, Unit};
 ///
 /// /// How many voices, `1..=8`.
 /// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-/// #[unit(range(error = VoicesOutOfRange, what = "within 1..=8", valid = |raw| raw >= 1 && raw <= 8))]
+/// #[unit(range(what = "within 1..=8", valid = |raw| raw >= 1 && raw <= 8))]
 /// pub struct Voices(u8);
 ///
 /// fn eq<T: Eq>() {}
-/// eq::<VoicesOutOfRange>();
+/// eq::<OutOfRange<Voices>>();
 /// assert_eq!(Voices::new(3).map(Voices::get), Some(3));
 /// assert_eq!(Voices::new(0), None);
-/// assert_eq!(Voices::try_from(9), Err(VoicesOutOfRange(9)));
+/// assert_eq!(Voices::try_from(9), Err(OutOfRange::<Voices>(9)));
+/// assert_eq!(
+///     Voices::try_from(9).unwrap_err().to_string(),
+///     "Voices: 9 is not within 1..=8"
+/// );
 /// ```
 ///
 /// A unit raw keeps its own algebra, so its error is not `Eq`:
 ///
 /// ```compile_fail
-/// use tutti_units::{Db, Unit};
+/// use tutti_units::{Db, OutOfRange, Unit};
 ///
 /// /// A floor of at least -60 dB.
 /// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-/// #[unit(range(error = NotAFloor, what = "a floor of at least -60 dB", valid = |raw| raw.get() >= -60.0))]
+/// #[unit(range(what = "a floor of at least -60 dB", valid = |raw| raw.get() >= -60.0))]
 /// pub struct Floor(Db);
 ///
 /// fn eq<T: Eq>() {}
-/// eq::<NotAFloor>();
+/// eq::<OutOfRange<Floor>>();
 /// ```
 ///
-/// `range(error = Err, bits = W)` in place of `what` and `valid` is the range `0..=(1 << W) - 1`
-/// of an unsigned integer raw. It adds `pub const MAX` and `pub const fn masked(raw)`, which
-/// keeps the low `W` bits of a raw the wire has just framed, and its error derives `Eq`.
+/// `range(min = a, max = b)` (integer literals, an integer raw) in place of `what` and `valid`
+/// states a closed integer interval once: `new` refuses outside it, and the derive writes
+/// `pub const MIN` and `MAX`, the interval's ends. A bound that is the integer's own end is not
+/// compared, and an interval that is the whole integer is refused.
 ///
 /// ```
 /// use tutti_units::Unit;
 ///
+/// /// A transposition in semitones.
+/// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+/// #[unit(range(min = -12, max = 12))]
+/// pub struct Transpose(i8);
+///
+/// assert_eq!((Transpose::MIN.get(), Transpose::MAX.get()), (-12, 12));
+/// assert_eq!(Transpose::new(13), None);
+/// ```
+///
+/// `range(bits = W)` in place of `what` and `valid` is the range `0..=(1 << W) - 1`
+/// of an unsigned integer raw. It adds `pub const MIN` (zero), `pub const MAX` and
+/// `pub const fn masked(raw)`, which keeps the low `W` bits of a raw the wire has just framed.
+///
+/// ```
+/// use tutti_units::{OutOfRange, Unit};
+///
 /// /// A 5-bit field.
 /// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-/// #[unit(range(error = FiveOutOfRange, bits = 5))]
+/// #[unit(range(bits = 5))]
 /// pub struct Five(u8);
 ///
+/// assert_eq!(Five::MIN.get(), 0);
 /// assert_eq!(Five::MAX.get(), 31);
 /// assert_eq!(Five::new(32), None);
 /// assert_eq!(Five::masked(33).get(), 1);
-/// assert_eq!(Five::try_from(32), Err(FiveOutOfRange(32)));
+/// assert_eq!(Five::try_from(32), Err(OutOfRange::<Five>(32)));
 /// ```
 ///
 /// The raw is unsigned and a width as wide as the integer does not compile:
@@ -166,7 +191,7 @@ use quote::quote;
 ///
 /// /// A field as wide as its integer.
 /// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-/// #[unit(range(error = FooOutOfRange, bits = 8))]
+/// #[unit(range(bits = 8))]
 /// pub struct Foo(u8);
 /// ```
 ///
@@ -177,11 +202,11 @@ use quote::quote;
 ///
 /// /// A signed field.
 /// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-/// #[unit(range(error = SignedOutOfRange, bits = 5))]
+/// #[unit(range(bits = 5))]
 /// pub struct Signed(i8);
 /// ```
 ///
-/// `range(error = Err, min = -1.0, max = 1.0, neutral = 0.0)` (float literals or `f64::MAX`, an
+/// `range(min = -1.0, max = 1.0, neutral = 0.0)` (float literals or `f64::MAX`, an
 /// `f64` raw) in place of `what` and `valid` states a closed interval once: `new` refuses outside
 /// it, and the derive writes `pub const MIN` and `MAX`, a const `clamped` (a NaN is the neutral,
 /// an infinity its nearer end), the [`Unit`](https://docs.rs/tutti-units/latest/tutti_units/trait.Unit.html) impl (`from_raw` is `clamped`), the const `min`, `max`
@@ -195,7 +220,7 @@ use quote::quote;
 ///
 /// /// A tilt, `-1..=1`.
 /// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-/// #[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0))]
+/// #[unit(range(min = -1.0, max = 1.0, neutral = 0.0))]
 /// pub struct Tilt(f64);
 ///
 /// assert_eq!(Tilt::new(2.0), None);

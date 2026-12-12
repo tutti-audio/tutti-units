@@ -4,11 +4,11 @@ use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::{ToTokens, quote};
 use syn::meta::ParseNestedMeta;
 use syn::parse::ParseStream;
-use syn::{Expr, Ident, LitFloat, LitInt, LitStr, Token, Type, spanned::Spanned};
+use syn::{Expr, Ident, Lit, LitInt, LitStr, Token, Type, spanned::Spanned};
 
 use crate::{unit::Target, units_crate};
 
-/// The primitive integers whose error type is `Eq`, with their widths.
+/// The primitive integers, with their widths.
 pub(crate) const INTEGERS: [(&str, u32); 12] = [
     ("u8", 8),
     ("u16", 16),
@@ -40,13 +40,18 @@ enum Range {
         max: Bound,
         neutral: Bound,
     },
+    /// `min = 1, max = 8`: a closed integer interval.
+    Span { min: Bound, max: Bound },
 }
 
-/// A bound written in an attribute: a float literal with its sign, or the path `f64::MAX`.
+/// A bound written in an attribute: a float or integer literal with its sign, or the path
+/// `f64::MAX`.
 #[derive(Clone)]
 struct Bound {
     tokens: TokenStream2,
     value: f64,
+    /// The integer a signed integer literal is, `None` for a float.
+    int: Option<i128>,
     /// How the bound reads in a message: the number, or `f64::MAX` (never its 309 digits).
     words: String,
 }
@@ -68,27 +73,44 @@ impl Bound {
             return Ok(Self {
                 tokens: quote!(f64::MAX),
                 value: f64::MAX,
+                int: None,
                 words: "f64::MAX".to_owned(),
             });
         }
         let negative = input.parse::<Option<Token![-]>>()?;
-        let lit = input.parse::<LitFloat>()?;
-        let magnitude: f64 = lit.base10_parse()?;
-        let (tokens, value) = match negative {
-            Some(minus) => (quote!(#minus #lit), -magnitude),
-            None => (quote!(#lit), magnitude),
-        };
-        Ok(Self {
-            tokens,
-            value,
-            words: value.to_string(),
-        })
+        let lit = input.parse::<Lit>()?;
+        let sign = if negative.is_some() { -1 } else { 1 };
+        match &lit {
+            Lit::Float(float) => {
+                let magnitude: f64 = float.base10_parse()?;
+                let value = f64::from(sign) * magnitude;
+                Ok(Self {
+                    tokens: quote!(#negative #lit),
+                    value,
+                    int: None,
+                    words: value.to_string(),
+                })
+            }
+            Lit::Int(int) => {
+                let magnitude: i128 = int.base10_parse()?;
+                let value = magnitude * i128::from(sign);
+                Ok(Self {
+                    tokens: quote!(#negative #lit),
+                    value: value as f64,
+                    int: Some(value),
+                    words: value.to_string(),
+                })
+            }
+            other => Err(syn::Error::new(
+                other.span(),
+                "a bound is a float or integer literal or the path `f64::MAX`",
+            )),
+        }
     }
 }
 
-/// `range(error = Err, ..)`, read.
+/// `range(..)`, read.
 pub(crate) struct RangeAttr {
-    error: Ident,
     range: Range,
 }
 
@@ -104,10 +126,10 @@ fn closure(input: ParseStream) -> syn::Result<(Ident, Expr)> {
     Ok((raw, input.parse::<Expr>()?))
 }
 
-/// Reads the keys inside `range(..)`: the error's name and one of the three range forms.
+/// Reads the keys inside `range(..)`: one of the four range forms.
 pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr> {
     let span = meta.path.span();
-    let (mut error, mut what, mut valid, mut bits) = (None, None, None, None);
+    let (mut what, mut valid, mut bits) = (None, None, None);
     let (mut min, mut max, mut neutral) = (None, None, None);
     meta.parse_nested_meta(|key| {
         let once = |taken: bool| {
@@ -117,10 +139,7 @@ pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr
                 Ok(())
             }
         };
-        if key.path.is_ident("error") {
-            once(error.is_some())?;
-            error = Some(key.value()?.parse::<Ident>()?);
-        } else if key.path.is_ident("what") {
+        if key.path.is_ident("what") {
             once(what.is_some())?;
             what = Some(key.value()?.parse::<LitStr>()?);
         } else if key.path.is_ident("valid") {
@@ -139,21 +158,20 @@ pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr
             once(neutral.is_some())?;
             neutral = Some(Bound::parse(key.value()?)?);
         } else {
-            return Err(
-                key.error("expected `error`, `what`, `valid`, `bits`, `min`, `max` or `neutral`")
-            );
+            return Err(key.error("expected `what`, `valid`, `bits`, `min`, `max` or `neutral`"));
         }
         Ok(())
     })?;
-    let Some(error) = error else {
-        return Err(refusal(
-            span,
-            ty,
-            "`range(error = Name, ..)` names its error type",
-        ));
-    };
     let range = match (what, valid, bits, min, max, neutral) {
+        (None, None, None, Some(min), Some(max), None) => Range::Span { min, max },
         (None, None, None, Some(min), Some(max), Some(neutral)) => {
+            if [&min, &max, &neutral].iter().any(|b| b.int.is_some()) {
+                return Err(refusal(
+                    span,
+                    ty,
+                    "the bounds of an `f64` interval are float literals",
+                ));
+            }
             if !(min.value <= neutral.value && neutral.value <= max.value) {
                 return Err(refusal(span, ty, "`neutral` lies within `min..=max`"));
             }
@@ -185,11 +203,11 @@ pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr
             return Err(refusal(
                 span,
                 ty,
-                "the literal range is `min`, `max` and `neutral` together, and no other range key",
+                "the literal range is `min` and `max` together (an integer) or `min`, `max` and `neutral` together (an `f64`), and no other range key",
             ));
         }
     };
-    Ok(RangeAttr { error, range })
+    Ok(RangeAttr { range })
 }
 
 /// The primitive a raw type is named by, when it is one identifier.
@@ -202,16 +220,46 @@ pub(crate) fn primitive(raw: &Type) -> Option<String> {
 }
 
 pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStream2> {
-    let Target { ty, raw, vis } = *target;
+    let Target { ty, raw } = *target;
     let name = primitive(raw);
     let integer = name
         .as_deref()
         .and_then(|n| INTEGERS.iter().find(|(int, _)| *int == n));
     let is_f64 = name.as_deref() == Some("f64");
-    let err = &attr.error;
     let (what, binding, valid, width) = match &attr.range {
         Range::Valid { what, raw, valid } => {
             (what.value(), raw.clone(), valid.to_token_stream(), None)
+        }
+        Range::Span { min, max } => {
+            let Some((_, bits)) = integer else {
+                return Err(refusal(
+                    raw,
+                    ty,
+                    "`min` and `max` without `neutral` need an integer raw",
+                ));
+            };
+            let (low, high) = span_bounds(
+                ty,
+                raw,
+                name.as_deref().unwrap_or_default(),
+                *bits,
+                min,
+                max,
+            )?;
+            let lower = low.map(|low| quote!(raw >= #low));
+            let upper = high.map(|high| quote!(raw <= #high));
+            (
+                format!("within {}..={}", min.words, max.words),
+                Ident::new("raw", Span::call_site()),
+                match (lower, upper) {
+                    (Some(lower), Some(upper)) => quote!(#lower && #upper),
+                    (Some(only), None) | (None, Some(only)) => only,
+                    (None, None) => {
+                        return Err(refusal(raw, ty, "its range is the whole integer"));
+                    }
+                },
+                None,
+            )
         }
         Range::Interval { min, max, .. } => {
             if !is_f64 {
@@ -256,9 +304,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
             )
         }
     };
-    let eq = (integer.is_some() || width.is_some()).then(|| quote!(Eq,));
     let new_doc = format!("The value, or `None` unless the raw is {what}. Never clamps.");
-    let err_doc = format!("A raw value that is not {what}.");
     // `raw + 0.0` holds -0.0 as +0.0 and leaves every other float as it is.
     let held = if is_f64 {
         quote!(#binding + 0.0)
@@ -285,6 +331,9 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
             );
 
             impl #ty {
+                /// The smallest value, zero.
+                pub const MIN: Self = Self(0);
+
                 #[doc = #max_doc]
                 pub const MAX: Self = Self(((1 as #raw) << #width) - 1);
 
@@ -303,18 +352,16 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
         Range::Interval { min, max, neutral } => Some(interval(ty, min, max, neutral)),
         _ => None,
     };
+    let span = match &attr.range {
+        Range::Span { min, max } => Some(span_consts(ty, min, max)),
+        _ => None,
+    };
     Ok(quote! {
-        #[doc = #err_doc]
-        #[derive(Clone, Copy, Debug, PartialEq, #eq)]
-        #vis struct #err(pub #raw);
-
-        impl ::core::fmt::Display for #err {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::write!(f, "{:?} is not {}", self.0, #what)
-            }
+        impl #units::RangeChecked for #ty {
+            type Raw = #raw;
+            const NAME: &'static str = ::core::stringify!(#ty);
+            const RANGE: &'static str = #what;
         }
-
-        impl ::core::error::Error for #err {}
 
         impl #ty {
             #[doc = #new_doc]
@@ -337,11 +384,11 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
         }
 
         impl ::core::convert::TryFrom<#raw> for #ty {
-            type Error = #err;
+            type Error = #units::OutOfRange<Self>;
 
             #[inline]
-            fn try_from(raw: #raw) -> ::core::result::Result<Self, #err> {
-                Self::new(raw).ok_or(#err(raw))
+            fn try_from(raw: #raw) -> ::core::result::Result<Self, Self::Error> {
+                Self::new(raw).ok_or(#units::OutOfRange(raw))
             }
         }
 
@@ -354,8 +401,66 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
 
         #quantity
         #bits
+        #span
         #interval
     })
+}
+
+/// The tokens of each bound `raw` is compared with, `None` where the bound is the integer's own
+/// end (a comparison with it is always true, and lints), and the refusals of a bound the
+/// integer cannot hold.
+fn span_bounds(
+    ty: &Ident,
+    raw: &Type,
+    name: &str,
+    bits: u32,
+    min: &Bound,
+    max: &Bound,
+) -> syn::Result<(Option<TokenStream2>, Option<TokenStream2>)> {
+    let (Some(low), Some(high)) = (min.int, max.int) else {
+        return Err(refusal(
+            raw,
+            ty,
+            "the bounds of an integer range are integer literals",
+        ));
+    };
+    let signed = name.starts_with('i');
+    // A `u128` bound past `i128::MAX` is refused, and its upper end is never dropped.
+    let (end_low, end_high) = match (signed, bits) {
+        (true, 128) => (i128::MIN, i128::MAX),
+        (true, bits) => (-(1_i128 << (bits - 1)), (1_i128 << (bits - 1)) - 1),
+        (false, 128) => (0, i128::MAX),
+        (false, bits) => (0, (1_i128 << bits) - 1),
+    };
+    if low > high {
+        return Err(refusal(raw, ty, "`min` is at most `max`"));
+    }
+    if low < end_low || high > end_high {
+        return Err(refusal(
+            raw,
+            ty,
+            "`min` and `max` lie within the raw integer",
+        ));
+    }
+    Ok((
+        (low != end_low).then(|| min.tokens.clone()),
+        (high != end_high || name == "u128").then(|| max.tokens.clone()),
+    ))
+}
+
+/// `MIN` and `MAX` of an integer range.
+fn span_consts(ty: &Ident, min: &Bound, max: &Bound) -> TokenStream2 {
+    let (low, high) = (&min.tokens, &max.tokens);
+    let min_doc = format!("The smallest value, {}.", min.words);
+    let max_doc = format!("The largest value, {}.", max.words);
+    quote! {
+        impl #ty {
+            #[doc = #min_doc]
+            pub const MIN: Self = Self(#low);
+            #[doc = #max_doc]
+            pub const MAX: Self = Self(#high);
+        }
+    }
 }
 
 /// What a closed `f64` interval adds: its ends, the saturating constructor, `Unit`, order,

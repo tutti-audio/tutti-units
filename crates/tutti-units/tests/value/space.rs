@@ -6,7 +6,7 @@ mod distance_range {
     #![cfg(feature = "serde")]
 
     use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-    use tutti_units::{Speed, TryFromSpeedError};
+    use tutti_units::{OutOfRange, Speed};
 
     /// A speed is finite and above zero: zero is refused.
     #[test]
@@ -26,8 +26,8 @@ mod distance_range {
         };
         check_range_contract(&c);
         check_range_serde(&c);
-        assert_eq!(Speed::try_from(0.0), Err(TryFromSpeedError(0.0)));
-        assert!(TryFromSpeedError(-5.0).to_string().contains("-5"));
+        assert_eq!(Speed::try_from(0.0), Err(OutOfRange::<Speed>(0.0)));
+        assert!(OutOfRange::<Speed>(-5.0).to_string().contains("-5"));
     }
 
     /// The speed of sound in air at 20 degrees Celsius is 343 m/s.
@@ -44,7 +44,7 @@ mod metres_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Metres, TryFromMetresError, Unit};
+    use tutti_units::{Metres, OutOfRange, Unit};
 
     /// A distance is within `0..=f64::MAX`: zero is a distance, a negative or non-finite raw is not.
     #[test]
@@ -64,14 +64,14 @@ mod metres_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Metres::try_from(-5.0), Err(TryFromMetresError(-5.0)));
-        assert!(TryFromMetresError(-5.0).to_string().contains("-5"));
+        assert_eq!(Metres::try_from(-5.0), Err(OutOfRange::<Metres>(-5.0)));
+        assert!(OutOfRange::<Metres>(-5.0).to_string().contains("-5"));
         assert!(
-            TryFromMetresError(-5.0)
+            OutOfRange::<Metres>(-5.0)
                 .to_string()
                 .contains("0..=f64::MAX"),
             "{}",
-            TryFromMetresError(-5.0)
+            OutOfRange::<Metres>(-5.0)
         );
     }
 
@@ -119,7 +119,7 @@ mod spatial_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Elevation, TryFromElevationError, Unit};
+    use tutti_units::{Elevation, OutOfRange, Unit};
 
     /// A height is finite and within `-90.0..=90.0`, both poles included.
     #[test]
@@ -140,7 +140,10 @@ mod spatial_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Elevation::try_from(91.0), Err(TryFromElevationError(91.0)));
+        assert_eq!(
+            Elevation::try_from(91.0),
+            Err(OutOfRange::<Elevation>(91.0))
+        );
     }
 
     /// `from_raw` holds the range whatever it is handed: a value past a pole lands on it, an

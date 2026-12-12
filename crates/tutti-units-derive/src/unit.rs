@@ -8,13 +8,11 @@ use crate::abilities::{self, Ability};
 use crate::attr::{self, Spec};
 use crate::range::{self, refusal};
 
-/// The struct a derive is written on: its name, its one private field's type and its
-/// visibility (the error type of a range-checked unit takes it).
+/// The struct a derive is written on: its name and its one private field's type.
 #[derive(Clone, Copy)]
 pub(crate) struct Target<'a> {
     pub(crate) ty: &'a Ident,
     pub(crate) raw: &'a Type,
-    pub(crate) vis: &'a Visibility,
 }
 
 /// The three things a unit is, by its raw and its `range(..)`.
@@ -55,11 +53,7 @@ fn target_of(input: &DeriveInput) -> syn::Result<Target<'_>> {
             "its field is private: a public one lets a refused raw in",
         ));
     }
-    Ok(Target {
-        ty,
-        raw: &field.ty,
-        vis: &input.vis,
-    })
+    Ok(Target { ty, raw: &field.ty })
 }
 
 /// The form of a unit with no range: `f64` is a quantity, a primitive integer a count.

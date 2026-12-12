@@ -10,7 +10,7 @@ struct Tone(f64);
 
 /// A range-checked type that names `Serde`.
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0), Serde)]
+#[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Serde)]
 struct Tilt(f64);
 
 /// Two attributes merge: `Serde` in the second is the same as in the first.

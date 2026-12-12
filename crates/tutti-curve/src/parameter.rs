@@ -23,7 +23,6 @@ use tutti_units::Unit;
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(
-    error = TryFromExponentError,
     what = "a finite exponent above 0",
     valid = |raw| raw.is_finite() && raw > 0.0
 ))]
@@ -44,7 +43,6 @@ pub struct Exponent(f64);
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(
-    error = TryFromCurvatureError,
     what = "a finite curvature within -64..=64",
     valid = |raw| raw.is_finite() && raw >= -64.0 && raw <= 64.0
 ))]

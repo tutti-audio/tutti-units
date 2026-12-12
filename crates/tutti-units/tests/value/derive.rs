@@ -5,16 +5,16 @@ mod bits_range {
     //! over `0..=(1 << width) - 1`, and adds `MAX` and `masked`.
 
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::Unit;
+    use tutti_units::{OutOfRange, Unit};
 
     /// A 7-bit field.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-    #[unit(range(error = SevenOutOfRange, bits = 7))]
+    #[unit(range(bits = 7))]
     pub struct Seven(u8);
 
     /// A 28-bit field.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-    #[unit(range(error = TwentyEightOutOfRange, bits = 28))]
+    #[unit(range(bits = 28))]
     pub struct TwentyEight(u32);
 
     /// The range is the width's bits all clear to all set.
@@ -32,6 +32,7 @@ mod bits_range {
             valid: &[0, 1, 0x0800_0000, 0x0FFF_FFFF],
             invalid: &[0x1000_0000, u32::MAX],
         });
+        assert_eq!(Seven::MIN.get(), 0);
         assert_eq!(Seven::MAX.get(), 127);
         assert_eq!(TwentyEight::MAX.get(), 0x0FFF_FFFF);
     }
@@ -52,8 +53,82 @@ mod bits_range {
         fn is_eq<T: Eq>(_: &T) {}
         let err = Seven::try_from(130).unwrap_err();
         is_eq(&err);
-        assert_eq!(err, SevenOutOfRange(130));
+        assert_eq!(err, OutOfRange::<Seven>(130));
         assert!(err.to_string().contains("130"));
+    }
+}
+
+mod span_range {
+    //! `range(min = a, max = b)` over an integer raw writes the closed interval, its `MIN` and
+    //! `MAX`, and an error that names the type and the range.
+
+    use crate::range_contract::{RangeContract, check_range_contract};
+    use tutti_units::{OutOfRange, RangeChecked, Unit};
+
+    /// A voice count of `1..=8`.
+    #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+    #[unit(range(min = 1, max = 8))]
+    pub struct Voices(u8);
+
+    /// A transposition of `-12..=12` semitones.
+    #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+    #[unit(range(min = -12, max = 12))]
+    pub struct Transpose(i8);
+
+    /// Everything but the top: `0..=254`.
+    #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+    #[unit(range(min = 0, max = 254))]
+    pub struct NotTop(u8);
+
+    /// An unsigned raw whose range starts above zero, and a signed one cut at the bottom only.
+    #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+    #[unit(range(min = -127, max = 127))]
+    pub struct NotBottom(i8);
+
+    #[test]
+    fn a_span_holds_exactly_its_closed_interval() {
+        check_range_contract(&RangeContract {
+            new: Voices::new,
+            get: Voices::get,
+            valid: &[1, 4, 8],
+            invalid: &[0, 9, u8::MAX],
+        });
+        check_range_contract(&RangeContract {
+            new: Transpose::new,
+            get: Transpose::get,
+            valid: &[-12, 0, 12],
+            invalid: &[-13, 13, i8::MIN, i8::MAX],
+        });
+        check_range_contract(&RangeContract {
+            new: NotTop::new,
+            get: NotTop::get,
+            valid: &[0, 254],
+            invalid: &[255],
+        });
+        check_range_contract(&RangeContract {
+            new: NotBottom::new,
+            get: NotBottom::get,
+            valid: &[-127, 127],
+            invalid: &[-128],
+        });
+    }
+
+    #[test]
+    fn a_span_writes_its_ends() {
+        assert_eq!((Voices::MIN.get(), Voices::MAX.get()), (1, 8));
+        assert_eq!((Transpose::MIN.get(), Transpose::MAX.get()), (-12, 12));
+        assert_eq!((NotTop::MIN.get(), NotTop::MAX.get()), (0, 254));
+        assert_eq!((NotBottom::MIN.get(), NotBottom::MAX.get()), (-127, 127));
+    }
+
+    #[test]
+    fn the_error_names_the_type_the_range_and_the_raw() {
+        let err = Transpose::try_from(13).unwrap_err();
+        assert_eq!(err, OutOfRange::<Transpose>(13));
+        assert_eq!(err.to_string(), "Transpose: 13 is not within -12..=12");
+        assert_eq!(format!("{err:?}"), "OutOfRange<Transpose>(13)");
+        assert_eq!(<Transpose as RangeChecked>::NAME, "Transpose");
+        assert_eq!(<Transpose as RangeChecked>::RANGE, "within -12..=12");
     }
 }
 
@@ -62,33 +137,33 @@ mod ranged_derive {
     //! is a constant.
 
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Quantity, Unit};
+    use tutti_units::{OutOfRange, Quantity, Unit};
 
     /// A finite value in `0..=2`.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-    #[unit(range(error = ClosedOutOfRange, what = "finite and within 0..=2", valid = |raw| raw >= 0.0 && raw <= 2.0))]
+    #[unit(range(what = "finite and within 0..=2", valid = |raw| raw >= 0.0 && raw <= 2.0))]
     struct Closed(f64);
 
     /// A count of `1..=8`.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
     #[cfg_attr(feature = "serde", unit(Serde))]
-    #[unit(range(error = CountOutOfRange, what = "within 1..=8", valid = |k| k >= 1 && k <= 8))]
+    #[unit(range(what = "within 1..=8", valid = |k| k >= 1 && k <= 8))]
     struct Count(u8);
 
     /// A tilt in `-1..=1`, neutral `0`.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
     #[cfg_attr(feature = "serde", unit(Serde))]
-    #[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0))]
+    #[unit(range(min = -1.0, max = 1.0, neutral = 0.0))]
     struct Tilt(f64);
 
     /// A level in `0..=4`, neutral `1`.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-    #[unit(range(error = LevelOutOfRange, min = 0.0, max = 4.0, neutral = 1.0))]
+    #[unit(range(min = 0.0, max = 4.0, neutral = 1.0))]
     struct Level(f64);
 
     /// A value from `0` to the largest float, neutral `0`.
     #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-    #[unit(range(error = BigOutOfRange, min = 0.0, max = f64::MAX, neutral = 0.0))]
+    #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0))]
     struct Big(f64);
 
     const TWO: Closed = Closed::new(2.0).unwrap();
@@ -120,10 +195,10 @@ mod ranged_derive {
     /// The refused raw rides in the error, whose text names it and the range.
     #[test]
     fn try_from_carries_the_refused_raw() {
-        assert_eq!(Count::try_from(9), Err(CountOutOfRange(9)));
+        assert_eq!(Count::try_from(9), Err(OutOfRange::<Count>(9)));
         assert_eq!(
-            CountOutOfRange(9).to_string(),
-            "9 is not within 1..=8".to_string()
+            OutOfRange::<Count>(9).to_string(),
+            "Count: 9 is not within 1..=8".to_string()
         );
         assert_eq!(u8::from(Count::new(3).unwrap()), 3);
     }
@@ -152,7 +227,10 @@ mod ranged_derive {
             valid: &[0.0, 1.0, 4.0],
             invalid: &[-0.1, 4.1, f64::NAN, f64::INFINITY, f64::NEG_INFINITY],
         });
-        assert_eq!(LevelOutOfRange(5.0).to_string(), "5.0 is not within 0..=4");
+        assert_eq!(
+            OutOfRange::<Level>(5.0).to_string(),
+            "Level: 5.0 is not within 0..=4"
+        );
     }
 
     /// `from_raw` holds the interval: past an end it lands on the end, an infinity on its nearer
@@ -230,8 +308,8 @@ mod ranged_derive {
         assert_eq!(Big::from_raw(f64::INFINITY), Big::MAX);
         assert_eq!(Big::from_raw(-1.0), Big::MIN);
         assert_eq!(
-            BigOutOfRange(-1.0).to_string(),
-            "-1.0 is not within 0..=f64::MAX"
+            OutOfRange::<Big>(-1.0).to_string(),
+            "Big: -1.0 is not within 0..=f64::MAX"
         );
     }
 
@@ -270,7 +348,7 @@ mod ranged_derive {
         );
         let refused = serde_json::from_str::<Tilt>("1.5").unwrap_err().to_string();
         assert!(
-            refused.contains(&TiltOutOfRange(1.5).to_string()),
+            refused.contains(&OutOfRange::<Tilt>(1.5).to_string()),
             "{refused}"
         );
         assert!(serde_json::from_str::<Tilt>("null").is_err());
@@ -282,7 +360,7 @@ mod ranged_derive {
         );
         let refused = serde_json::from_str::<Count>("9").unwrap_err().to_string();
         assert!(
-            refused.contains(&CountOutOfRange(9).to_string()),
+            refused.contains(&OutOfRange::<Count>(9).to_string()),
             "{refused}"
         );
         assert!(serde_json::from_str::<Count>("0").is_err());

@@ -48,7 +48,7 @@ impl Q {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromResonanceError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Resonance(f64);
 
 impl Resonance {
@@ -88,7 +88,7 @@ impl Drive {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromFeedbackError, min = 0.0, max = 0.99, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = 0.99, neutral = 0.0), Atomic)]
 pub struct Feedback(f64);
 
 impl Feedback {
@@ -142,7 +142,6 @@ impl Feedback {
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(
     range(
-        error = TryFromAllPassCoefficientError,
         min = -0.999_999_999_999_999_9,
         max = 0.999_999_999_999_999_9,
         neutral = 0.0
@@ -176,15 +175,7 @@ pub struct AllPassCoefficient(f64);
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(
-    range(
-        error = TryFromPerTripDecayError,
-        min = 0.0,
-        max = 0.999_999_999_999_999_9,
-        neutral = 0.0
-    ),
-    Atomic
-)]
+#[unit(range(min = 0.0, max = 0.999_999_999_999_999_9, neutral = 0.0), Atomic)]
 pub struct PerTripDecay(f64);
 
 impl PerTripDecay {
@@ -241,7 +232,7 @@ impl CompressionRatio {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromHoldFactorError, min = 1.0, max = 4294967295.0, neutral = 1.0), Atomic)]
+#[unit(range(min = 1.0, max = 4294967295.0, neutral = 1.0), Atomic)]
 pub struct HoldFactor(f64);
 // NOT `Additive`: two holds do not sum into a third.
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
@@ -265,7 +256,7 @@ pub struct HoldFactor(f64);
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromModulationIndexError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct ModulationIndex(f64);
 
 impl ModulationIndex {
@@ -300,7 +291,7 @@ impl ModulationIndex {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromBitDepthError, min = 1.0, max = 32.0, neutral = 8.0), Atomic)]
+#[unit(range(min = 1.0, max = 32.0, neutral = 8.0), Atomic)]
 pub struct BitDepth(f64);
 // NOT `Additive`: two word lengths do not sum into a third; the bits a quantizer
 // keeps are chosen, not accumulated.

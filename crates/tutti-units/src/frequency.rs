@@ -65,7 +65,7 @@ impl Hz {
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromSampleRateError, what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
+#[unit(range(what = "a sample rate: finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct SampleRate(f64);
 
 impl SampleRate {

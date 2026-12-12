@@ -44,7 +44,7 @@ use tutti_units::Unit;
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromPitchClassSetError, bits = 12))]
+#[unit(range(bits = 12))]
 pub struct PitchClassSet(u16);
 
 impl PitchClassSet {

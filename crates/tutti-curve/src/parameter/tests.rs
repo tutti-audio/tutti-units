@@ -18,7 +18,7 @@ fn an_exponent_takes_exactly_the_finite_positive_floats() {
     });
     assert_eq!(
         format!("{:?}", Exponent::try_from(-2.0).unwrap_err()),
-        "TryFromExponentError(-2.0)"
+        "OutOfRange<Exponent>(-2.0)"
     );
 }
 
@@ -32,6 +32,6 @@ fn a_curvature_takes_exactly_the_finite_floats_within_64() {
     });
     assert_eq!(
         format!("{:?}", Curvature::try_from(100.0).unwrap_err()),
-        "TryFromCurvatureError(100.0)"
+        "OutOfRange<Curvature>(100.0)"
     );
 }

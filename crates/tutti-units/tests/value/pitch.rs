@@ -6,7 +6,7 @@ mod modulation_range {
     #![cfg(feature = "serde")]
 
     use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-    use tutti_units::{FrequencyRatio, TryFromFrequencyRatioError};
+    use tutti_units::{FrequencyRatio, OutOfRange};
 
     /// A frequency ratio is finite and above zero: zero is refused, an inharmonic value is not.
     #[test]
@@ -21,9 +21,13 @@ mod modulation_range {
         check_range_serde(&c);
         assert_eq!(
             FrequencyRatio::try_from(0.0),
-            Err(TryFromFrequencyRatioError(0.0))
+            Err(OutOfRange::<FrequencyRatio>(0.0))
         );
-        assert!(TryFromFrequencyRatioError(-5.0).to_string().contains("-5"));
+        assert!(
+            OutOfRange::<FrequencyRatio>(-5.0)
+                .to_string()
+                .contains("-5")
+        );
     }
 }
 
@@ -34,7 +38,7 @@ mod cents_span_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{CentsSpan, TryFromCentsSpanError, Unit};
+    use tutti_units::{CentsSpan, OutOfRange, Unit};
 
     /// A cents span is within `0..=f64::MAX`: NaN, the infinities and every negative are refused.
     #[test]
@@ -50,15 +54,15 @@ mod cents_span_range {
         check_range_serde(&c);
         assert_eq!(
             CentsSpan::try_from(-50.0),
-            Err(TryFromCentsSpanError(-50.0))
+            Err(OutOfRange::<CentsSpan>(-50.0))
         );
-        assert!(TryFromCentsSpanError(-50.0).to_string().contains("-50"));
+        assert!(OutOfRange::<CentsSpan>(-50.0).to_string().contains("-50"));
         assert!(
-            TryFromCentsSpanError(-50.0)
+            OutOfRange::<CentsSpan>(-50.0)
                 .to_string()
                 .contains("0..=f64::MAX"),
             "{}",
-            TryFromCentsSpanError(-50.0)
+            OutOfRange::<CentsSpan>(-50.0)
         );
     }
 

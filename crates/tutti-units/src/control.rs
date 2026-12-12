@@ -90,7 +90,7 @@ impl Velocity {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromBipolarError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Bipolar(f64);
 
 // NOT `Additive` and NOT `Scalable`: a sum or a scaled amount can leave
@@ -126,7 +126,7 @@ impl Bipolar {}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromNormalizedError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Normalized(f64);
 
 impl Normalized {

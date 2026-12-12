@@ -3,9 +3,8 @@
 
 use tutti_curve::{
     Breakpoint, Curvature, Exponent, FadeLaw, FrameProgress, Law, Piece, Trajectory,
-    TryFromCurvatureError, TryFromExponentError,
 };
-use tutti_units::Db;
+use tutti_units::{Db, OutOfRange};
 
 fn assert_send_sync<T: Send + Sync + 'static>() {}
 
@@ -19,8 +18,8 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<Law>();
     assert_send_sync::<Piece>();
     assert_send_sync::<Trajectory<Db>>();
-    assert_send_sync::<TryFromCurvatureError>();
-    assert_send_sync::<TryFromExponentError>();
+    assert_send_sync::<OutOfRange<Curvature>>();
+    assert_send_sync::<OutOfRange<Exponent>>();
 }
 
 fn assert_copy<T: Copy>() {}

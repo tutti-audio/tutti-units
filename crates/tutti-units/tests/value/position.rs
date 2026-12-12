@@ -7,7 +7,7 @@ mod sample_span_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{SampleSpan, TryFromSampleSpanError, Unit};
+    use tutti_units::{OutOfRange, SampleSpan, Unit};
 
     /// A span of frames is within `0..=f64::MAX`: NaN, the infinities and every negative are refused, and a negative zero is held as zero.
     #[test]
@@ -30,15 +30,15 @@ mod sample_span_range {
         check_range_serde(&c);
         assert_eq!(
             SampleSpan::try_from(-50.0),
-            Err(TryFromSampleSpanError(-50.0))
+            Err(OutOfRange::<SampleSpan>(-50.0))
         );
-        assert!(TryFromSampleSpanError(-50.0).to_string().contains("-50"));
+        assert!(OutOfRange::<SampleSpan>(-50.0).to_string().contains("-50"));
         assert!(
-            TryFromSampleSpanError(-50.0)
+            OutOfRange::<SampleSpan>(-50.0)
                 .to_string()
                 .contains("0..=f64::MAX"),
             "{}",
-            TryFromSampleSpanError(-50.0)
+            OutOfRange::<SampleSpan>(-50.0)
         );
     }
 

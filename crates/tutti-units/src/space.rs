@@ -89,7 +89,7 @@ impl From<Azimuth> for Radians {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromElevationError, min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
+#[unit(range(min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
 pub struct Elevation(f64);
 // NOT `Additive`: `Elevation + Elevation` is a position sum with no
 // origin, and it would also bypass the pole clamp. `Elevation::clamped(elevation.get() + arc.get())` is the addition.
@@ -194,7 +194,7 @@ pub struct ArcDegrees(f64);
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromMetresError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct Metres(f64);
 
 // Deliberately absent, and the omissions are load-bearing:
@@ -283,7 +283,7 @@ impl core::ops::Div<Speed> for Metres {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromSpeedError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct Speed(f64);
 
 impl Speed {

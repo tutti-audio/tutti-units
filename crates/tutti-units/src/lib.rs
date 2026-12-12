@@ -100,6 +100,7 @@ mod maths;
 mod phase;
 mod pitch;
 mod position;
+mod range;
 mod real;
 mod space;
 mod stereo;
@@ -108,37 +109,25 @@ mod time;
 mod units;
 
 pub use clock::{At, Frame, Moment, Samples};
-pub use control::{
-    Bipolar, LineRange, Normalized, ParamId, TryFromBipolarError, TryFromNormalizedError, Velocity,
-};
+pub use control::{Bipolar, LineRange, Normalized, ParamId, Velocity};
 pub use counts::{Blocks, Calls, Chunks, ClippedSamples, Losses, Messages, Recoveries, Resyncs};
 pub use effects::{
     AllPassCoefficient, BitDepth, CompressionRatio, Drive, Feedback, HoldFactor, ModulationIndex,
-    PerTripDecay, Q, Resonance, TryFromAllPassCoefficientError, TryFromBitDepthError,
-    TryFromFeedbackError, TryFromHoldFactorError, TryFromModulationIndexError,
-    TryFromPerTripDecayError, TryFromResonanceError,
+    PerTripDecay, Q, Resonance,
 };
-pub use frequency::{Hz, SampleRate, TryFromSampleRateError};
+pub use frequency::{Hz, SampleRate};
 pub use latency::{Latency, Tail};
 pub use level::{Amplitude, Ballistics, Db, Gain, TryFromBallisticsError};
 pub use phase::{Phase, PhaseIncrement, PhaseStep, Radians, RunningPhase};
-pub use pitch::{
-    Cents, CentsSpan, FrequencyRatio, Semitones, TryFromCentsSpanError, TryFromFrequencyRatioError,
-};
-pub use position::{ReadPosition, SamplePosition, SampleSpan, TryFromSampleSpanError};
+pub use pitch::{Cents, CentsSpan, FrequencyRatio, Semitones};
+pub use position::{ReadPosition, SamplePosition, SampleSpan};
+pub use range::{OutOfRange, RangeChecked};
 pub use real::Real;
-pub use space::{
-    ArcDegrees, Azimuth, Direction, Elevation, Metres, Speed, TryFromElevationError,
-    TryFromMetresError, TryFromSpeedError,
-};
-pub use stereo::{
-    Balance, Mix, Pan, Spread, StereoWidth, TryFromBalanceError, TryFromMixError, TryFromPanError,
-    TryFromSpreadError, TryFromStereoWidthError,
-};
+pub use space::{ArcDegrees, Azimuth, Direction, Elevation, Metres, Speed};
+pub use stereo::{Balance, Mix, Pan, Spread, StereoWidth};
 pub use tempo::{
     Beat, BeatDuration, BeatsPerCycle, Bpm, FramesPerBeat, LoopRange, PlaybackRate,
-    TryFromBeatsPerCycleError, TryFromBpmError, TryFromFramesPerBeatError, TryFromLoopRangeError,
-    TryFromPlaybackRateError,
+    TryFromLoopRangeError,
 };
 pub use time::{Seconds, TimecodeFrames};
 pub use tutti_units_derive::Unit;

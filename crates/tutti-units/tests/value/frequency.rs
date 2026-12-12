@@ -6,7 +6,7 @@ mod sample_rate_range {
     #![cfg(feature = "serde")]
 
     use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-    use tutti_units::{SampleRate, TryFromSampleRateError};
+    use tutti_units::{OutOfRange, SampleRate};
 
     /// A rate is finite and above zero, with no audible floor or ceiling: that is
     /// the whole rule, and every consumer that wants a narrower one states it.
@@ -35,8 +35,11 @@ mod sample_rate_range {
         };
         check_range_contract(&c);
         check_range_serde(&c);
-        assert_eq!(SampleRate::try_from(0.0), Err(TryFromSampleRateError(0.0)));
-        assert!(TryFromSampleRateError(-5.0).to_string().contains("-5"));
+        assert_eq!(
+            SampleRate::try_from(0.0),
+            Err(OutOfRange::<SampleRate>(0.0))
+        );
+        assert!(OutOfRange::<SampleRate>(-5.0).to_string().contains("-5"));
     }
 
     /// A whole number of Hertz is a rate unless it is zero.

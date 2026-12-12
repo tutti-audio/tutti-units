@@ -10,18 +10,34 @@ fn ranged_refusal(input: proc_macro2::TokenStream) -> String {
     unit::expand(input).expect_err("refused").to_string()
 }
 
-/// An integer raw's error is `Eq`; an `f64` or a unit raw's is not.
+/// Every raw is range-checked through the one `RangeChecked` impl and refused as an
+/// `OutOfRange` of the type: the derive writes no error type of its own.
 #[test]
-fn a_ranged_error_is_eq_only_for_an_integer_raw() {
-    let eq = |raw: proc_macro2::TokenStream| {
-        ranged_out(quote! {
-            #[unit(range(error = E, what = "small", valid = |raw| raw.get() < 4))]
+fn a_ranged_type_refuses_with_the_generic_out_of_range() {
+    for raw in [
+        quote!(u8),
+        quote!(usize),
+        quote!(i128),
+        quote!(f64),
+        quote!(Db),
+    ] {
+        let out = ranged_out(quote! {
+            #[unit(range(what = "small", valid = |raw| raw.get() < 4))]
             struct S(#raw);
-        })
-        .contains("PartialEq , Eq ,")
-    };
-    assert!(eq(quote!(u8)) && eq(quote!(usize)) && eq(quote!(i128)));
-    assert!(!eq(quote!(f64)) && !eq(quote!(Db)) && !eq(quote!(f32)));
+        });
+        assert!(
+            out.contains("RangeChecked for S")
+                && out.contains("const NAME : & 'static str = :: core :: stringify ! (S)")
+                && out.contains("const RANGE : & 'static str = \"small\"")
+                && out.contains("type Error = :: tutti_units :: OutOfRange < Self >")
+                && out.contains("ok_or (:: tutti_units :: OutOfRange (raw))"),
+            "{out}"
+        );
+        assert!(
+            !out.contains("struct") && !out.contains("Display for"),
+            "{out}"
+        );
+    }
 }
 
 /// `Quantity` is written for an `f64` raw, in the predicate and the interval form.
@@ -29,7 +45,7 @@ fn a_ranged_error_is_eq_only_for_an_integer_raw() {
 fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
     let out = |raw: proc_macro2::TokenStream, flag: proc_macro2::TokenStream| {
         ranged_out(quote! {
-            #[unit(range(error = E, what = "positive", valid = |raw| raw > 0 #flag))]
+            #[unit(range(what = "positive", valid = |raw| raw > 0 #flag))]
             struct S(#raw);
         })
         .contains("Quantity for S")
@@ -37,30 +53,29 @@ fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
     assert!(out(quote!(f64), quote!()));
     assert!(!out(quote!(u8), quote!()) && !out(quote!(Db), quote!()));
     let interval = ranged_out(quote! {
-        #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.5))]
+        #[unit(range(min = 0.0, max = 1.0, neutral = 0.5))]
         struct S(f64);
     });
     assert!(interval.contains("Quantity for S"), "{interval}");
 }
 
-/// The `bits` form adds `MAX` and `masked`, its width assert and an `Eq` error.
+/// The `bits` form adds `MIN`, `MAX` and `masked`, and its width assert.
 #[test]
 fn a_ranged_bits_form_adds_max_masked_and_the_width_assert() {
     let out = ranged_out(quote! {
-        #[unit(range(error = E, bits = 7))]
+        #[unit(range(bits = 7))]
         struct Seven(u8);
     });
     assert!(
-        out.contains("const MAX : Self") && out.contains("fn masked"),
+        out.contains("const MIN : Self = Self (0)")
+            && out.contains("const MAX : Self")
+            && out.contains("fn masked"),
         "{out}"
     );
-    assert!(
-        out.contains("7 < < u8 > :: BITS") && out.contains("Eq"),
-        "{out}"
-    );
+    assert!(out.contains("7 < < u8 > :: BITS"), "{out}");
     assert!(out.contains("within 7 bits"), "{out}");
     let plain = ranged_out(quote! {
-        #[unit(range(error = E, what = "small", valid = |raw| raw < 4))]
+        #[unit(range(what = "small", valid = |raw| raw < 4))]
         struct S(u8);
     });
     assert!(
@@ -74,7 +89,7 @@ fn a_ranged_bits_form_adds_max_masked_and_the_width_assert() {
 #[test]
 fn a_ranged_interval_writes_every_ability() {
     let out = ranged_out(quote! {
-        #[unit(range(error = E, min = -1.0, max = 1.0, neutral = 0.0))]
+        #[unit(range(min = -1.0, max = 1.0, neutral = 0.0))]
         struct S(f64);
     });
     for ability in [
@@ -106,7 +121,7 @@ fn a_ranged_interval_writes_every_ability() {
 fn a_ranged_interval_bound_is_a_literal_or_f64_max() {
     for max in [quote!(f64::MIN), quote!(f32::MAX), quote!(MAX)] {
         let msg = ranged_refusal(quote! {
-            #[unit(range(error = E, min = 0.0, max = #max, neutral = 0.5))]
+            #[unit(range(min = 0.0, max = #max, neutral = 0.5))]
             struct S(f64);
         });
         assert!(
@@ -120,7 +135,7 @@ fn a_ranged_interval_bound_is_a_literal_or_f64_max() {
 #[test]
 fn a_ranged_interval_may_end_at_f64_max() {
     let out = ranged_out(quote! {
-        #[unit(range(error = E, min = 0.0, max = f64::MAX, neutral = 0.0))]
+        #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0))]
         struct S(f64);
     });
     assert!(out.contains("raw <= f64 :: MAX"), "{out}");
@@ -142,7 +157,7 @@ fn a_ranged_f64_raw_is_stored_as_canonical_zero() {
         quote!(what = "w", valid = |raw| raw >= 0.0),
     ] {
         let out = ranged_out(quote! {
-            #[unit(range(error = E, #attr))]
+            #[unit(range(#attr))]
             struct S(f64);
         });
         assert!(out.contains("Some (Self (raw + 0.0))"), "{out}");
@@ -151,7 +166,7 @@ fn a_ranged_f64_raw_is_stored_as_canonical_zero() {
         }
     }
     let int = ranged_out(quote! {
-        #[unit(range(error = E, what = "w", valid = |raw| raw < 4))]
+        #[unit(range(what = "w", valid = |raw| raw < 4))]
         struct S(u8);
     });
     assert!(
@@ -165,7 +180,7 @@ fn a_ranged_f64_raw_is_stored_as_canonical_zero() {
 fn a_ranged_interval_negates_only_when_symmetric() {
     let neg = |min: proc_macro2::TokenStream, max: proc_macro2::TokenStream| {
         ranged_out(quote! {
-            #[unit(range(error = E, min = #min, max = #max, neutral = 0.5))]
+            #[unit(range(min = #min, max = #max, neutral = 0.5))]
             struct S(f64);
         })
         .contains("Neg for S")
@@ -180,7 +195,27 @@ fn a_ranged_interval_negates_only_when_symmetric() {
 #[test]
 fn a_ranged_interval_refuses_a_partial_or_inconsistent_range() {
     for (attr, raw, want) in [
-        (quote!(min = 0.0, max = 1.0), quote!(f64), "together"),
+        (quote!(min = 0.0, max = 1.0), quote!(f64), "integer raw"),
+        (quote!(min = 0, max = 1), quote!(f64), "integer raw"),
+        (
+            quote!(min = 0, max = 1, neutral = 0),
+            quote!(f64),
+            "float literals",
+        ),
+        (quote!(min = 0.5, max = 1.5), quote!(u8), "integer literals"),
+        (quote!(min = 8, max = 1), quote!(u8), "at most"),
+        (
+            quote!(min = -1, max = 1),
+            quote!(u8),
+            "within the raw integer",
+        ),
+        (
+            quote!(min = 0, max = 256),
+            quote!(u8),
+            "within the raw integer",
+        ),
+        (quote!(min = 0, max = 255), quote!(u8), "whole integer"),
+        (quote!(min = 0, max = 1, bits = 3), quote!(u8), "together"),
         (
             quote!(min = 0.0, max = 1.0, neutral = 2.0),
             quote!(f64),
@@ -203,7 +238,7 @@ fn a_ranged_interval_refuses_a_partial_or_inconsistent_range() {
         ),
     ] {
         let msg = ranged_refusal(quote! {
-            #[unit(range(error = E, #attr))]
+            #[unit(range(#attr))]
             struct S(#raw);
         });
         assert!(msg.contains("`S`") && msg.contains(want), "{msg}");
@@ -214,7 +249,7 @@ fn a_ranged_interval_refuses_a_partial_or_inconsistent_range() {
 #[test]
 fn a_ranged_predicate_keeps_its_binding_and_body() {
     let out = ranged_out(quote! {
-        #[unit(range(error = E, what = "ok", valid = |k| k >= 1 && k <= f64 :: MAX as usize, ))]
+        #[unit(range(what = "ok", valid = |k| k >= 1 && k <= f64 :: MAX as usize, ))]
         struct S(usize);
     });
     assert!(
@@ -227,7 +262,7 @@ fn a_ranged_predicate_keeps_its_binding_and_body() {
 /// naming the type.
 #[test]
 fn a_unit_derive_refuses_what_it_cannot_write_naming_the_type() {
-    let ok = quote!(#[unit(range(error = E, what = "w", valid = |raw| raw < 4))]);
+    let ok = quote!(#[unit(range(what = "w", valid = |raw| raw < 4))]);
     let cases = [
         (quote!(#ok enum T { A }), "only a struct"),
         (quote!(#ok union T { a: u8 }), "only a struct"),
@@ -239,63 +274,56 @@ fn a_unit_derive_refuses_what_it_cannot_write_naming_the_type() {
         (quote!(#ok #ok struct T(u8);), "`range(..)` is given once"),
         (
             quote!(
-                #[unit(range(what = "w", valid = |raw| raw < 4))]
-                struct T(u8);
-            ),
-            "names its error",
-        ),
-        (
-            quote!(
-                #[unit(range(error = E, bits = 3, valid = |raw| raw < 4))]
+                #[unit(range(bits = 3, valid = |raw| raw < 4))]
                 struct T(u8);
             ),
             "takes no `what` or `valid`",
         ),
         (
             quote!(
-                #[unit(range(error = E, what = "w"))]
+                #[unit(range(what = "w"))]
                 struct T(u8);
             ),
             "together",
         ),
         (
             quote!(
-                #[unit(range(error = E, bits = 8))]
+                #[unit(range(bits = 8))]
                 struct T(u8);
             ),
             "narrower than its integer",
         ),
         (
             quote!(
-                #[unit(range(error = E, bits = 0))]
+                #[unit(range(bits = 0))]
                 struct T(u8);
             ),
             "at least one bit",
         ),
         (
             quote!(
-                #[unit(range(error = E, bits = 3))]
+                #[unit(range(bits = 3))]
                 struct T(f64);
             ),
             "integer raw",
         ),
         (
             quote!(
-                #[unit(range(error = E, bits = 3))]
+                #[unit(range(bits = 3))]
                 struct T(i16);
             ),
             "unsigned raw",
         ),
         (
             quote!(
-                #[unit(range(error = E, bits = 3, bits = 4))]
+                #[unit(range(bits = 3, bits = 4))]
                 struct T(u8);
             ),
             "once",
         ),
         (
             quote!(
-                #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.5))]
+                #[unit(range(min = 0.0, max = 1.0, neutral = 0.5))]
                 struct T(u8);
             ),
             "`f64` raw",
@@ -415,7 +443,7 @@ fn a_float_serde_refuses_nan_naming_the_type_and_carries_no_cfg() {
 #[test]
 fn a_ranged_serde_reads_through_try_from_and_carries_no_cfg() {
     let out = unit_out(quote! {
-        #[unit(range(error = E, bits = 3), Serde)]
+        #[unit(range(bits = 3), Serde)]
         struct T(u8);
     });
     assert!(!out.contains("cfg"), "{out}");
@@ -496,7 +524,7 @@ fn an_atomic_ability_writes_the_word_of_its_form() {
         "{float}"
     );
     let checked = unit_out(quote! {
-        #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+        #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
         struct R(f64);
     });
     assert!(
@@ -570,7 +598,7 @@ fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
         ),
         (
             quote!(
-                #[unit(Circular, range(error = E, min = 0.0, max = 1.0, neutral = 0.0))]
+                #[unit(Circular, range(min = 0.0, max = 1.0, neutral = 0.0))]
                 struct T(f64);
             ),
             "`Circular` is not written here",
@@ -612,21 +640,21 @@ fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
         ),
         (
             quote!(
-                #[unit(range(error = E, what = "w", valid = |raw| raw > 0), Atomic)]
+                #[unit(range(what = "w", valid = |raw| raw > 0), Atomic)]
                 struct T(u8);
             ),
             "`Atomic` is for",
         ),
         (
             quote!(
-                #[unit(range(error = E, min = 0.0, max = 1.0, neutral = 0.0), Ordered)]
+                #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Ordered)]
                 struct T(f64);
             ),
             "`Ordered` is not written here",
         ),
         (
             quote!(
-                #[unit(range(error = E, bits = 3), range(error = F, bits = 3))]
+                #[unit(range(bits = 3), range(bits = 3))]
                 struct T(u8);
             ),
             "given once",
@@ -646,17 +674,10 @@ fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
         ),
         (
             quote!(
-                #[unit(range(what = "w", valid = |raw| raw < 4))]
+                #[unit(range(flavour = 3))]
                 struct T(u8);
             ),
-            "names its error",
-        ),
-        (
-            quote!(
-                #[unit(range(error = E, flavour = 3))]
-                struct T(u8);
-            ),
-            "expected `error`",
+            "expected `what`",
         ),
     ];
     for (input, reason) in cases {
@@ -670,4 +691,37 @@ fn a_unit_derive_refuses_a_bad_attribute_or_raw_naming_the_type() {
             "{reason}: {msg}"
         );
     }
+}
+
+/// An integer interval writes its ends, and drops a comparison with the integer's own end.
+#[test]
+fn a_ranged_span_writes_its_ends_and_drops_a_trivial_comparison() {
+    let out = ranged_out(quote! {
+        #[unit(range(min = -12, max = 12))]
+        struct S(i8);
+    });
+    for want in [
+        "const MIN : Self = Self (- 12)",
+        "const MAX : Self = Self (12)",
+        "if raw >= - 12 && raw <= 12 {",
+        "const RANGE : & 'static str = \"within -12..=12\"",
+    ] {
+        assert!(out.contains(want), "missing `{want}` in {out}");
+    }
+    let from_zero = ranged_out(quote! {
+        #[unit(range(min = 0, max = 254))]
+        struct S(u8);
+    });
+    assert!(
+        from_zero.contains("if raw <= 254 {") && !from_zero.contains("raw >= 0"),
+        "{from_zero}"
+    );
+    let to_top = ranged_out(quote! {
+        #[unit(range(min = 1, max = 255))]
+        struct S(u8);
+    });
+    assert!(
+        to_top.contains("if raw >= 1 {") && !to_top.contains("raw <= 255"),
+        "{to_top}"
+    );
 }

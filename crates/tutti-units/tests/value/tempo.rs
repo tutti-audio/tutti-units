@@ -6,7 +6,7 @@ mod beats_per_cycle_range {
     #![cfg(feature = "serde")]
 
     use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-    use tutti_units::{BeatsPerCycle, TryFromBeatsPerCycleError};
+    use tutti_units::{BeatsPerCycle, OutOfRange};
 
     /// A cycle's span is finite and above zero beats, so a beat divided by it is
     /// always a cycle position.
@@ -22,9 +22,9 @@ mod beats_per_cycle_range {
         check_range_serde(&c);
         assert_eq!(
             BeatsPerCycle::try_from(0.0),
-            Err(TryFromBeatsPerCycleError(0.0))
+            Err(OutOfRange::<BeatsPerCycle>(0.0))
         );
-        assert!(TryFromBeatsPerCycleError(-2.0).to_string().contains("-2"));
+        assert!(OutOfRange::<BeatsPerCycle>(-2.0).to_string().contains("-2"));
     }
 }
 
@@ -34,7 +34,7 @@ mod bpm_range {
     #![cfg(feature = "serde")]
 
     use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-    use tutti_units::{Bpm, TryFromBpmError};
+    use tutti_units::{Bpm, OutOfRange};
 
     /// A tempo is finite and at least the smallest normal `f64`, with no musical
     /// ceiling: a subnormal is refused.
@@ -56,8 +56,8 @@ mod bpm_range {
         };
         check_range_contract(&c);
         check_range_serde(&c);
-        assert_eq!(Bpm::try_from(0.0), Err(TryFromBpmError(0.0)));
-        assert!(TryFromBpmError(-5.0).to_string().contains("-5"));
+        assert_eq!(Bpm::try_from(0.0), Err(OutOfRange::<Bpm>(0.0)));
+        assert!(OutOfRange::<Bpm>(-5.0).to_string().contains("-5"));
     }
 
     /// The default is in range.
@@ -72,7 +72,7 @@ mod frames_per_beat_range {
     //! agrees with it.
 
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{FramesPerBeat, TryFromFramesPerBeatError};
+    use tutti_units::{FramesPerBeat, OutOfRange};
 
     /// A beat spans a finite count of frames above zero, so a beat span times it
     /// is always a finite count of frames.
@@ -96,7 +96,7 @@ mod frames_per_beat_range {
         crate::range_contract::check_range_serde(&c);
         assert_eq!(
             FramesPerBeat::try_from(0.0),
-            Err(TryFromFramesPerBeatError(0.0))
+            Err(OutOfRange::<FramesPerBeat>(0.0))
         );
     }
 }
@@ -108,7 +108,7 @@ mod playback_rate_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{PlaybackRate, TryFromPlaybackRateError, Unit};
+    use tutti_units::{OutOfRange, PlaybackRate, Unit};
 
     /// A rate is within `0.25..=4.0`, both ends included; NaN, the infinities, zero and negatives are refused.
     #[test]
@@ -133,15 +133,15 @@ mod playback_rate_range {
         check_range_serde(&c);
         assert_eq!(
             PlaybackRate::try_from(8.0),
-            Err(TryFromPlaybackRateError(8.0))
+            Err(OutOfRange::<PlaybackRate>(8.0))
         );
-        assert!(TryFromPlaybackRateError(8.0).to_string().contains("8"));
+        assert!(OutOfRange::<PlaybackRate>(8.0).to_string().contains("8"));
         assert!(
-            TryFromPlaybackRateError(8.0)
+            OutOfRange::<PlaybackRate>(8.0)
                 .to_string()
                 .contains("0.25..=4"),
             "{}",
-            TryFromPlaybackRateError(8.0)
+            OutOfRange::<PlaybackRate>(8.0)
         );
     }
 

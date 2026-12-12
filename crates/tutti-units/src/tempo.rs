@@ -1,6 +1,6 @@
 //! Tempo, beat position, and the rates a clip is read at.
 
-use crate::{At, SampleRate, Seconds, Unit};
+use crate::{At, OutOfRange, SampleRate, Seconds, Unit};
 
 /// A position in beats from the start of the piece.
 ///
@@ -101,7 +101,7 @@ impl From<Beat> for At {
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromBpmError, what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
+#[unit(range(what = "a tempo: finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
 pub struct Bpm(f64);
 
 // NOT `Additive`: the difference of two tempos is not a tempo, and
@@ -308,7 +308,7 @@ impl BeatDuration {
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromFramesPerBeatError, what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FramesPerBeat(f64);
 
 // NOT `Additive` or `Scalable`: a rate between two measures composes only by
@@ -342,7 +342,7 @@ impl FramesPerBeat {
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromBeatsPerCycleError, what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
+#[unit(range(what = "a cycle span: finite and above zero beats", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct BeatsPerCycle(f64);
 
 impl BeatsPerCycle {
@@ -355,10 +355,10 @@ impl BeatsPerCycle {
 }
 
 impl TryFrom<BeatDuration> for BeatsPerCycle {
-    type Error = TryFromBeatsPerCycleError;
+    type Error = OutOfRange<BeatsPerCycle>;
 
     #[inline]
-    fn try_from(span: BeatDuration) -> Result<Self, TryFromBeatsPerCycleError> {
+    fn try_from(span: BeatDuration) -> Result<Self, OutOfRange<BeatsPerCycle>> {
         Self::try_from(span.0)
     }
 }
@@ -387,7 +387,7 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromPlaybackRateError, min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
+#[unit(range(min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
 pub struct PlaybackRate(f64);
 
 // NOT `Additive`: 2× plus 2× is not 4× — rates compose by multiplication.

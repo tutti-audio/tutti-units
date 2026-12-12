@@ -7,7 +7,7 @@ mod balance_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Balance, TryFromBalanceError, Unit};
+    use tutti_units::{Balance, OutOfRange, Unit};
 
     /// A balance is finite and within `-1.0..=1.0`, both ends included.
     #[test]
@@ -28,7 +28,7 @@ mod balance_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Balance::try_from(3.0), Err(TryFromBalanceError(3.0)));
+        assert_eq!(Balance::try_from(3.0), Err(OutOfRange::<Balance>(3.0)));
     }
 
     /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,
@@ -72,7 +72,7 @@ mod pan_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Pan, TryFromPanError, Unit};
+    use tutti_units::{OutOfRange, Pan, Unit};
 
     /// A pan position is finite and within `-1.0..=1.0`, both ends included.
     #[test]
@@ -93,7 +93,7 @@ mod pan_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Pan::try_from(2.0), Err(TryFromPanError(2.0)));
+        assert_eq!(Pan::try_from(2.0), Err(OutOfRange::<Pan>(2.0)));
     }
 
     /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,
@@ -137,7 +137,7 @@ mod spatial_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{StereoWidth, TryFromStereoWidthError, Unit};
+    use tutti_units::{OutOfRange, StereoWidth, Unit};
 
     /// A stereo width is finite and within `0.0..=12.0`, both ends included.
     #[test]
@@ -160,7 +160,7 @@ mod spatial_range {
         check_range_serde(&c);
         assert_eq!(
             StereoWidth::try_from(12.5),
-            Err(TryFromStereoWidthError(12.5))
+            Err(OutOfRange::<StereoWidth>(12.5))
         );
     }
 
@@ -190,7 +190,7 @@ mod zero_to_one_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Mix, Spread, TryFromMixError, TryFromSpreadError, Unit};
+    use tutti_units::{Mix, OutOfRange, Spread, Unit};
 
     /// A spread is finite and within `0.0..=1.0`, both ends included.
     #[test]
@@ -211,7 +211,7 @@ mod zero_to_one_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Spread::try_from(2.0), Err(TryFromSpreadError(2.0)));
+        assert_eq!(Spread::try_from(2.0), Err(OutOfRange::<Spread>(2.0)));
     }
 
     /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,
@@ -259,7 +259,7 @@ mod zero_to_one_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Mix::try_from(1.5), Err(TryFromMixError(1.5)));
+        assert_eq!(Mix::try_from(1.5), Err(OutOfRange::<Mix>(1.5)));
         assert_eq!(Mix::new(0.0), Some(Mix::DRY));
         assert_eq!(Mix::new(1.0), Some(Mix::WET));
     }

@@ -28,7 +28,7 @@ mod normalized_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Normalized, Samples, TryFromNormalizedError, Unit};
+    use tutti_units::{Normalized, OutOfRange, Samples, Unit};
 
     /// A normalized value is within `0..=1`, both ends included.
     #[test]
@@ -50,12 +50,15 @@ mod normalized_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Normalized::try_from(2.0), Err(TryFromNormalizedError(2.0)));
-        assert!(TryFromNormalizedError(2.0).to_string().contains("2"));
+        assert_eq!(
+            Normalized::try_from(2.0),
+            Err(OutOfRange::<Normalized>(2.0))
+        );
+        assert!(OutOfRange::<Normalized>(2.0).to_string().contains("2"));
         assert!(
-            TryFromNormalizedError(2.0).to_string().contains("0..=1"),
+            OutOfRange::<Normalized>(2.0).to_string().contains("0..=1"),
             "{}",
-            TryFromNormalizedError(2.0)
+            OutOfRange::<Normalized>(2.0)
         );
     }
 

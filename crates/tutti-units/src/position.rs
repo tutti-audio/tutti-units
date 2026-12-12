@@ -32,7 +32,7 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromSampleSpanError, min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct SampleSpan(f64);
 
 // NOT `Sub`, `Neg`, `Mul<f64>`, `Div<f64>`: each can leave the range. The

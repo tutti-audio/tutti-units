@@ -110,7 +110,7 @@ pub use bars::{BarCount, BarNumber};
 pub use harmony::{Chord, Key, Mode, Scale};
 pub use meter::{BarPosition, MeterChange, MeterMap, TimeSignature, TryFromMeterMapError};
 pub use pitch::{Note, PitchClass};
-pub use pitch_set::{PitchClassSet, PitchClassSetIter, TryFromPitchClassSetError};
+pub use pitch_set::{PitchClassSet, PitchClassSetIter};
 pub use rhythm::{
     BeatsPerBar, NoteDuration, NoteModifier, NoteValue, TryFromBeatsPerBarError,
     TryFromNoteValueError,
@@ -119,7 +119,6 @@ pub use rhythm::{
 pub use timecode::TryFromSmpteTimecodeError;
 pub use timecode::{
     SmpteFrameRate, SmpteTimecode, TimecodeHours, TimecodeMinutes, TimecodeSeconds,
-    TryFromTimecodeHoursError, TryFromTimecodeMinutesError, TryFromTimecodeSecondsError,
 };
 
 #[cfg(doctest)]

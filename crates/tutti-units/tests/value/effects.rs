@@ -7,7 +7,7 @@ mod modulation_index_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{ModulationIndex, TryFromModulationIndexError, Unit};
+    use tutti_units::{ModulationIndex, OutOfRange, Unit};
 
     /// A modulation index is within `0..=f64::MAX`: zero is an index, a negative is not.
     #[test]
@@ -29,15 +29,19 @@ mod modulation_index_range {
         check_range_serde(&c);
         assert_eq!(
             ModulationIndex::try_from(-5.0),
-            Err(TryFromModulationIndexError(-5.0))
+            Err(OutOfRange::<ModulationIndex>(-5.0))
         );
-        assert!(TryFromModulationIndexError(-5.0).to_string().contains("-5"));
         assert!(
-            TryFromModulationIndexError(-5.0)
+            OutOfRange::<ModulationIndex>(-5.0)
+                .to_string()
+                .contains("-5")
+        );
+        assert!(
+            OutOfRange::<ModulationIndex>(-5.0)
                 .to_string()
                 .contains("0..=f64::MAX"),
             "{}",
-            TryFromModulationIndexError(-5.0)
+            OutOfRange::<ModulationIndex>(-5.0)
         );
     }
 
@@ -94,7 +98,7 @@ mod hold_factor_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{HoldFactor, TryFromHoldFactorError, Unit};
+    use tutti_units::{HoldFactor, OutOfRange, Unit};
 
     /// A hold factor is finite and within `1.0..=4294967295.0`, both ends included.
     #[test]
@@ -118,7 +122,7 @@ mod hold_factor_range {
         check_range_serde(&c);
         assert_eq!(
             HoldFactor::try_from(-4.0),
-            Err(TryFromHoldFactorError(-4.0))
+            Err(OutOfRange::<HoldFactor>(-4.0))
         );
     }
 
@@ -165,7 +169,7 @@ mod bit_depth_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{BitDepth, TryFromBitDepthError, Unit};
+    use tutti_units::{BitDepth, OutOfRange, Unit};
 
     /// A bit depth is finite and within `1.0..=32.0`, both ends included.
     #[test]
@@ -187,7 +191,7 @@ mod bit_depth_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(BitDepth::try_from(64.0), Err(TryFromBitDepthError(64.0)));
+        assert_eq!(BitDepth::try_from(64.0), Err(OutOfRange::<BitDepth>(64.0)));
     }
 
     /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,
@@ -224,7 +228,7 @@ mod zero_to_one_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{Feedback, Resonance, TryFromFeedbackError, TryFromResonanceError, Unit};
+    use tutti_units::{Feedback, OutOfRange, Resonance, Unit};
 
     /// A resonance is finite and within `0.0..=1.0`, the self-oscillation threshold included.
     #[test]
@@ -245,8 +249,11 @@ mod zero_to_one_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Resonance::try_from(1.5), Err(TryFromResonanceError(1.5)));
-        assert_eq!(Resonance::try_from(-0.5), Err(TryFromResonanceError(-0.5)));
+        assert_eq!(Resonance::try_from(1.5), Err(OutOfRange::<Resonance>(1.5)));
+        assert_eq!(
+            Resonance::try_from(-0.5),
+            Err(OutOfRange::<Resonance>(-0.5))
+        );
         assert_eq!(Resonance::new(1.0), Some(Resonance::SELF_OSCILLATION));
     }
 
@@ -291,7 +298,7 @@ mod zero_to_one_range {
         check_range_contract(&c);
         #[cfg(feature = "serde")]
         check_range_serde(&c);
-        assert_eq!(Feedback::try_from(1.0), Err(TryFromFeedbackError(1.0)));
+        assert_eq!(Feedback::try_from(1.0), Err(OutOfRange::<Feedback>(1.0)));
         assert_eq!(Feedback::new(0.99), Some(Feedback::MAX_STABLE));
     }
 
@@ -322,10 +329,7 @@ mod all_pass_decay_range {
     #[cfg(feature = "serde")]
     use crate::range_contract::check_range_serde;
     use crate::range_contract::{RangeContract, check_range_contract};
-    use tutti_units::{
-        AllPassCoefficient, PerTripDecay, TryFromAllPassCoefficientError, TryFromPerTripDecayError,
-        Unit,
-    };
+    use tutti_units::{AllPassCoefficient, OutOfRange, PerTripDecay, Unit};
 
     const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
 
@@ -351,7 +355,7 @@ mod all_pass_decay_range {
         check_range_serde(&c);
         assert_eq!(
             AllPassCoefficient::try_from(1.0),
-            Err(TryFromAllPassCoefficientError(1.0))
+            Err(OutOfRange::<AllPassCoefficient>(1.0))
         );
     }
 
@@ -398,7 +402,7 @@ mod all_pass_decay_range {
         check_range_serde(&c);
         assert_eq!(
             PerTripDecay::try_from(1.0),
-            Err(TryFromPerTripDecayError(1.0))
+            Err(OutOfRange::<PerTripDecay>(1.0))
         );
     }
 

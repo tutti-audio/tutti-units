@@ -4,7 +4,7 @@
 [![docs.rs](https://docs.rs/tutti-units-derive/badge.svg)](https://docs.rs/tutti-units-derive)
 [![license](https://img.shields.io/crates/l/tutti-units-derive.svg)](#license)
 
-`#[derive(Unit)]` for a unit of measure: a one-field tuple struct whose `#[unit(..)]` lists the algebra it has and nothing more. An `f64` quantity gets `new`, `get`, `Quantity`, `Unit` and `Display`, and each ability it names (`Ordered`, `Bounded`, `Additive`, `Signed`, `Scalable`, `Ratio`, `Modular`, `Affine(Dur)`, `Default`, `Serde`, `Atomic`; several `#[unit(..)]` attributes merge, so `#[cfg_attr(feature = "serde", unit(Serde))]` gates one). An integer count gets `Display` and `Counted`, `Saturating` and `Atomic` where it lists them. With `range(..)` it is a range-checked value type instead: `new` refuses a raw it cannot hold instead of clamping, and the derive writes `get`, `TryFrom<Raw>`, `From<Self> for Raw` and the error type that carries the refused raw. For a closed `f64` interval it also writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
+`#[derive(Unit)]` for a unit of measure: a one-field tuple struct whose `#[unit(..)]` lists the algebra it has and nothing more. An `f64` quantity gets `new`, `get`, `Quantity`, `Unit` and `Display`, and each ability it names (`Ordered`, `Bounded`, `Additive`, `Signed`, `Scalable`, `Ratio`, `Modular`, `Affine(Dur)`, `Default`, `Serde`, `Atomic`; several `#[unit(..)]` attributes merge, so `#[cfg_attr(feature = "serde", unit(Serde))]` gates one). An integer count gets `Display` and `Counted`, `Saturating` and `Atomic` where it lists them. With `range(..)` it is a range-checked value type instead: `new` refuses a raw it cannot hold instead of clamping, and the derive writes `get`, `TryFrom<Raw>`, `From<Self> for Raw` and `RangeChecked`, which names the raw and the range for `tutti_units::OutOfRange<Self>`, the one error that carries the refused raw. An integer range (`min = 1, max = 8`, or `bits = W`) also writes `MIN` and `MAX`. For a closed `f64` interval it writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
 
 `#[derive(Stepped)]` for a fieldless enum that is a switch or a mode: its steps are its variants in declaration order, whatever their discriminants, and decoding an index past the end gives the last variant, so reading it on the audio thread cannot fail.
 
@@ -13,15 +13,15 @@ Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports `Uni
 ## Example
 
 ```rust
-use tutti_units::Unit;
+use tutti_units::{OutOfRange, Unit};
 
 /// A tilt, `-1..=1`.
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[unit(range(error = TiltOutOfRange, min = -1.0, max = 1.0, neutral = 0.0))]
+#[unit(range(min = -1.0, max = 1.0, neutral = 0.0))]
 pub struct Tilt(f64);
 
 assert_eq!(Tilt::new(2.0), None); // refused, never clamped
-assert_eq!(Tilt::try_from(2.0), Err(TiltOutOfRange(2.0)));
+assert_eq!(Tilt::try_from(2.0), Err(OutOfRange::<Tilt>(2.0)));
 assert_eq!(Tilt::new(0.5).unwrap().get(), 0.5);
 // `Unit::from_raw` saturates: a NaN reads the neutral, an infinity the nearer end.
 assert_eq!(Tilt::from_raw(f64::NAN), Tilt::default());

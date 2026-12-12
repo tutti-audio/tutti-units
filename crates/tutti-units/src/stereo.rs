@@ -19,7 +19,7 @@ use crate::{Azimuth, Bipolar};
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromPanError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Pan(f64);
 // NOT `Scalable`: half of a pan position is not a pan position — the
 // same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
@@ -45,7 +45,7 @@ impl Pan {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromBalanceError, min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Balance(f64);
 // NOT `Scalable` / `Additive`: a position on a segment, as `Pan` is; half a
 // balance is not a balance, and two do not sum.
@@ -86,7 +86,7 @@ impl Balance {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromStereoWidthError, min = 0.0, max = 12.0, neutral = 1.0), Atomic)]
+#[unit(range(min = 0.0, max = 12.0, neutral = 1.0), Atomic)]
 pub struct StereoWidth(f64);
 
 impl StereoWidth {
@@ -103,7 +103,7 @@ impl StereoWidth {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromSpreadError, min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Spread(f64);
 
 impl Spread {
@@ -138,7 +138,7 @@ impl Spread {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(error = TryFromMixError, min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
+#[unit(range(min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
 pub struct Mix(f64);
 // NOT `Scalable` / `Additive`: see the type doc. Two blends
 // summing to 1.4 is off the end of the crossfade.
