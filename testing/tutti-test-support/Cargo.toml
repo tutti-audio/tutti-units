@@ -13,5 +13,5 @@ workspace = true
 
 [dependencies]
 # The serde half of the range contract: a value's wire form against its range.
-serde = { version = "1", default-features = false }
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde = { version = "1.0.200", default-features = false }
+serde_json = { version = "1.0.100", features = ["float_roundtrip"] }

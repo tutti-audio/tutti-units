@@ -24,7 +24,7 @@ tutti-units = { version = "0.1.0", path = "../tutti-units" }
 # Pure-Rust `log1p`/`expm1`/`exp`, so a ramp's figures do not depend on the
 # platform's C math library.
 libm = "0.2.15"
-serde = { version = "1", optional = true, default-features = false, features = ["derive", "alloc"] }
+serde = { version = "1.0.200", optional = true, default-features = false, features = ["derive", "alloc"] }
 # The `Error` derive of the crate's error types.
 thiserror = { workspace = true }
 
@@ -32,8 +32,8 @@ thiserror = { workspace = true }
 # The crate docs join a tempo map with a meter map; the two crates do not depend on each other.
 tutti-music = { path = "../tutti-music" }
 tutti-test-support = { path = "../../testing/tutti-test-support" }
-assert_no_alloc = { version = "1", default-features = false }
-serde_json = "1"
+assert_no_alloc = { version = "1.1.2", default-features = false }
+serde_json = "1.0.100"
 criterion = "0.8"
 
 [[bench]]
