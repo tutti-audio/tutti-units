@@ -10,9 +10,7 @@ mod common;
 
 mod analytic;
 mod cells;
-mod from_beats;
 mod no_alloc;
 mod range;
 #[cfg(feature = "serde")]
 mod range_contract;
-mod stepped;

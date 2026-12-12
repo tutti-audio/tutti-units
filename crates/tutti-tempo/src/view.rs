@@ -78,13 +78,6 @@ impl<'a> TempoView<'a> {
         self.map.tempo_at_from(beat, &mut self.hint)
     }
 
-    /// The tempo `seconds` from beat 0 ([`TempoMap::tempo_at_seconds`]).
-    #[must_use]
-    #[inline]
-    pub fn tempo_at_seconds(&mut self, seconds: Seconds) -> Bpm {
-        self.map.tempo_at_seconds_from(seconds, &mut self.hint)
-    }
-
     /// How fast the tempo moves from `from` to `to`, in BPM per second: the
     /// difference of the two tempos over their distance, **held inside the
     /// segment `from` is in**. The span stops where that segment ends, so a
@@ -110,7 +103,7 @@ impl<'a> TempoView<'a> {
     #[inline]
     pub fn tempo_at_frame(&mut self, frame: Frame) -> Bpm {
         let seconds = Seconds::new(frame.get() as f64 / self.rate.get());
-        self.tempo_at_seconds(seconds)
+        self.map.tempo_at_seconds_from(seconds, &mut self.hint)
     }
 
     /// The beat on `frame`.

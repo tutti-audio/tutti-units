@@ -33,10 +33,6 @@ fn step_is_beats_over_rate() {
     for bpm in [60.8, 61.3, 61.9, 133.3] {
         let m = TempoMap::constant(Bpm::new(bpm).unwrap());
         assert_eq!(m.tempo_at(Beat::new(3.0)), Bpm::new(bpm).unwrap());
-        assert_eq!(
-            m.tempo_at_seconds(Seconds::new(1.0)),
-            Bpm::new(bpm).unwrap()
-        );
     }
 }
 
@@ -94,7 +90,7 @@ fn time_ramp_matches_closed_form() {
     );
     assert!((m.seconds_at(Beat::new(4.0)).get() - 1.6).abs() < 1e-15);
     assert!((m.beat_at_seconds(Seconds::new(0.8)).get() - 1.8).abs() < 1e-15);
-    assert!((m.tempo_at_seconds(Seconds::new(0.8)).get() - 150.0).abs() < 1e-12);
+    assert!((m.tempo_at(m.beat_at_seconds(Seconds::new(0.8))).get() - 150.0).abs() < 1e-12);
     assert!((m.tempo_at(Beat::new(1.8)).get() - 150.0).abs() < 1e-12);
     // After the ramp: 180 BPM = 3 beats/s.
     assert!((m.seconds_at(Beat::new(7.0)).get() - (1.6 + 1.0)).abs() < 1e-15);
@@ -125,13 +121,8 @@ fn beat_ramp_matches_closed_form() {
     );
     assert!((m.seconds_at(Beat::new(2.0)).get() - 4.0 * libm::log(1.25)).abs() < 1e-14);
     assert!((m.tempo_at(Beat::new(2.0)).get() - 150.0).abs() < 1e-12);
-    assert!(
-        (m.tempo_at_seconds(Seconds::new(4.0 * libm::log(1.25)))
-            .get()
-            - 150.0)
-            .abs()
-            < 1e-11
-    );
+    let at_time = m.beat_at_seconds(Seconds::new(4.0 * libm::log(1.25)));
+    assert!((m.tempo_at(at_time).get() - 150.0).abs() < 1e-11);
     assert!((m.beat_at_seconds(Seconds::new(t4)).get() - 4.0).abs() < 1e-13);
 }
 
@@ -251,16 +242,19 @@ fn anchors_do_not_drift() {
     );
 }
 
-/// An edit builds a new map: beats before it keep their seconds, beats after it
-/// move, and the old map is untouched. Adding at an existing beat replaces.
+/// An extension builds a new map: beats before it keep their seconds, beats
+/// after it move, and the old map is untouched. A step at or before the last
+/// point's beat is refused with its index.
 #[test]
-fn edit_in_the_past() {
-    let m = TempoMap::new([
-        pt(0.0, 120.0, Transition::Step),
-        pt(16.0, 120.0, Transition::Step),
-    ])
-    .unwrap();
-    let m2 = m.with_point(pt(8.0, 60.0, Transition::Step)).unwrap();
+fn extending_a_map_leaves_the_past_and_the_old_map_alone() {
+    let m = TempoMap::constant(Bpm::new(120.0).unwrap());
+    let m2 = m
+        .with_steps([
+            (Beat::new(8.0), Bpm::new(60.0).unwrap()),
+            (Beat::new(16.0), Bpm::new(120.0).unwrap()),
+        ])
+        .unwrap();
+    assert_eq!(m2.points().len(), 3);
     assert_eq!(
         m.seconds_at(Beat::new(4.0)).get(),
         m2.seconds_at(Beat::new(4.0)).get()
@@ -270,15 +264,11 @@ fn edit_in_the_past() {
     assert_eq!(m.seconds_at(Beat::new(16.0)).get(), 8.0);
     // Beat 20 (was 10 s) is now 12 + 4 beats at 120 (2 s) = 14 s.
     assert_eq!(m2.seconds_at(Beat::new(20.0)).get(), 14.0);
-    // The same beat again replaces the point rather than adding one.
-    let m3 = m2.with_point(pt(8.0, 240.0, Transition::Step)).unwrap();
-    assert_eq!(m3.points().len(), 3);
-    assert_eq!(m3.seconds_at(Beat::new(16.0)).get(), 4.0 + 2.0);
-    assert_eq!(m2.points().len(), 3);
+    assert_eq!(m.points().len(), 1, "the old map is unchanged");
+    assert_eq!(m2.tempo_at(Beat::new(9.0)), Bpm::new(60.0).unwrap());
     assert_eq!(
-        m2.tempo_at(Beat::new(9.0)),
-        Bpm::new(60.0).unwrap(),
-        "the earlier map is unchanged"
+        m2.with_steps([(Beat::new(16.0), Bpm::new(90.0).unwrap())]),
+        Err(TempoError::BadOrder(3))
     );
 }
 
@@ -449,10 +439,6 @@ fn a_first_ramp_extrapolates_at_its_first_tempo() {
         assert_eq!(m.seconds_at(Beat::new(-1.0)).get(), -0.5);
         assert_eq!(m.beat_at_seconds(Seconds::new(-0.5)), Beat::new(-1.0));
         assert_eq!(m.tempo_at(Beat::new(-100.0)), Bpm::new(120.0).unwrap());
-        assert_eq!(
-            m.tempo_at_seconds(Seconds::new(-3.0)),
-            Bpm::new(120.0).unwrap()
-        );
     }
 }
 
@@ -493,32 +479,20 @@ fn a_tempo_at_its_point_is_the_given_tempo_to_the_bit() {
             "tempo_at {:?}",
             p
         );
-        let sec = m.seconds_at(p.beat).get();
-        assert_eq!(
-            m.tempo_at_seconds(Seconds::new(sec)).get().to_bits(),
-            p.tempo.get().to_bits(),
-            "tempo_at_seconds {:?}",
-            p
-        );
     }
 }
 
-/// `-0.0` is beat 0: an edit there replaces the first point.
+/// `-0.0` is beat 0: a first point there is accepted and reads as the origin.
 #[test]
-fn an_edit_at_negative_zero_replaces_the_first_point() {
+fn a_first_point_at_negative_zero_is_the_origin() {
     let m = TempoMap::new([
-        pt(0.0, 120.0, Transition::Step),
+        pt(-0.0, 100.0, Transition::Step),
         pt(8.0, 90.0, Transition::Step),
     ])
     .unwrap();
-    let m2 = m.with_point(pt(-0.0, 100.0, Transition::Step)).unwrap();
-    assert_eq!(m2.points().len(), 2);
-    assert_eq!(m2.tempo_at(Beat::new(0.0)), Bpm::new(100.0).unwrap());
-    assert_eq!(
-        m2.points()[0].beat.get().to_bits(),
-        0.0f64.to_bits(),
-        "stored as +0.0"
-    );
+    assert_eq!(m.points().len(), 2);
+    assert_eq!(m.tempo_at(Beat::new(0.0)), Bpm::new(100.0).unwrap());
+    assert_eq!(m.seconds_at(Beat::new(0.0)).get(), 0.0);
 }
 
 /// `constant_tempo` is the one point's tempo to the bit, and `None` for any
@@ -651,50 +625,21 @@ fn a_view_answers_the_closed_forms_across_a_step_and_a_ramp() {
     assert_eq!(end, Frame::new(((ramp_start + 1.6) * 48_000.0) as u64));
 }
 
-/// A builder writes the same map as its points do, and a ramp it writes always
-/// has a point after it: the last point is a step whatever was called last.
-/// Its beats are still checked, by the map's own rule.
-#[test]
-fn the_builder_writes_the_points_and_never_ends_on_a_ramp() {
-    let built = TempoMap::builder(Bpm::new(120.0).unwrap())
-        .ramp_time_to(Beat::new(4.0), Bpm::new(180.0).unwrap())
-        .ramp_beats_to(Beat::new(8.0), Bpm::new(90.0).unwrap())
-        .build()
-        .unwrap();
-    assert_eq!(
-        built.points(),
-        [
-            TempoPoint::ramp_time(Beat::new(0.0), Bpm::new(120.0).unwrap()),
-            TempoPoint::ramp_beats(Beat::new(4.0), Bpm::new(180.0).unwrap()),
-            TempoPoint::step(Beat::new(8.0), Bpm::new(90.0).unwrap()),
-        ]
-    );
-    assert!(matches!(
-        TempoMap::builder(Bpm::new(120.0).unwrap())
-            .step_to(Beat::new(0.0), Bpm::new(90.0).unwrap())
-            .build(),
-        Err(TempoError::BadOrder(1))
-    ));
-    // The list form still refuses the trailing ramp.
-    assert!(matches!(
-        TempoMap::new([TempoPoint::ramp_time(
-            Beat::new(0.0),
-            Bpm::new(120.0).unwrap()
-        )]),
-        Err(TempoError::RampWithoutEnd)
-    ));
-}
-
 /// 120 -> 180 BPM linear in time over beats 0..4 lasts `2 * 4 / (2 + 3)` = 1.6 s
 /// and ends in a step to 90 at beat 4, in one point. The ramp's tempo against
 /// beats is `60 sqrt(r0^2 + 2 k b)` with `r0` = 2 beats/s and
 /// `k` = (3 - 2) / 1.6 = 0.625 beats/s^2.
 fn ramp_ending_in_a_step() -> TempoMap {
-    TempoMap::builder(Bpm::new(120.0).unwrap())
-        .ramp_time_to(Beat::new(4.0), Bpm::new(180.0).unwrap())
-        .then_step(Bpm::new(90.0).unwrap())
-        .build()
-        .unwrap()
+    TempoMap::new([
+        TempoPoint {
+            transition: Transition::RampTime {
+                end: Some(Bpm::new(180.0).unwrap()),
+            },
+            ..pt(0.0, 120.0, Transition::Step)
+        },
+        pt(4.0, 90.0, Transition::Step),
+    ])
+    .unwrap()
 }
 
 /// **A ramp that ends in a step has no plateau**: the tempo one ulp below the
@@ -709,12 +654,8 @@ fn a_ramp_ending_in_a_step_leaves_no_plateau() {
     assert_eq!(map.tempo_at(Beat::new(4.0)), Bpm::new(90.0).unwrap());
     let mid = map.tempo_at(Beat::new(3.0)).get();
     assert!((mid - 60.0 * 7.75f64.sqrt()).abs() < 1e-9, "{mid}");
-    let in_time = map.tempo_at_seconds(Seconds::new(1.6f64.next_down())).get();
-    assert!((in_time - 180.0).abs() < 1e-6, "{in_time}");
-    assert_eq!(
-        map.tempo_at_seconds(Seconds::new(1.6)),
-        Bpm::new(90.0).unwrap()
-    );
+    let in_time = map.tempo_at(map.beat_at_seconds(Seconds::new(1.6f64.next_down())));
+    assert!((in_time.get() - 180.0).abs() < 1e-6, "{in_time:?}");
     assert_eq!(map.tempo_at(Beat::new(100.0)), Bpm::new(90.0).unwrap());
 }
 
@@ -730,11 +671,16 @@ fn a_step_after_a_ramp_keeps_the_ramps_time() {
     let near = map.seconds_at(Beat::new(4.0f64.next_down())).get();
     assert!((near - 1.6).abs() < 1e-12, "continuous below: {near}");
 
-    let beats = TempoMap::builder(Bpm::new(120.0).unwrap())
-        .ramp_beats_to(Beat::new(4.0), Bpm::new(180.0).unwrap())
-        .then_step(Bpm::new(60.0).unwrap())
-        .build()
-        .unwrap();
+    let beats = TempoMap::new([
+        TempoPoint {
+            transition: Transition::RampBeats {
+                end: Some(Bpm::new(180.0).unwrap()),
+            },
+            ..pt(0.0, 120.0, Transition::Step)
+        },
+        pt(4.0, 60.0, Transition::Step),
+    ])
+    .unwrap();
     let want = 4.0 * libm::log(1.5);
     assert!((beats.seconds_at(Beat::new(4.0)).get() - want).abs() < 1e-12);
     assert_eq!(beats.tempo_at(Beat::new(4.0)), Bpm::new(60.0).unwrap());
@@ -780,30 +726,6 @@ fn a_ramp_end_equal_to_the_next_tempo_folds_away() {
     assert_ne!(kept, plain);
 }
 
-/// **A second `then_step` replaces the departure and keeps the arrival**: the
-/// ramp still ends at 180 (beat 4 is at 1.6 s, the tempo just below it 180) and
-/// the tempo from beat 4 is the last value, 60, not 90.
-#[test]
-fn a_second_then_step_keeps_the_arrival() {
-    let map = TempoMap::builder(Bpm::new(120.0).unwrap())
-        .ramp_time_to(Beat::new(4.0), Bpm::new(180.0).unwrap())
-        .then_step(Bpm::new(90.0).unwrap())
-        .then_step(Bpm::new(60.0).unwrap())
-        .build()
-        .unwrap();
-    assert_eq!(
-        map.points()[0].transition,
-        Transition::RampTime {
-            end: Some(Bpm::new(180.0).unwrap())
-        }
-    );
-    assert_eq!(map.tempo_at(Beat::new(4.0)), Bpm::new(60.0).unwrap());
-    let below = map.tempo_at(Beat::new(4.0f64.next_down())).get();
-    assert!((below - 180.0).abs() < 1e-9, "{below}");
-    assert!((map.seconds_at(Beat::new(4.0)).get() - 1.6).abs() < 1e-12);
-    assert!((map.seconds_at(Beat::new(5.0)).get() - 2.6).abs() < 1e-12);
-}
-
 /// A beat-linear ramp with an end: 120 to 180 over beats 0..4 (`g` = 0.25
 /// beats/s per beat) reads `120 + 15 b` BPM, 165 at beat 3 and 180 just below
 /// beat 4, though the next point's own tempo is 60.
@@ -824,38 +746,6 @@ fn a_beat_ramp_with_an_end_follows_its_own_line() {
     let below = map.tempo_at(Beat::new(4.0f64.next_down())).get();
     assert!((below - 180.0).abs() < 1e-9, "{below}");
     assert_eq!(map.tempo_at(Beat::new(4.0)), Bpm::new(60.0).unwrap());
-}
-
-/// **`then_step` changes only the last segment**: after a step at beat 2 to 90
-/// and a ramp to 180 at beat 6, a `then_step` to 60 leaves every beat at the same
-/// time and every earlier tempo as it was; the ramp still ends at 180 and the
-/// tempo from beat 6 is 60.
-#[test]
-fn then_step_on_a_map_with_earlier_points_changes_only_the_last_segment() {
-    let base = || {
-        TempoMap::builder(Bpm::new(120.0).unwrap())
-            .step_to(Beat::new(2.0), Bpm::new(90.0).unwrap())
-            .ramp_time_to(Beat::new(6.0), Bpm::new(180.0).unwrap())
-    };
-    let (plain, stepped) = (
-        base().build().unwrap(),
-        base().then_step(Bpm::new(60.0).unwrap()).build().unwrap(),
-    );
-    for b in [0.0, 1.0, 2.0, 4.0, 6.0] {
-        assert_eq!(
-            plain.seconds_at(Beat::new(b)),
-            stepped.seconds_at(Beat::new(b)),
-            "beat {b}"
-        );
-    }
-    assert_eq!(stepped.points().len(), 3);
-    assert_eq!(stepped.points()[0], plain.points()[0]);
-    assert_eq!(stepped.tempo_at(Beat::new(1.0)), Bpm::new(120.0).unwrap());
-    assert_eq!(stepped.tempo_at(Beat::new(2.0)), Bpm::new(90.0).unwrap());
-    assert_eq!(stepped.tempo_at(Beat::new(6.0)), Bpm::new(60.0).unwrap());
-    assert_eq!(plain.tempo_at(Beat::new(6.0)), Bpm::new(180.0).unwrap());
-    let below = stepped.tempo_at(Beat::new(6.0f64.next_down())).get();
-    assert!((below - 180.0).abs() < 1e-9, "{below}");
 }
 
 /// **The next point is strictly after the beat**: a point on the beat is the one the beat is

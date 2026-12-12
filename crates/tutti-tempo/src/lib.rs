@@ -6,8 +6,7 @@
 //! ([`Transition::Step`]) or moves to the next one's tempo
 //! ([`Transition::RampTime`], tempo linear in time, or
 //! [`Transition::RampBeats`], tempo linear in beats). Every query is a binary
-//! search (or a hint hit) and a few flops: no allocation, no lock. A
-//! [`TempoMapBuilder`] writes a map point by point and cannot end on a ramp.
+//! search (or a hint hit) and a few flops: no allocation, no lock.
 //!
 //! The map answers the queries that need no rate (beats and seconds). A reader
 //! that walks it frame by frame takes a [`TempoView`] ([`TempoMap::view`]): the
@@ -49,7 +48,6 @@
 
 extern crate alloc;
 
-mod beats;
 mod error;
 mod frame_clock;
 mod grid;
@@ -59,10 +57,10 @@ mod segment;
 mod timeline;
 mod view;
 
-pub use error::{FromBeatsError, TempoError};
+pub use error::TempoError;
 pub use frame_clock::{FrameClock, LoopRange, LoopRangeError, SegmentOrigin};
 pub use grid::{Cell, CellGrid, CellGridError};
-pub use map::{TempoMap, TempoMapBuilder};
+pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};
 pub use timeline::{FRAME_TOLERANCE, TimelineSegment, beats_per_sample, first_frame_at_or_after};
 pub use view::TempoView;

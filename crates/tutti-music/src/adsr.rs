@@ -47,40 +47,6 @@ impl Adsr {
         }
     }
 
-    /// A gated organ envelope: 1 ms attack, no decay, full sustain, 10 ms
-    /// release. The note is at full level for exactly as long as the key is
-    /// held, and the short release only takes the edge off the note-off click.
-    pub fn organ() -> Self {
-        Self::new(
-            Seconds::new(0.001),
-            Seconds::new(0.0),
-            Amplitude::new(1.0),
-            Seconds::new(0.01),
-        )
-    }
-
-    /// A plucked envelope: 1 ms attack, 300 ms decay to **zero** sustain,
-    /// 100 ms release. Zero sustain is what makes the note die on its own.
-    pub fn pluck() -> Self {
-        Self::new(
-            Seconds::new(0.001),
-            Seconds::new(0.3),
-            Amplitude::new(0.0),
-            Seconds::new(0.1),
-        )
-    }
-
-    /// A pad envelope: 500 ms swell, 200 ms decay to 0.8, 1 s release. The long
-    /// release means voices keep ringing well past note-off.
-    pub fn pad() -> Self {
-        Self::new(
-            Seconds::new(0.5),
-            Seconds::new(0.2),
-            Amplitude::new(0.8),
-            Seconds::new(1.0),
-        )
-    }
-
     fn bits(&self) -> [u64; 4] {
         [
             self.attack.get().to_bits(),
@@ -141,12 +107,13 @@ mod tests {
         assert_eq!(nan, nan);
     }
 
-    /// The presets and the default keep their stages.
+    /// The default is 10 ms attack, 100 ms decay, 0.7 sustain, 200 ms release.
     #[test]
-    fn presets_hold_their_stages() {
-        assert_eq!(Adsr::organ().sustain, Amplitude::new(1.0));
-        assert_eq!(Adsr::pluck().sustain, Amplitude::new(0.0));
-        assert_eq!(Adsr::pad().release, Seconds::new(1.0));
-        assert_eq!(Adsr::default().release, Seconds::new(0.2));
+    fn the_default_holds_its_stages() {
+        let d = Adsr::default();
+        assert_eq!(d.attack, Seconds::new(0.01));
+        assert_eq!(d.decay, Seconds::new(0.1));
+        assert_eq!(d.sustain, Amplitude::new(0.7));
+        assert_eq!(d.release, Seconds::new(0.2));
     }
 }

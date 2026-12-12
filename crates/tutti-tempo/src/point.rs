@@ -38,8 +38,7 @@ pub enum Transition {
 /// takes no tempo but its own: [`step`](Self::step), [`ramp_time`](Self::ramp_time)
 /// and [`ramp_beats`](Self::ramp_beats) say which transition leaves it. A list
 /// whose last point ramps is refused by the map
-/// ([`TempoError::RampWithoutEnd`](crate::TempoError::RampWithoutEnd)); a
-/// [`TempoMapBuilder`](crate::TempoMapBuilder) cannot write one.
+/// ([`TempoError::RampWithoutEnd`](crate::TempoError::RampWithoutEnd)).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TempoPoint {
     /// Where it starts.

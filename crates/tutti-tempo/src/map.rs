@@ -2,13 +2,12 @@ use crate::error::TempoError;
 use crate::first_frame_at_or_after;
 use crate::point::{TempoPoint, Transition};
 use crate::segment::Seg;
-use alloc::vec;
 use alloc::vec::Vec;
 use tutti_units::{Beat, BeatDuration, Bpm, Frame, SampleRate, Seconds};
 
 /// An immutable tempo map.
 ///
-/// Built on the control side (`new` and `with_point` allocate); every query
+/// Built on the control side (`new` allocates); every query
 /// borrows it and allocates nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TempoMap {
@@ -41,12 +40,6 @@ impl TempoMap {
         Self::new([TempoPoint::step(Beat::new(0.0), tempo)]).expect(
             "a Bpm is at least the smallest normal f64, so one step from beat 0 is representable",
         )
-    }
-
-    /// A [`TempoMapBuilder`] that starts at `first` from beat 0, for a map
-    /// written point by point with no way to end on a ramp.
-    pub fn builder(first: Bpm) -> TempoMapBuilder {
-        TempoMapBuilder::new(first)
     }
 
     /// Build from points sorted by beat. Allocates; control thread only.
@@ -118,94 +111,6 @@ impl TempoMap {
             segs.push(s);
         }
         Ok(Self { pts, segs })
-    }
-
-    /// A new map with `point` added, or replacing the point at its beat. The
-    /// old map is untouched: this is what a control thread publishes.
-    ///
-    /// # Errors
-    ///
-    /// As [`new`](Self::new), for the edited list.
-    pub fn with_point(&self, point: TempoPoint) -> Result<Self, TempoError> {
-        // `-0.0 + 0.0` is `+0.0`: `total_cmp` would otherwise order a negative
-        // zero before the point at beat 0 and insert instead of replace.
-        let point = TempoPoint {
-            beat: Beat::new(point.beat.get() + 0.0),
-            ..point
-        };
-        let mut pts = self.pts.clone();
-        match pts.binary_search_by(|p| p.beat.get().total_cmp(&point.beat.get())) {
-            Ok(i) => pts[i] = point,
-            Err(i) => pts.insert(i, point),
-        }
-        Self::new(pts)
-    }
-
-    /// This map with `tempo` taking over at `beat`: the map up to `beat` as it
-    /// stands, then a step to `tempo`, and nothing after. `Ok(None)` when that
-    /// changes nothing (the map already holds `tempo` from `beat` on, with no
-    /// point after it).
-    ///
-    /// A ramp `beat` lands in is cut there: the ramp is kept up to `beat` (it
-    /// reaches the tempo this map has at `beat`, so every beat before `beat`
-    /// keeps its time), and the tempo steps at that same beat
-    /// ([`TempoMapBuilder::then_step`]): the tempo just below `beat` is the
-    /// ramp's, at `beat` it is `tempo`. A
-    /// `beat` before 0 is treated as the origin, which is what a pre-roll beat
-    /// wants. The old map is untouched.
-    ///
-    /// # Errors
-    ///
-    /// A [`TempoError`] when the result cannot be held (a tempo so small that a
-    /// segment's duration overflows).
-    pub fn stepped_to(&self, beat: Beat, tempo: Bpm) -> Result<Option<Self>, TempoError> {
-        let beat = beat.max(Beat::new(0.0));
-        let points = self.points();
-        if points
-            .last()
-            .is_some_and(|last| last.beat <= beat && last.tempo == tempo)
-        {
-            return Ok(None);
-        }
-        let kept = points.partition_point(|p| p.beat < beat);
-        let Some(first) = points[..kept].first() else {
-            return Ok(Some(Self::constant(tempo)));
-        };
-        let mut builder = Self::builder(first.tempo);
-        for pair in points[..kept].windows(2) {
-            builder = builder.transition_to(pair[0].transition, pair[1].beat, pair[1].tempo);
-        }
-        let last = &points[kept - 1];
-        // A ramp is cut at `beat`: it reaches what the map has there (its own
-        // `end` when a point sits on `beat`), and the tempo steps there.
-        let at_point = points.get(kept).filter(|p| p.beat == beat);
-        builder = match last.transition {
-            Transition::Step => builder.step_to(beat, tempo),
-            Transition::RampTime { end } => builder
-                .transition_to(
-                    Transition::RampTime { end: None },
-                    beat,
-                    self.cut_tempo(end, at_point, beat),
-                )
-                .then_step(tempo),
-            Transition::RampBeats { end } => builder
-                .transition_to(
-                    Transition::RampBeats { end: None },
-                    beat,
-                    self.cut_tempo(end, at_point, beat),
-                )
-                .then_step(tempo),
-        };
-        builder.build().map(Some)
-    }
-
-    /// The tempo a ramp cut at `beat` reaches: its own `end` where a point sits
-    /// on `beat`, else the map's tempo there.
-    fn cut_tempo(&self, end: Option<Bpm>, at_point: Option<&TempoPoint>, beat: Beat) -> Bpm {
-        match (end, at_point) {
-            (Some(end), Some(_)) => end,
-            _ => self.tempo_at(beat),
-        }
     }
 
     /// The points, as built.
@@ -349,12 +254,6 @@ impl TempoMap {
         s.bpm_at_beat(beat - s.beat0)
     }
 
-    /// The tempo `seconds` from beat 0.
-    #[must_use]
-    pub fn tempo_at_seconds(&self, seconds: Seconds) -> Bpm {
-        self.tempo_at_seconds_from(seconds, &mut Cursor::default())
-    }
-
     #[inline]
     pub(crate) fn tempo_at_seconds_from(&self, seconds: Seconds, hint: &mut Cursor) -> Bpm {
         let s = self.by_sec(seconds, hint);
@@ -398,119 +297,5 @@ impl TempoMap {
             return Some(frame);
         }
         next.map(Frame::new)
-    }
-}
-
-/// A tempo map written left to right, where a trailing ramp cannot be written.
-///
-/// It starts with a tempo at beat 0 ([`TempoMap::builder`]). Each call after it
-/// names the next point and how the tempo gets *to* it from the last one: the
-/// point it adds is always a step, so the map's last point never ramps (the
-/// case [`TempoError::RampWithoutEnd`] refuses in a list of points).
-///
-/// ```
-/// use tutti_tempo::{TempoMap, Transition};
-/// use tutti_units::{Beat, Bpm};
-///
-/// let map = TempoMap::builder(Bpm::new(120.0).unwrap())
-///     .ramp_time_to(Beat::new(4.0), Bpm::new(180.0).unwrap())
-///     .step_to(Beat::new(8.0), Bpm::new(90.0).unwrap())
-///     .build()?;
-/// assert_eq!(map.points()[0].transition, Transition::RampTime { end: None });
-/// assert_eq!(map.points().last().unwrap().transition, Transition::Step);
-/// # Ok::<(), tutti_tempo::TempoError>(())
-/// ```
-///
-/// A ramp with no point to ramp to has no spelling:
-///
-/// ```compile_fail,E0599
-/// use tutti_tempo::TempoMap;
-/// use tutti_units::{Beat, Bpm};
-///
-/// let _ = TempoMap::builder(Bpm::new(120.0).unwrap()).ramp_time(Beat::new(4.0));
-/// ```
-#[derive(Clone, Debug)]
-#[must_use]
-pub struct TempoMapBuilder {
-    points: Vec<TempoPoint>,
-}
-
-impl TempoMapBuilder {
-    pub(crate) fn new(first: Bpm) -> Self {
-        Self {
-            points: vec![TempoPoint::step(Beat::new(0.0), first)],
-        }
-    }
-
-    /// Reach `tempo` at `beat` by `transition`: [`step_to`](Self::step_to),
-    /// [`ramp_time_to`](Self::ramp_time_to) or
-    /// [`ramp_beats_to`](Self::ramp_beats_to), chosen by a value.
-    pub fn transition_to(mut self, transition: Transition, beat: Beat, tempo: Bpm) -> Self {
-        if let Some(last) = self.points.last_mut() {
-            last.transition = transition;
-        }
-        self.points.push(TempoPoint::step(beat, tempo));
-        self
-    }
-
-    /// Hold the last tempo until `beat`, then take `tempo` there.
-    pub fn step_to(self, beat: Beat, tempo: Bpm) -> Self {
-        self.transition_to(Transition::Step, beat, tempo)
-    }
-
-    /// Move from the last tempo to `tempo`, reaching it at `beat`, with tempo
-    /// linear in time ([`Transition::RampTime`]).
-    pub fn ramp_time_to(self, beat: Beat, tempo: Bpm) -> Self {
-        self.transition_to(Transition::RampTime { end: None }, beat, tempo)
-    }
-
-    /// Move from the last tempo to `tempo`, reaching it at `beat`, with tempo
-    /// linear in beats ([`Transition::RampBeats`]).
-    pub fn ramp_beats_to(self, beat: Beat, tempo: Bpm) -> Self {
-        self.transition_to(Transition::RampBeats { end: None }, beat, tempo)
-    }
-
-    /// The last point departs with `tempo` at its own beat. When the ramp
-    /// before it has no `end`, that ramp's `end` becomes the last point's
-    /// current tempo (the arrival), so the ramp ends and the tempo steps at one
-    /// beat with no plateau between. When the ramp already has an `end`, only
-    /// the departure is replaced, so a second call keeps the arrival. After a
-    /// step (or on the first point) there is no ramp, and it replaces the last
-    /// point's tempo. Every beat before the last point keeps its time.
-    ///
-    /// ```
-    /// use tutti_tempo::TempoMap;
-    /// use tutti_units::{Beat, Bpm, Seconds};
-    ///
-    /// // 120 to 180 BPM over four beats lasts 1.6 s; the tempo is 90 from there.
-    /// let map = TempoMap::builder(Bpm::new(120.0).unwrap())
-    ///     .ramp_time_to(Beat::new(4.0), Bpm::new(180.0).unwrap())
-    ///     .then_step(Bpm::new(90.0).unwrap())
-    ///     .build()?;
-    /// assert_eq!(map.tempo_at(Beat::new(4.0)), Bpm::new(90.0).unwrap());
-    /// assert!((map.seconds_at(Beat::new(4.0)) - Seconds::new(1.6)).get().abs() < 1e-12);
-    /// # Ok::<(), tutti_tempo::TempoError>(())
-    /// ```
-    pub fn then_step(mut self, tempo: Bpm) -> Self {
-        if let Some(last) = self.points.pop() {
-            if let Some(Transition::RampTime { end } | Transition::RampBeats { end }) =
-                self.points.last_mut().map(|p| &mut p.transition)
-            {
-                end.get_or_insert(last.tempo);
-            }
-            self.points.push(TempoPoint { tempo, ..last });
-        }
-        self
-    }
-
-    /// The map.
-    ///
-    /// # Errors
-    ///
-    /// As [`TempoMap::new`], for what a builder can still get wrong: a beat
-    /// that is not finite or not after the last point's
-    /// ([`TempoError::BadOrder`]), or a segment an `f64` cannot hold.
-    pub fn build(self) -> Result<TempoMap, TempoError> {
-        TempoMap::new(self.points)
     }
 }
