@@ -14,7 +14,7 @@ It builds on [`tutti-units`](https://docs.rs/tutti-units) and holds no audio: us
 use tutti_music::{BarNumber, BeatsPerBar, TimeSignature};
 use tutti_units::Beat;
 
-// In 4/4, beat 8.0 of the timeline opens the third bar.
+// In 4/4, beat 8.0 opens the third bar.
 let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(8.0));
 assert_eq!(pos.bar, BarNumber::new(3));
 assert_eq!(pos.beat_in_bar, BeatsPerBar::new(1).unwrap());

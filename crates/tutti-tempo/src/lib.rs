@@ -65,7 +65,7 @@
 //! # The frame is the source of truth
 //!
 //! The same crate holds the arithmetic between a frame and a beat at one tempo.
-//! A [`TimelineSegment`] is the one conversion between them, and
+//! A [`TempoSegment`] is the one conversion between them, and
 //! [`first_frame_at_or_after`] the one rule for which frame a beat lands on (a
 //! beat within [`FRAME_TOLERANCE`] of a frame is on it). A [`FrameClock`] keeps a
 //! playhead as an integer frame count and derives its beat in closed form, so a
@@ -76,7 +76,7 @@
 //!
 //! A reader that can only follow a constant tempo per stretch of frames takes the
 //! map as [`TempoCell`]s on one fixed frame grid ([`CellGrid`]), cut also at the
-//! frame of every point ([`TempoView::next_change`]). [`TempoView::chord_cell`] is a
+//! frame of every point ([`TempoView::next_change`]). [`TempoView::cell_at`] is a
 //! pure function of the map, the rate, the absolute frame and the grid, so how a caller
 //! splits time into blocks cannot change a cell: the same ramp lands on the same
 //! frames at any buffer size. The crate has no way to derive a grid from a block
@@ -111,7 +111,7 @@ mod grid;
 mod map;
 mod point;
 mod segment;
-mod timeline;
+mod tempo_segment;
 mod view;
 
 pub use error::TempoError;
@@ -119,7 +119,7 @@ pub use frame_clock::{FrameClock, SegmentOrigin};
 pub use grid::{CellGrid, TempoCell, TryFromCellGridError};
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};
-pub use timeline::{FRAME_TOLERANCE, TimelineSegment, first_frame_at_or_after};
+pub use tempo_segment::{FRAME_TOLERANCE, TempoSegment, first_frame_at_or_after};
 pub use view::TempoView;
 
 #[cfg(doctest)]

@@ -1,4 +1,4 @@
-use crate::TimelineSegment;
+use crate::TempoSegment;
 use tutti_units::{Beat, Bpm, Frame, SampleRate};
 
 /// The length in frames of a [`TempoCell`]: how often a ramp's tempo is re-seated.
@@ -77,6 +77,6 @@ impl TempoCell {
     /// `start..=end`; outside it the line continues.
     #[must_use]
     pub fn beat_at(&self, frame: Frame, rate: SampleRate) -> Beat {
-        TimelineSegment::new(self.start, self.beat, self.tempo, rate).beat_at(frame)
+        TempoSegment::new(self.start, self.beat, self.tempo, rate).beat_at(frame)
     }
 }

@@ -1,8 +1,8 @@
-//! Tempo, timeline position, and the rates a clip is read at.
+//! Tempo, beat position, and the rates a clip is read at.
 
 use crate::{At, SampleRate, Seconds, Unit};
 
-/// A position on the musical timeline, in beats.
+/// A position in beats from the start of the piece.
 ///
 /// A *position*, not a duration — beat 4.0 is where the fifth beat starts,
 /// not "four beats long". Distinct from [`Bpm`], which is a rate.
@@ -222,7 +222,7 @@ impl core::fmt::Display for Bpm {
     }
 }
 
-/// A span on the timeline, measured in beats.
+/// A span of beats on the beat axis.
 ///
 /// Distinct from [`Beat`]: subtracting one position from another
 /// yields a duration, not a position. `f64`-backed to match beat-position
@@ -401,7 +401,7 @@ impl PlaybackRate {
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `Beat + Beat`: adding two timeline positions has no meaning.
+/// - `Beat + Beat`: adding two beat positions has no meaning.
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::Beat;
@@ -489,7 +489,7 @@ impl PlaybackRate {
 #[cfg(doctest)]
 struct OmittedTempoOperators;
 
-/// A loop region on the timeline: `start..end`, guaranteed finite, non-empty
+/// A loop region of beats: `start..end`, guaranteed finite, non-empty
 /// and correctly ordered.
 ///
 /// It is the region of beats a playhead wraps at; the range a control value is held to, which

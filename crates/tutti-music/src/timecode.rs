@@ -91,7 +91,7 @@ impl SmpteFrameRate {
 
     /// The rate as an exact fraction of frames over seconds, `(num, den)`:
     /// `24/1`, `24000/1001`, `30000/1001` for both 29.97 rates, and so on. The
-    /// 1001 rates are not a binary float, so arithmetic over a long timeline and
+    /// 1001 rates are not a binary float, so arithmetic over a long span of time and
     /// integer frame arithmetic at a position in samples use this fraction.
     #[must_use]
     pub const fn ratio(self) -> (u64, u64) {

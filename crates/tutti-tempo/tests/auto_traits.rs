@@ -2,8 +2,8 @@
 //! and a view is held for a block on it. A type that stops being one fails to compile here.
 
 use tutti_tempo::{
-    CellGrid, FrameClock, SegmentOrigin, TempoCell, TempoError, TempoMap, TempoPoint, TempoView,
-    TimelineSegment, Transition, TryFromCellGridError,
+    CellGrid, FrameClock, SegmentOrigin, TempoCell, TempoError, TempoMap, TempoPoint, TempoSegment,
+    TempoView, Transition, TryFromCellGridError,
 };
 
 fn assert_send_sync<T: Send + Sync>() {}
@@ -18,7 +18,7 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<TempoMap>();
     assert_send_sync::<TempoPoint>();
     assert_send_sync::<TempoView<'static>>();
-    assert_send_sync::<TimelineSegment>();
+    assert_send_sync::<TempoSegment>();
     assert_send_sync::<Transition>();
     assert_send_sync::<TryFromCellGridError>();
 }

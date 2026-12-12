@@ -4,7 +4,7 @@
 //! # Why a position type beside `Samples`
 //!
 //! [`Samples`] is a **count**: a latency, a ring length, a block length. A
-//! frame on the timeline is a **position**, and the two have different
+//! frame on a clock is a **position**, and the two have different
 //! algebras, exactly as `Beat` and `BeatDuration` do: a position plus a count
 //! is a position, the distance between two positions is a count, and two
 //! positions do not add. Carrying both as bare integers is how an
@@ -24,7 +24,7 @@
 //!
 //! - `Frame + Samples → Frame` ([`Add`]): advance a position.
 //!   Saturating — the counter cannot overflow in practice, and wrapping a
-//!   timeline position to zero would replay from the top.
+//!   frame position to zero would replay from the top.
 //! - The distance between two frames is [`since`](Frame::since), a *checked*
 //!   subtraction returning `Option<Samples>`: "how long ago" is only a count
 //!   when it is not negative, and the caller has to say what a negative

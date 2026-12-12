@@ -33,7 +33,7 @@ fn cells_seen(
         i += 1;
         let mut f = at;
         while f < block_end {
-            let c = map.view(R).chord_cell(Frame::new(f), grid);
+            let c = map.view(R).cell_at(Frame::new(f), grid);
             if let Some(earlier) = seen.insert(c.start.get(), c) {
                 assert_eq!(earlier, c, "the cell at {} changed between blocks", c.start);
             }
@@ -105,7 +105,7 @@ fn cells_do_not_depend_on_the_block_layout() {
     }
     // Every frame in a cell asks for that cell.
     for f in (0..end).step_by(997) {
-        let c = map.view(R).chord_cell(Frame::new(f), grid);
+        let c = map.view(R).cell_at(Frame::new(f), grid);
         assert_eq!(c, reference[&c.start.get()]);
         assert!(c.start.get() <= f && f < c.end.get());
         assert_eq!(c.start.get() % grid.get(), 0);
@@ -169,13 +169,13 @@ fn a_step_inside_a_grid_cell_cuts_it() {
     ])
     .unwrap();
     let grid = CellGrid::new(512).unwrap();
-    let before = on_frame.view(R).chord_cell(Frame::new(479_744), grid);
+    let before = on_frame.view(R).cell_at(Frame::new(479_744), grid);
     assert_eq!(
         (before.start, before.end),
         (Frame::new(479_744), Frame::new(480_000))
     );
     assert_eq!(before.tempo.get().to_bits(), 60.0f64.to_bits());
-    let after = on_frame.view(R).chord_cell(Frame::new(480_000), grid);
+    let after = on_frame.view(R).cell_at(Frame::new(480_000), grid);
     assert_eq!(
         (after.start, after.end),
         (Frame::new(480_000), Frame::new(480_256))
@@ -195,10 +195,10 @@ fn a_step_inside_a_grid_cell_cuts_it() {
     .unwrap();
     let cut = off.view(R).next_change(Frame::new(479_000)).unwrap();
     assert_eq!(cut, Frame::new(480_001));
-    let before = off.view(R).chord_cell(Frame::new(479_900), grid);
+    let before = off.view(R).cell_at(Frame::new(479_900), grid);
     assert_eq!((before.start, before.end), (Frame::new(479_744), cut));
     assert_eq!(before.tempo.get().to_bits(), 60.0f64.to_bits());
-    let after = off.view(R).chord_cell(cut, grid);
+    let after = off.view(R).cell_at(cut, grid);
     assert_eq!(
         (after.start, after.end),
         (cut, Frame::new(480_256)),
@@ -219,7 +219,7 @@ fn a_step_inside_a_grid_cell_cuts_it() {
     );
     assert!((after.beat.get() - old_line).abs() < 4.0 / R.get());
     // The cell on the grid multiple next to the cut is whole again.
-    let next = off.view(R).chord_cell(Frame::new(480_256), grid);
+    let next = off.view(R).cell_at(Frame::new(480_256), grid);
     assert_eq!(
         (next.start, next.end),
         (Frame::new(480_256), Frame::new(480_768))
@@ -326,7 +326,7 @@ fn chord_error_stays_under_a_fraction_of_a_frame() {
             let grid = CellGrid::new(g).unwrap();
             let mut worst = 0.0f64;
             for f in (0..end).step_by(7) {
-                let c = map.view(R).chord_cell(Frame::new(f), grid);
+                let c = map.view(R).cell_at(Frame::new(f), grid);
                 let want = map.view(R).beat_at_frame(Frame::new(f)).get();
                 let got = c.beat_at(Frame::new(f), R).get();
                 // Beat error to frames, at the local rate.
@@ -351,7 +351,7 @@ fn a_step_cell_has_the_segments_exact_tempo() {
         for i in 0..100_000u64 {
             let c = map
                 .view(R)
-                .chord_cell(Frame::new(i * 128 + i % 97), CellGrid::new(128).unwrap());
+                .cell_at(Frame::new(i * 128 + i % 97), CellGrid::new(128).unwrap());
             assert_eq!(c.tempo.get().to_bits(), bpm.to_bits(), "{bpm} cell {i}");
         }
     }
@@ -364,7 +364,7 @@ fn a_step_cell_has_the_segments_exact_tempo() {
     for f in (0..cut + 20_000).step_by(61) {
         let c = map
             .view(R)
-            .chord_cell(Frame::new(f), CellGrid::new(128).unwrap());
+            .cell_at(Frame::new(f), CellGrid::new(128).unwrap());
         let want = if f < cut { 133.3f64 } else { 97.7 };
         assert_eq!(c.tempo.get().to_bits(), want.to_bits(), "frame {f}");
     }
@@ -388,7 +388,7 @@ fn cells_over_sub_frame_segments_stay_inside_the_map() {
         let mut cells = vec![];
         let mut f = 0;
         while f < frames {
-            let c = map.view(rate).chord_cell(Frame::new(f), grid);
+            let c = map.view(rate).cell_at(Frame::new(f), grid);
             let t = c.tempo.get();
             assert!(
                 t.is_finite() && t >= lo * (1.0 - 1e-9) && t <= hi * (1.0 + 1e-9),

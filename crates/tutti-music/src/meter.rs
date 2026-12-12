@@ -1,6 +1,6 @@
-//! Musical meter: the [`TimeSignature`] value and the [`MeterMap`] timeline.
+//! Musical meter: the [`TimeSignature`] value and the [`MeterMap`] of changes.
 //!
-//! Where [`Beat`] answers "where am I on the timeline", meter answers "what does
+//! Where [`Beat`] answers "where am I in beats", meter answers "what does
 //! that mean musically" — which bar, which beat within it, and whether that beat
 //! is the downbeat. That mapping is pure integer/float math with no audio
 //! dependency, so it lives here as a layer *over* a playhead rather than as
@@ -25,10 +25,10 @@
 //! assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
 //! ```
 //!
-//! # Value and timeline
+//! # Value and map
 //!
 //! [`TimeSignature`] is the value a document stores and a UI edits, and answers
-//! the bar queries for one signature over the whole timeline (bar 1 at beat 0).
+//! the bar queries for one signature over the whole piece (bar 1 at beat 0).
 //! A [`MeterMap`] answers the same queries across changes, taking the position
 //! as an argument and binary-searching on it.
 //!
@@ -135,7 +135,7 @@ pub struct BarPosition {
     pub bar: BarNumber,
     /// Which notated beat within the bar, 1-based — `1..=signature.beats_per_bar()`.
     pub beat_in_bar: BeatsPerBar,
-    /// Timeline position of this bar's downbeat.
+    /// Beat position of this bar's downbeat.
     pub bar_start: Beat,
     /// How far past the current notated beat's onset, in quarter notes.
     ///
@@ -155,7 +155,7 @@ impl BarPosition {
         self.beat_in_bar.get() == 1 && self.fraction.get().abs() < DOWNBEAT_EPSILON
     }
 
-    /// The timeline position of the onset of the notated beat this position
+    /// The beat position of the onset of the notated beat this position
     /// is in.
     #[inline]
     #[must_use]
@@ -272,7 +272,7 @@ fn bar_position_within(
     }
 }
 
-/// A constant meter: this signature over the whole timeline, with bar 1
+/// A constant meter: this signature over the whole piece, with bar 1
 /// starting at beat 0.
 impl TimeSignature {
     /// Returns where `beat` falls in bar/beat terms.
@@ -282,7 +282,7 @@ impl TimeSignature {
         bar_position_within(beat, Beat::new(0.0), BarNumber::FIRST, *self, None)
     }
 
-    /// Returns the timeline position of a bar's downbeat: the inverse of
+    /// Returns the beat position of a bar's downbeat: the inverse of
     /// [`bar_at`](Self::bar_at).
     #[inline]
     #[must_use]
@@ -291,7 +291,7 @@ impl TimeSignature {
     }
 }
 
-/// A change of meter at a point on the timeline.
+/// A change of meter at a beat.
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MeterChange {
@@ -359,7 +359,7 @@ fn display_first(first: Option<Beat>) -> alloc::string::String {
     }
 }
 
-/// A timeline of meter changes.
+/// The meter changes of a piece, keyed by beat.
 ///
 /// # Invariants
 ///
@@ -430,7 +430,7 @@ mod meter_map_serde {
 }
 
 impl MeterMap {
-    /// Creates a map from the changes given in timeline order, or says which invariant
+    /// Creates a map from the changes given in beat order, or says which invariant
     /// above the list breaks. Nothing is repaired: a list that is unsorted, repeats a beat,
     /// holds a non-finite beat or has no change at beat 0 is refused, so the caller decides
     /// what such a list means.
@@ -588,7 +588,7 @@ impl MeterMap {
             .map(|c| c.beat)
     }
 
-    /// Returns the changes in force, in timeline order. Never empty.
+    /// Returns the changes in force, in beat order. Never empty.
     #[inline]
     pub fn changes(&self) -> &[MeterChange] {
         &self.changes
@@ -641,7 +641,7 @@ impl MeterMap {
         )
     }
 
-    /// Returns the timeline position of a bar's downbeat: the inverse of
+    /// Returns the beat position of a bar's downbeat: the inverse of
     /// [`bar_at`](Self::bar_at), for a ruler that iterates bar numbers and asks
     /// where each one goes.
     #[must_use]

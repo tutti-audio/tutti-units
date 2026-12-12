@@ -1,4 +1,4 @@
-//! [`TimelineSegment`]: the one conversion between a frame and a beat, and
+//! [`TempoSegment`]: the one conversion between a frame and a beat, and
 //! [`first_frame_at_or_after`], the one rule for which frame a beat lands on.
 //!
 //! # The frame is the source of truth
@@ -76,7 +76,7 @@ pub const FRAME_TOLERANCE: f64 = 1e-6;
 /// in `0..len`.
 ///
 /// `frames_ahead` is a distance already converted to frames — a
-/// [`TimelineSegment`] does that ([`TimelineSegment::frame_of`]); a reader
+/// [`TempoSegment`] does that ([`TempoSegment::frame_of`]); a reader
 /// holding only a beat span takes [`FramesPerBeat::to_frames`](tutti_units::FramesPerBeat::to_frames). A NaN
 /// distance is frame 0 (Rust's saturating cast), so guard the tempo first.
 ///
@@ -92,7 +92,7 @@ pub fn first_frame_at_or_after(frames_ahead: f64) -> i64 {
     libm::ceil(frames_ahead - FRAME_TOLERANCE) as i64
 }
 
-/// A stretch of the timeline at one tempo: the beat at its first frame, and
+/// A stretch of the beat axis at one tempo: the beat at its first frame, and
 /// the tempo and rate it rolls at.
 ///
 /// Holds the frame→beat conversion ([`beat_at`](Self::beat_at)) and its
@@ -102,18 +102,18 @@ pub fn first_frame_at_or_after(frames_ahead: f64) -> i64 {
 /// Frames are counted on whatever clock the owner keeps (a clock counts frames
 /// rolled since it started); `origin_frame` is where this
 /// segment begins on it. A reader with no clock of its own (a block reading a
-/// timeline) uses the block's first frame as [`Frame::ZERO`].
+/// beat axis) uses the block's first frame as [`Frame::ZERO`].
 ///
 /// ```
 /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
-/// use tutti_tempo::TimelineSegment;
-/// let seg = TimelineSegment::new(Frame::ZERO, Beat::new(0.0), Bpm::new(90.0).unwrap(), SampleRate::new(48_000.0).unwrap());
+/// use tutti_tempo::TempoSegment;
+/// let seg = TempoSegment::new(Frame::ZERO, Beat::new(0.0), Bpm::new(90.0).unwrap(), SampleRate::new(48_000.0).unwrap());
 /// // Exact, not 2.999999999999891: no accumulation.
 /// assert_eq!(seg.beat_at(Frame::new(96_000)), Beat::new(3.0));
 /// assert_eq!(seg.frame_of(Beat::new(3.0)), Some(Frame::new(96_000)));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TimelineSegment {
+pub struct TempoSegment {
     /// The segment's first frame, on its owner's clock.
     pub origin_frame: Frame,
     /// The beat at [`origin_frame`](Self::origin_frame).
@@ -124,7 +124,7 @@ pub struct TimelineSegment {
     pub sample_rate: SampleRate,
 }
 
-impl TimelineSegment {
+impl TempoSegment {
     /// Creates a segment at `origin_beat` from `origin_frame`, at `tempo` and
     /// `sample_rate`.
     #[inline]

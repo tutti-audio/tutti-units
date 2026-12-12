@@ -1,6 +1,6 @@
 //! Lookup cost by map size and shape: `beat_at_frame` from a fresh view,
 //! `beat_at_seconds` through a view's hint, `frame_at_or_after` and
-//! `chord_cell`. Numbers depend on the machine and on what else it is
+//! `cell_at`. Numbers depend on the machine and on what else it is
 //! running; compare runs only on a quiet one.
 
 use std::hint::black_box;
@@ -64,12 +64,12 @@ fn lookup(c: &mut Criterion) {
                     )
                 })
             });
-            group.bench_function(id("chord_cell"), |b| {
+            group.bench_function(id("cell_at"), |b| {
                 b.iter(|| {
                     i += 1;
                     black_box(
                         map.view(RATE)
-                            .chord_cell(Frame::new(i * 977 % total), grid)
+                            .cell_at(Frame::new(i * 977 % total), grid)
                             .tempo
                             .get(),
                     )

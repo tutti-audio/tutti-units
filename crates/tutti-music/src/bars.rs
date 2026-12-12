@@ -1,10 +1,10 @@
-//! [`BarNumber`] and [`BarCount`]: a bar's position on the timeline and a number of bars, an
+//! [`BarNumber`] and [`BarCount`]: a bar's number in the piece and a number of bars, an
 //! affine pair of integer quantities like `Beat` and `BeatDuration`.
 
 use core::fmt;
 use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
-/// A bar's position on the timeline.
+/// A bar's number in the piece.
 ///
 /// **1-based**: bar 1 is the first bar, which is what every display and every musician means.
 /// Bar 0 and below are legal and describe pre-roll: a count-in sits at negative beats.
@@ -34,7 +34,7 @@ pub struct BarNumber(i64);
 pub struct BarCount(i64);
 
 impl BarNumber {
-    /// The first bar of the timeline.
+    /// The first bar of the piece.
     pub const FIRST: Self = Self(1);
 
     /// Wraps a **1-based** bar number. For a 0-based index use

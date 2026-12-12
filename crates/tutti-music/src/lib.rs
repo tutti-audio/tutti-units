@@ -47,7 +47,7 @@
 //!   conversion a MIDI crate writes, not this crate's.
 //! - **Durations**: `NoteDuration`, a note value with a plain, dotted or triplet
 //!   `NoteModifier`, converted to beats.
-//! - **Meter**: `TimeSignature` and the `MeterMap` timeline of changes, each
+//! - **Meter**: `TimeSignature` and the `MeterMap` of changes keyed by beat, each
 //!   turning a `Beat` into a bar and a beat within it, with `BarNumber` and
 //!   `BarCount` for the bars. Pure musical math, so it layers *over* a playhead
 //!   rather than living inside one.

@@ -9,7 +9,7 @@
 //! beat 3 then enters a chunk late, and a MIDI note at beat 1 a frame early.
 //!
 //! A `FrameClock` counts frames and derives its beat in closed form from the
-//! origin of its current [`TimelineSegment`]. The segment restarts, at an
+//! origin of its current [`TempoSegment`]. The segment restarts, at an
 //! integer frame, on a seek, a tempo or rate change and a loop wrap; a
 //! stopped clock simply does not count. So the beat at a frame is the
 //! same `f64` whether the clock got there one frame at a time or a block at a
@@ -28,7 +28,7 @@
 //! assert_eq!(clock.beat(), Beat::new(3.0));
 //! ```
 
-use crate::TimelineSegment;
+use crate::TempoSegment;
 use tutti_units::{Beat, Bpm, LoopRange, SampleRate};
 use tutti_units::{Frame, Samples};
 
@@ -53,14 +53,14 @@ pub struct SegmentOrigin {
     pub sample_rate: SampleRate,
 }
 
-/// A playhead kept as a frame count on a [`TimelineSegment`], with its beat
+/// A playhead kept as a frame count on a [`TempoSegment`], with its beat
 /// derived in closed form.
 ///
 /// See the module docs for why the frame, not the beat, is counted.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FrameClock {
     /// The segment the beat is derived from, on this clock's frame count.
-    segment: TimelineSegment,
+    segment: TempoSegment,
     /// Frames rolled since the clock started, the segment's frame zero
     /// being wherever it started.
     at: Frame,
@@ -76,7 +76,7 @@ impl FrameClock {
     #[must_use]
     pub fn new(beat: Beat, tempo: Bpm, sample_rate: SampleRate) -> Self {
         Self {
-            segment: TimelineSegment::new(Frame::ZERO, beat, tempo, sample_rate),
+            segment: TempoSegment::new(Frame::ZERO, beat, tempo, sample_rate),
             at: Frame::ZERO,
             generation: 0,
         }
@@ -89,7 +89,7 @@ impl FrameClock {
     #[must_use]
     pub fn from_origin(origin: SegmentOrigin, tempo: Bpm) -> Self {
         Self {
-            segment: TimelineSegment::new(Frame::ZERO, origin.beat, tempo, origin.sample_rate),
+            segment: TempoSegment::new(Frame::ZERO, origin.beat, tempo, origin.sample_rate),
             at: origin.frame,
             generation: 0,
         }

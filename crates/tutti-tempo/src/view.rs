@@ -186,7 +186,7 @@ impl<'a> TempoView<'a> {
     /// that shrinks with the square of `grid` (about 0.04 frames for 60 to 240
     /// BPM over 8 beats at 128).
     #[must_use]
-    pub fn chord_cell(&mut self, frame: Frame, grid: CellGrid) -> TempoCell {
+    pub fn cell_at(&mut self, frame: Frame, grid: CellGrid) -> TempoCell {
         let rate = self.rate;
         let (seg, cut, next_cut) = self.map.by_frame(frame, rate, &mut self.hint);
         let on_grid = frame.get() / grid.get() * grid.get();

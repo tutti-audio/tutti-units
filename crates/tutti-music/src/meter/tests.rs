@@ -348,7 +348,7 @@ fn map_bar_start_inverts_bar_at_across_changes() {
     }
 }
 
-/// A list that is not in timeline order is refused with where it goes wrong, not sorted.
+/// A list that is not in beat order is refused with where it goes wrong, not sorted.
 #[test]
 fn map_refuses_an_unsorted_list() {
     let refused = MeterMap::new([
@@ -405,7 +405,7 @@ fn map_refuses_two_changes_at_one_beat() {
     }
 }
 
-/// A list in timeline order with a change at beat 0 is the map, its changes as given and its bars
+/// A list in beat order with a change at beat 0 is the map, its changes as given and its bars
 /// numbered across them.
 #[test]
 fn map_accepts_a_sorted_list_from_the_origin_and_keeps_it() {

@@ -37,7 +37,7 @@ fn queries_do_not_allocate() {
             acc += view.beat_at_frame(frame).get();
             acc += view.frame_at_or_after(beat).get() as f64;
             acc += view.next_change(frame).map_or(0.0, |f| f.get() as f64);
-            let cell = view.chord_cell(frame, grid);
+            let cell = view.cell_at(frame, grid);
             acc += cell.beat_at(frame, R).get() + cell.tempo.get();
             acc += map.points().len() as f64;
         }
