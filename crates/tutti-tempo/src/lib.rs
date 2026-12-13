@@ -1,22 +1,22 @@
-//! A tempo map: where beats fall in time.
+//! A tempo map: converts between beats, seconds and audio frames when the tempo changes.
 //!
-//! A [`TempoMap`] is an immutable value built on the control side from sorted
-//! [`TempoPoint`]s. Each point holds a tempo until the next one
-//! ([`Transition::Step`]) or moves to the next one's tempo
-//! ([`Transition::RampTime`], tempo linear in time, or
-//! [`Transition::RampBeats`], tempo linear in beats). Every query is a binary
-//! search (or a hint hit) and a few flops: no allocation, no lock.
+//! A [`TempoMap`] is a list of [`TempoPoint`]s. At each point the tempo changes to a new value
+//! instantly ([`Transition::Step`]), or glides to the next point's tempo
+//! ([`Transition::RampTime`], tempo changing in proportion to time, or
+//! [`Transition::RampBeats`], tempo changing in proportion to beats). Building a map allocates;
+//! asking it a question does not. A beat is a quarter note, as in `tutti-units`.
 //!
-//! The map answers the queries that need no rate (beats and seconds). A reader
-//! that walks it frame by frame takes a [`TempoView`] ([`TempoMap::view`]): the
-//! map, the sample rate and a lookup hint, with the frame queries.
+//! Converting between beats and seconds needs only the map. Converting to or from frames also
+//! needs a sample rate, so you take a [`TempoView`] from [`TempoMap::view`].
 //!
-//! Time is [`Seconds`](tutti_units::Seconds), an `f64`, so the map's figures
-//! stay exact over hours: a seconds value in this crate is seconds from beat 0.
+//! Seconds are [`Seconds`](tutti_units::Seconds), an `f64`, so figures stay exact over hours:
+//! a seconds value in this crate is the time since beat 0. The first point is at beat 0, and
+//! before it the map holds the first tempo, so a count-in has a time. Time signatures are not
+//! here: they are `MeterMap` in `tutti-music`, and the two crates do not depend on each other.
 //!
-//! The first point sits at beat 0. Before it the map holds the first tempo, so
-//! a count-in has a time. Time signature is not here: it is `MeterMap` in
-//! `tutti-music`, and the two crates do not name each other.
+//! The unit types in this crate's signatures come from `tutti-units`, which this crate
+//! re-exports as [`tutti_units`], so you can name them without adding it to your own
+//! `Cargo.toml`. Use the same version if you do add it.
 //!
 //! ```
 //! use tutti_tempo::{TempoMap, TempoPoint};
@@ -62,37 +62,29 @@
 //! # Ok::<(), tutti_tempo::TempoError>(())
 //! ```
 //!
-//! # The frame is the source of truth
+//! # Counting frames without drift
 //!
-//! The same crate holds the arithmetic between a frame and a beat at one tempo.
-//! A [`TempoSegment`] is the one conversion between them, and
-//! [`first_frame_at_or_after`] the one rule for which frame a beat lands on (a
-//! beat within [`FRAME_TOLERANCE`] of a frame is on it). A [`FrameClock`] keeps a
-//! playhead as an integer frame count and derives its beat in closed form, so a
-//! block at a time and a frame at a time read the same beats to the bit; the
-//! [`LoopRange`](tutti_units::LoopRange) it wraps at is never empty or reversed.
+//! A [`FrameClock`] is a playhead that stores a whole number of frames and computes the beat
+//! from the count each time, so it does not accumulate rounding error: a block at a time and a
+//! frame at a time read the same beats, bit for bit. [`TempoSegment`] converts between frames
+//! and beats at one fixed tempo. [`first_frame_at_or_after`] says which frame a beat falls on
+//! (a beat within [`FRAME_TOLERANCE`] of a frame is on it). A [`FrameClock`] can loop: given a
+//! [`LoopRange`](tutti_units::LoopRange), a loop between two beats, [`FrameClock::advance`]
+//! jumps back to the loop's start when it reaches the loop's end. A `LoopRange` is never empty
+//! or reversed.
 //!
 //! # Ramps as constant-tempo cells
 //!
-//! A reader that can only follow a constant tempo per stretch of frames takes the
-//! map as [`TempoCell`]s on one fixed frame grid (a `NonZeroU64` of frames), cut also at the
-//! frame of every point ([`TempoView::next_change`]). [`TempoView::cell_at`] is a
-//! pure function of the map, the rate, the absolute frame and the grid, so how a caller
-//! splits time into blocks cannot change a cell: the same ramp lands on the same
-//! frames at any buffer size. The crate has no way to derive a grid from a block
-//! and takes none. Which grid to use, and how a render chunks a large block
-//! across cells, is for the caller that renders.
-//!
-//! # What this crate does not own
-//!
-//! Meter, notes and timecode: they are `tutti-music`'s, and the two crates do
-//! not name each other. It names only `tutti-units` among the workspace crates
-//! (its outside dependencies are `libm` and `thiserror`, plus `serde` behind its
-//! feature), is `no_std` with `alloc`, and is `#![forbid(unsafe_code)]`.
+//! A consumer that can only play a constant tempo (a delay line, a sequencer) can read a ramp
+//! as a series of short [`TempoCell`]s, each with one tempo. [`TempoView::cell_at`] cuts a cell
+//! at every multiple of a grid size you choose (in frames) and at the frame of every point of
+//! the map ([`TempoView::next_change`]), so the cells do not depend on how you split audio into
+//! blocks: the same ramp gives the same cells at any buffer size.
 //!
 //! # Features
 //!
-//! Off by default (`default = []`).
+//! Off by default (`default = []`). The crate is `no_std` with `alloc` and has no `unsafe`
+//! code.
 //!
 //! - `serde`: `Serialize`/`Deserialize` on `TempoMap` (as its points, read back
 //!   through [`TempoMap::new`]), `TempoPoint` and `Transition`, and
@@ -112,6 +104,8 @@ mod point;
 mod segment;
 mod tempo_segment;
 mod view;
+
+pub use tutti_units;
 
 pub use error::TempoError;
 pub use frame_clock::{FrameClock, SegmentOrigin};

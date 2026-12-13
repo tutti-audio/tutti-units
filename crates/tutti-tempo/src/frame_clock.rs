@@ -1,72 +1,69 @@
-//! [`FrameClock`]: a playhead whose source of truth is an integer frame
-//! count, wrapping at a [`LoopRange`](tutti_units::LoopRange). One implementation, so every
-//! clock that counts frames with it reads the same beats.
-//!
-//! The frame is the source of truth. A clock that adds
-//! one frame's span of beats to its beat, per frame or per block, drifts: at 90 BPM
-//! and 48 kHz frame 96 000 is exactly beat 3, and the sum reads
-//! `2.999999999999891` after 1 500 chunks of 64 frames. A clip placed at
-//! beat 3 then enters a chunk late, and a MIDI note at beat 1 a frame early.
-//!
-//! A `FrameClock` counts frames and derives its beat in closed form from the
-//! origin of its current [`TempoSegment`]. The segment restarts, at an
-//! integer frame, on a seek, a tempo or rate change and a loop wrap; a
-//! stopped clock simply does not count. So the beat at a frame is the
-//! same `f64` whether the clock got there one frame at a time or a block at a
-//! time: they emit the same beats, bit for bit, by construction rather
-//! than by agreeing to rounding.
-//!
-//! ```
-//! use tutti_units::{Beat, Bpm, SampleRate, Samples};
-//! use tutti_tempo::FrameClock;
-//!
-//! let mut clock = FrameClock::new(Beat::ZERO, Bpm::new(90.0).unwrap(), SampleRate::HZ_48000);
-//! for _ in 0..1_500 {
-//!     clock.advance(Samples::new(64), None);
-//! }
-//! // 96 000 frames at 90 BPM is exactly beat 3, with no accumulated drift.
-//! assert_eq!(clock.beat(), Beat::new(3.0));
-//! ```
-
 use crate::TempoSegment;
 use tutti_units::{Beat, Bpm, LoopRange, SampleRate};
 use tutti_units::{Frame, Samples};
 
-/// Where a counted playhead is: the beat at its current segment's first
-/// frame, the frames rolled since, and the rate they are counted at.
+/// A saved state of a [`FrameClock`], from which [`FrameClock::from_origin`] builds a clock
+/// that continues from the same point.
 ///
-/// What a [`FrameClock`] reports ([`FrameClock::origin`]) and rebuilds from
-/// ([`FrameClock::from_origin`], with the tempo it moves at), so a second clock
-/// continues the first with the first's arithmetic.
+/// [`FrameClock::origin`] returns it; the tempo is not part of it, so
+/// [`from_origin`](FrameClock::from_origin) takes the tempo again. The sample rate is part of
+/// it, because a frame count means nothing without one: a clock rebuilt at another rate would
+/// compute another beat from the same count.
 ///
-/// The rate is part of it: frames mean nothing without one, and a clock
-/// rebuilt at another rate would derive another beat from the same count.
+/// # Examples
+///
+/// ```
+/// use tutti_tempo::FrameClock;
+/// use tutti_units::{Beat, Bpm, SampleRate, Samples};
+///
+/// let tempo = Bpm::new(120.0).unwrap();
+/// let mut clock = FrameClock::new(Beat::ZERO, tempo, SampleRate::HZ_48000);
+/// clock.advance(Samples::new(24_000), None);
+/// let copy = FrameClock::from_origin(clock.origin(), tempo);
+/// assert_eq!(copy.beat(), clock.beat());
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SegmentOrigin {
-    /// The beat at the segment's first frame.
+    /// The beat the clock started counting from.
     pub beat: Beat,
-    /// Frames rolled since that first frame. A [`Frame`] (`u64`) rather than
-    /// a `Samples` count because a segment (one tempo, no seek) can outlast a
-    /// `u32` on a 32-bit target.
+    /// The frames counted since then.
     pub frame: Frame,
-    /// The rate the frames are counted at.
+    /// The sample rate the frames are counted at.
     pub sample_rate: SampleRate,
 }
 
-/// A playhead kept as a frame count on a [`TempoSegment`], with its beat
-/// derived in closed form.
+/// A playhead: a position in beats that moves at a constant tempo, kept as a whole number of
+/// frames so that it does not drift.
 ///
-/// See the module docs for why the frame, not the beat, is counted.
+/// Adding one block's worth of beats to a beat on every block drifts: at 90 BPM and 48 kHz,
+/// 1 500 blocks of 64 frames add up to `2.999999999999891` beats, although frame 96 000 is
+/// exactly beat 3. A `FrameClock` instead stores the frame count and computes the beat each
+/// time it is asked, as the beat it last started from plus `frames * tempo / (60 * rate)`. It
+/// starts counting again from a new beat at every seek, tempo or rate change and loop wrap, so
+/// advancing one frame at a time and advancing a block at a time give the same beat, bit for
+/// bit. A clock that is not advanced does not count.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Beat, Bpm, SampleRate, Samples};
+/// use tutti_tempo::FrameClock;
+///
+/// let mut clock = FrameClock::new(Beat::ZERO, Bpm::new(90.0).unwrap(), SampleRate::HZ_48000);
+/// for _ in 0..1_500 {
+///     clock.advance(Samples::new(64), None);
+/// }
+/// // 96 000 frames at 90 BPM is exactly beat 3, with no accumulated drift.
+/// assert_eq!(clock.beat(), Beat::new(3.0));
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FrameClock {
-    /// The segment the beat is derived from, on this clock's frame count.
+    /// The tempo and starting beat the beat is computed from, on this clock's frame count.
     segment: TempoSegment,
     /// Frames rolled since the clock started, the segment's frame zero
     /// being wherever it started.
     at: Frame,
-    /// Discontinuities since the clock was built: every segment restart,
-    /// and every [`mark_play_start`](Self::mark_play_start). See
-    /// [`generation`](Self::generation).
+    /// Jumps since the clock was built; see [`generation`](Self::generation).
     generation: u64,
 }
 
@@ -82,10 +79,11 @@ impl FrameClock {
         }
     }
 
-    /// Rebuilds the clock `origin` describes, moving at `tempo`.
+    /// Rebuilds the clock that `origin` describes, moving at `tempo`.
     ///
-    /// A clock rebuilt from another's snapshot (`origin()`) continues
-    /// with the same arithmetic, so it lands on the same bits that clock does.
+    /// A clock rebuilt from another clock's [`origin`](Self::origin) continues from the same
+    /// point and computes the same beats, bit for bit. Its [`generation`](Self::generation)
+    /// starts again at 0.
     #[must_use]
     pub fn from_origin(origin: SegmentOrigin, tempo: Bpm) -> Self {
         Self {
@@ -95,7 +93,18 @@ impl FrameClock {
         }
     }
 
-    /// Returns the beat, in closed form from the segment's origin.
+    /// Returns the playhead's beat.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::FrameClock;
+    /// use tutti_units::{Beat, Bpm, SampleRate, Samples};
+    ///
+    /// let mut clock = FrameClock::new(Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// clock.advance(Samples::new(48_000), None);
+    /// assert_eq!(clock.beat(), Beat::new(2.0));
+    /// ```
     #[inline]
     pub fn beat(self) -> Beat {
         self.segment.beat_at(self.at)
@@ -113,9 +122,9 @@ impl FrameClock {
         self.segment.sample_rate
     }
 
-    /// Returns where the beat is counted from, for a snapshot of the clock: the
-    /// segment's origin beat, the frames rolled since it, and the rate they
-    /// are counted at.
+    /// Returns the clock's saved state: the beat it started counting from, the frames counted
+    /// since then and the sample rate. [`from_origin`](Self::from_origin) rebuilds a clock from
+    /// it.
     pub fn origin(self) -> SegmentOrigin {
         SegmentOrigin {
             beat: self.segment.origin_beat,
@@ -126,15 +135,26 @@ impl FrameClock {
         }
     }
 
-    /// Jumps to `beat`, starting a new segment at this frame.
+    /// Moves the playhead to `beat`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::FrameClock;
+    /// use tutti_units::{Beat, Bpm, SampleRate};
+    ///
+    /// let mut clock = FrameClock::new(Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// clock.seek(Beat::new(8.0));
+    /// assert_eq!(clock.beat(), Beat::new(8.0));
+    /// ```
     pub fn seek(&mut self, beat: Beat) {
         self.restart(beat);
     }
 
-    /// Moves at `tempo` from this frame on.
+    /// Moves at `tempo` from now on, keeping the current beat.
     ///
-    /// Starts a new segment only when the tempo differs, so an unchanged tempo
-    /// leaves the arithmetic untouched.
+    /// Setting the tempo it already has changes nothing, including
+    /// [`generation`](Self::generation).
     pub fn set_tempo(&mut self, tempo: Bpm) {
         if tempo != self.segment.tempo {
             self.restart(self.beat());
@@ -142,7 +162,10 @@ impl FrameClock {
         }
     }
 
-    /// Counts frames at `sample_rate` from this frame on, holding the beat.
+    /// Counts frames at `sample_rate` from now on, keeping the current beat.
+    ///
+    /// Setting the rate it already has changes nothing, including
+    /// [`generation`](Self::generation).
     pub fn set_sample_rate(&mut self, sample_rate: SampleRate) {
         if sample_rate != self.segment.sample_rate {
             self.restart(self.beat());
@@ -150,52 +173,65 @@ impl FrameClock {
         }
     }
 
-    /// Returns which stretch of straight-line time the beat is on: a count that
-    /// moves on at every discontinuity — a [`seek`](Self::seek) (a seek,
-    /// even to the beat already there), a tempo or rate change that starts
-    /// a segment, a loop wrap inside [`advance`](Self::advance), and a
-    /// [`mark_play_start`](Self::mark_play_start) — and at nothing else.
+    /// Returns a number that changes whenever the clock's beat jumps or changes direction of
+    /// travel.
     ///
-    /// What an owner can publish as the clock's generation,
-    /// so a reader that caches a position computed at one beat can tell a
-    /// jump that lands on the same beat from no jump at all: comparing
-    /// beats cannot (a seek to where the playhead stands, a loop exactly one
-    /// block long).
+    /// The number increases on every [`seek`](Self::seek) (even to the beat the clock is already
+    /// at), on a tempo or sample-rate change that takes effect, on a loop wrap inside
+    /// [`advance`](Self::advance), and on [`mark_play_start`](Self::mark_play_start). Compare
+    /// two readings to learn whether the playhead jumped in between; comparing beats cannot tell
+    /// a seek to the current beat from no seek. It starts at 0 on a new clock, including one
+    /// rebuilt with [`from_origin`](Self::from_origin), and wraps around at `u64::MAX`.
     ///
-    /// Not part of the beat's arithmetic: a clock rebuilt from its
-    /// [`origin`](Self::origin) starts again at 0 and derives the same
-    /// beats.
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::FrameClock;
+    /// use tutti_units::{Beat, Bpm, SampleRate};
+    ///
+    /// let mut clock = FrameClock::new(Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// let before = clock.generation();
+    /// clock.seek(Beat::ZERO); // to the beat it is already at
+    /// assert_ne!(clock.generation(), before);
+    /// ```
     #[inline]
     pub fn generation(self) -> u64 {
         self.generation
     }
 
-    /// Records that the clock started rolling from here.
+    /// Notes that playback has just started.
     ///
-    /// A discontinuity for a reader (it was not reading a moving playhead a
-    /// moment ago) though not for the arithmetic, so the
-    /// [`generation`](Self::generation) moves on and the segment does not
-    /// restart.
+    /// This changes [`generation`](Self::generation) but not the beat.
     pub fn mark_play_start(&mut self) {
         self.generation = self.generation.wrapping_add(1);
     }
 
-    /// Start a new segment at `beat` on the current frame.
+    /// Starts counting again from `beat` at the current frame.
     fn restart(&mut self, beat: Beat) {
         self.segment.origin_frame = self.at;
         self.segment.origin_beat = beat;
         self.generation = self.generation.wrapping_add(1);
     }
 
-    /// Rolls `frames` forward, wrapping at `looping`.
+    /// Moves the playhead forward by `frames`.
     ///
-    /// A wrap happens on the first frame whose beat reaches the loop's end,
-    /// and only for a playhead that was before it: a loop armed behind the
-    /// playhead does not jump ([`LoopRange::advance`]). On that frame the
-    /// clock starts a new segment at the wrapped beat, so the next pass is
-    /// as exact as the first. Rolling `n` frames at once lands where `n`
-    /// single frames land, bit for bit: both find the same wrap frames and
-    /// compute the same closed form.
+    /// If `looping` is `Some` and the playhead reaches the loop's end, it continues from the
+    /// loop's start, as often as needed. A playhead that was already at or past the loop's end
+    /// does not jump back. Advancing a block at once gives the same result, bit for bit, as
+    /// advancing one frame at a time.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::FrameClock;
+    /// use tutti_units::{Beat, Bpm, LoopRange, SampleRate, Samples};
+    ///
+    /// let mut clock = FrameClock::new(Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// let looping = LoopRange::new(Beat::ZERO, Beat::new(4.0));
+    /// // 5 beats at 24 000 frames a beat: one beat past the loop's end, so one beat in.
+    /// clock.advance(Samples::new(120_000), looping);
+    /// assert_eq!(clock.beat(), Beat::new(1.0));
+    /// ```
     pub fn advance(&mut self, frames: Samples, looping: Option<LoopRange>) {
         let mut left = frames;
         while let Some(rolled) = self.advance_to_wrap(left, looping) {
@@ -203,14 +239,26 @@ impl FrameClock {
         }
     }
 
-    /// Rolls forward to the loop's next wrap, if it falls within `frames`:
-    /// returns the frames rolled, the clock on the wrap's frame at the
-    /// wrapped beat (as [`advance`](Self::advance) leaves it there).
-    /// Otherwise rolls all `frames` and returns `None`.
+    /// Like [`advance`](Self::advance), but stops at the first loop wrap if there is one within
+    /// `frames`.
     ///
-    /// For a reader that walks a block pass by pass: a wrap is at least a
-    /// frame after the last, so a block of `n` frames has at most `n`,
-    /// however short the loop.
+    /// Returns the frames moved up to and including the wrap, with the clock at the loop's start
+    /// as [`advance`](Self::advance) leaves it. Returns `None` after moving all `frames` without
+    /// a wrap. A wrap is at least a frame after the one before, so a block of `n` frames has at
+    /// most `n` wraps, however short the loop.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::FrameClock;
+    /// use tutti_units::{Beat, Bpm, LoopRange, SampleRate, Samples};
+    ///
+    /// let mut clock = FrameClock::new(Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// let looping = LoopRange::new(Beat::ZERO, Beat::new(1.0));
+    /// let moved = clock.advance_to_wrap(Samples::new(30_000), looping);
+    /// assert_eq!(moved, Some(Samples::new(24_000)));
+    /// assert_eq!(clock.beat(), Beat::ZERO);
+    /// ```
     #[expect(
         clippy::missing_panics_doc,
         reason = "a wrap is found after the frame the roll starts from, so the expect cannot fail"
@@ -243,12 +291,10 @@ impl FrameClock {
         None
     }
 
-    /// The first frame after this one, and no later than `limit`, whose beat
-    /// is at or past `end`; `None` when there is none. The beat is below
-    /// `end` here, and non-decreasing in the frame (every step of the closed
-    /// form is a correctly rounded, monotone operation), so the answer is
-    /// the unique frame `f` with `beat_at(f - 1) < end <= beat_at(f)`. The
-    /// estimate is within a frame or two of it; the walk makes it exact.
+    /// The first frame after this one, and no later than `limit`, whose beat is at or past
+    /// `end`; `None` when there is none. The beat is below `end` here and does not decrease with
+    /// the frame, so the answer is the unique frame `f` with `beat_at(f - 1) < end <=
+    /// beat_at(f)`. The estimate is within a frame or two of it; the walk makes it exact.
     fn wrap_frame(&self, end: Beat, limit: Frame) -> Option<Frame> {
         let next = self.at + Samples::new(1);
         if next > limit {

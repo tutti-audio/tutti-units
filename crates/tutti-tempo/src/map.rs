@@ -5,20 +5,33 @@ use crate::segment::Seg;
 use alloc::vec::Vec;
 use tutti_units::{Beat, BeatDuration, Bpm, Frame, SampleRate, Seconds};
 
-/// An immutable tempo map.
+/// A list of tempo changes that converts between beats, seconds and frames.
 ///
-/// Built on the control side (`new` allocates); every query
-/// borrows it and allocates nothing.
+/// A map is built once with [`TempoMap::new`] and not changed afterwards; queries only borrow
+/// it. Building allocates; querying does not.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_tempo::{TempoMap, TempoPoint};
+/// use tutti_units::{Beat, Bpm, Seconds};
+///
+/// // 120 BPM for four beats, then 180.
+/// let map = TempoMap::new([
+///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
+///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+/// ])?;
+/// assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
+/// # Ok::<(), tutti_tempo::TempoError>(())
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct TempoMap {
     pts: Vec<TempoPoint>,
     segs: Vec<Seg>,
 }
 
-/// A map crosses as its points, in order, and is read back through
-/// [`TempoMap::new`]: the segment table is derived, never written, so a document
-/// cannot hold a map whose points and segments disagree, and a point list `new`
-/// refuses is refused on the way in with its reason.
+// A map is written as its points, in order, and read back through `TempoMap::new`, so a
+// point list that `new` refuses is refused on reading, with its reason.
 #[cfg(feature = "serde")]
 mod serde_map {
     use super::TempoMap;
@@ -26,12 +39,14 @@ mod serde_map {
     use alloc::vec::Vec;
     use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
+    #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
     impl Serialize for TempoMap {
         fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
             self.pts.serialize(s)
         }
     }
 
+    #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
     impl<'de> Deserialize<'de> for TempoMap {
         fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
             Self::new(Vec::<TempoPoint>::deserialize(d)?).map_err(D::Error::custom)
@@ -48,14 +63,25 @@ fn reached(transition: Transition, next: &TempoPoint) -> Bpm {
     }
 }
 
-/// A lookup hint, owned by a [`TempoView`](crate::TempoView). Audio asks for
-/// nearly monotone positions, so the segment found last time is nearly always
-/// right; a wrong hint costs one binary search and never changes a result.
+/// The position where the last lookup was found, kept by a [`TempoView`](crate::TempoView).
+/// Nearby questions find the same or the next segment; a wrong guess costs one binary search
+/// and never changes a result.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Cursor(usize);
 
 impl TempoMap {
-    /// One tempo from beat 0 on.
+    /// Creates a map with the one tempo `tempo` from beat 0 on.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, Seconds};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
+    /// assert_eq!(map.beat_at_seconds(Seconds::new(1.0)), Beat::new(2.0));
+    /// ```
     #[expect(
         clippy::missing_panics_doc,
         reason = "a Bpm is at least the smallest normal f64, so one step from beat 0 always builds"
@@ -66,13 +92,24 @@ impl TempoMap {
         )
     }
 
-    /// Build from points sorted by beat. Allocates; control thread only.
+    /// Creates a map from `points`, which must be in increasing beat order, the first at beat
+    /// 0, with a step last. Allocates.
     ///
     /// # Errors
     ///
     /// A [`TempoError`] naming what is wrong: no points, a first point off
-    /// beat 0, beats that are not finite and strictly increasing, a last point that ramps, or a segment
-    /// whose duration an `f64` cannot hold.
+    /// beat 0, beats that are not finite and strictly increasing, a last point that ramps, or a
+    /// stretch between two points whose duration an `f64` cannot hold.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoError, TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm};
+    ///
+    /// let late = TempoPoint::step(Beat::new(1.0), Bpm::new(120.0).unwrap());
+    /// assert_eq!(TempoMap::new([late]), Err(TempoError::FirstNotAtZero));
+    /// ```
     pub fn new(points: impl IntoIterator<Item = TempoPoint>) -> Result<Self, TempoError> {
         let mut pts: Vec<TempoPoint> = points.into_iter().collect();
         let first = pts.first().ok_or(TempoError::Empty)?;
@@ -137,14 +174,28 @@ impl TempoMap {
         Ok(Self { pts, segs })
     }
 
-    /// The points, as built.
+    /// Returns the points the map was built from, in beat order.
     #[must_use]
     pub fn points(&self) -> &[TempoPoint] {
         &self.pts
     }
 
-    /// The beat of the first point after `beat`, or `None` when no point
-    /// follows it.
+    /// Returns the beat of the first point after `beat`, or `None` if there is none.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm};
+    ///
+    /// let map = TempoMap::new([
+    ///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
+    ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+    /// ])?;
+    /// assert_eq!(map.point_after(Beat::ZERO), Some(Beat::new(4.0)));
+    /// assert_eq!(map.point_after(Beat::new(4.0)), None);
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
     #[must_use]
     pub fn point_after(&self, beat: Beat) -> Option<Beat> {
         self.pts
@@ -152,10 +203,18 @@ impl TempoMap {
             .map(|p| p.beat)
     }
 
-    /// The tempo, when the whole map is one point (what
-    /// [`constant`](Self::constant) builds): `Some` of that point's tempo to
-    /// the bit, `None` for a map that changes. A reader that can follow only
-    /// one tempo asks this and refuses the rest.
+    /// Returns the tempo if the map has exactly one point (as [`constant`](Self::constant)
+    /// builds), otherwise `None`. Useful to a consumer that cannot follow tempo changes.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::Bpm;
+    ///
+    /// let tempo = Bpm::new(120.0).unwrap();
+    /// assert_eq!(TempoMap::constant(tempo).constant_tempo(), Some(tempo));
+    /// ```
     #[must_use]
     pub fn constant_tempo(&self) -> Option<Bpm> {
         match self.pts.as_slice() {
@@ -215,12 +274,22 @@ impl TempoMap {
         )
     }
 
-    /// Time from beat 0 to `beat` (negative before beat 0, at the first
-    /// tempo).
+    /// Returns the time from beat 0 to `beat`; negative before beat 0, where the first tempo
+    /// applies.
     ///
-    /// One query from a cold start. A caller that asks many nearby positions
-    /// takes a [`view`](Self::view) instead, which answers the same query as
-    /// [`TempoView::seconds_at`](crate::TempoView::seconds_at) with a lookup hint.
+    /// To ask many nearby questions, take a [`view`](Self::view): it gives the same answers
+    /// faster.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, Seconds};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
+    /// assert_eq!(map.seconds_at(Beat::new(-2.0)), Seconds::new(-1.0));
+    /// ```
     #[must_use]
     pub fn seconds_at(&self, beat: Beat) -> Seconds {
         self.seconds_at_from(beat, &mut Cursor::default())
@@ -232,7 +301,17 @@ impl TempoMap {
         s.sec0 + s.sec_in(beat - s.beat0)
     }
 
-    /// The beat `seconds` from beat 0.
+    /// Returns the beat `seconds` after beat 0; the inverse of [`seconds_at`](Self::seconds_at).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, Seconds};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// assert_eq!(map.beat_at_seconds(Seconds::new(1.0)), Beat::new(2.0));
+    /// ```
     #[must_use]
     pub fn beat_at_seconds(&self, seconds: Seconds) -> Beat {
         self.beat_at_seconds_from(seconds, &mut Cursor::default())
@@ -244,10 +323,24 @@ impl TempoMap {
         s.beat0 + s.beat_in(seconds - s.sec0)
     }
 
-    /// The tempo at `beat`. A point's own beat belongs to that point (the map is
-    /// right-continuous): a step reads its new tempo there, a ramp the tempo it
-    /// was given, and a point that ends a ramp at an `end` reads the tempo it
-    /// steps to.
+    /// Returns the tempo in force at `beat`. At the beat of a point, the new point's tempo
+    /// applies.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm};
+    ///
+    /// let map = TempoMap::new([
+    ///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
+    ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+    /// ])?;
+    /// assert_eq!(map.tempo_at(Beat::new(3.9)), Bpm::new(120.0).unwrap());
+    /// // On the point itself, the new tempo.
+    /// assert_eq!(map.tempo_at(Beat::new(4.0)), Bpm::new(180.0).unwrap());
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
     #[must_use]
     pub fn tempo_at(&self, beat: Beat) -> Bpm {
         self.tempo_at_from(beat, &mut Cursor::default())

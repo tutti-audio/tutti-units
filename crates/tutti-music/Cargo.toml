@@ -7,6 +7,7 @@ description = "Musical vocabulary for audio code: notes, note values, time signa
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
+exclude = ["tests/", "src/**/tests.rs"]
 keywords = ["audio", "music", "midi", "meter", "no_std"]
 categories = ["multimedia::audio", "no-std"]
 

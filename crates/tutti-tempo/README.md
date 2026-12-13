@@ -6,7 +6,7 @@
 
 A tempo map: converts between beats, seconds and audio frames through tempo changes and ramps.
 
-It is an immutable value built from sorted tempo points, each holding its tempo until the next or ramping to it, and every query is a binary search and a few flops with no allocation. It also holds the playhead that counts frames and derives beats (`FrameClock`, wrapping at a `tutti_units::LoopRange`) and the one rule for which frame a beat lands on. Built on [`tutti-units`](https://docs.rs/tutti-units); `no_std` with `alloc`.
+A map is a list of tempo points: at each one the tempo changes at once or glides to the next point's tempo. Building a map allocates; asking it a question does not. The crate also has `FrameClock`, a playhead that counts frames and computes the beat from the count, with an optional loop, and `first_frame_at_or_after`, which says which frame a given beat falls on. Built on [`tutti-units`](https://docs.rs/tutti-units), which the crate re-exports as `tutti_tempo::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version. `no_std` with `alloc`.
 
 ## Example
 
