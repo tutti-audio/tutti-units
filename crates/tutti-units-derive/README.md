@@ -31,6 +31,14 @@ assert_eq!(Tilt::new(0.5).unwrap().get(), 0.5);
 assert_eq!(Tilt::from_raw(f64::NAN), Tilt::default());
 assert_eq!(Tilt::from_raw(f64::INFINITY), Tilt::MAX);
 
+/// A strength above zero. With no `neutral` the type has no `Default`, and NaN becomes `MIN`.
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX))]
+pub struct Strength(f64);
+
+assert_eq!(Strength::new(0.0), None);
+assert_eq!(Strength::from_raw(f64::NAN), Strength::MIN);
+
 /// A number of cycles.
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio)]

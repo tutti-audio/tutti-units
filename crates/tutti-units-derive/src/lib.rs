@@ -47,7 +47,8 @@ use quote::quote;
 /// #[unit(Counted, Saturating, Atomic)]                           // a count over an integer
 /// #[unit(range(what = "..", valid = |raw| expr))]   // a range given by a test
 /// #[unit(range(min = a, max = b))]                  // an integer interval
-/// #[unit(range(min = a, max = b, neutral = n))]     // an f64 interval
+/// #[unit(range(min = a, max = b, neutral = n))]     // an f64 interval with a default
+/// #[unit(range(min = a, max = b))]                  // an f64 interval with none (f64 field)
 /// #[unit(range(bits = W))]                          // an unsigned integer of W bits
 /// ```
 ///
@@ -232,17 +233,20 @@ use quote::quote;
 /// pub struct Signed(i8);
 /// ```
 ///
-/// `range(min = -1.0, max = 1.0, neutral = 0.0)`, with float literals (or `f64::MAX`) and an
+/// `range(min = -1.0, max = 1.0, neutral = 0.0)`, with float literals (or `f64::MAX` or `f64::MIN_POSITIVE`) and an
 /// `f64` field, gives a closed interval in place of `what` and `valid`. `new` returns `None`
 /// outside it. The derive also generates:
 ///
-/// - the constants `MIN`, `MAX` and `NEUTRAL`;
+/// - the constants `MIN`, `MAX` and `NEUTRAL` (`neutral` given only);
 /// - `clamped`, which limits any `f64` to the interval (NaN gives the neutral value and an
 ///   infinity gives the nearer end), and `Unit::from_raw`, which is `clamped`;
 /// - `min`, `max` and `clamp`, taking and returning the type;
 /// - `PartialOrd`, `Display`, `Default` (the neutral value) and, when `min` is `-max`, `Neg`.
 ///
-/// Do not derive `Default` or `PartialOrd` yourself. The type never holds negative zero: `new`,
+/// Do not derive `Default` or `PartialOrd` yourself, and leave `neutral` out where no value is the
+/// one to rest at: `range(min = a, max = b)` over an `f64` field gives the same interval without
+/// `NEUTRAL` and without `Default`, and `clamped` (and so `from_raw`) turns NaN into `MIN`. The
+/// error text of `new` names the bounds, a very small one in exponent form. The type never holds negative zero: `new`,
 /// `from_raw` and `clamped` store `-0.0` as `+0.0`.
 ///
 /// ```
@@ -258,6 +262,31 @@ use quote::quote;
 /// assert_eq!(Tilt::from_raw(f64::INFINITY), Tilt::MAX);
 /// assert_eq!(-Tilt::MAX, Tilt::MIN);
 /// assert_eq!(Tilt::new(0.5).unwrap().max(Tilt::MIN), Tilt::new(0.5).unwrap());
+/// ```
+///
+/// Without `neutral` the type has no `Default`, and a NaN becomes `MIN`:
+///
+/// ```
+/// use tutti_units::Unit;
+///
+/// /// A strength above zero, up to the largest `f64`.
+/// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+/// #[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX))]
+/// pub struct Strength(f64);
+///
+/// assert_eq!(Strength::new(0.0), None);
+/// assert_eq!(Strength::from_raw(f64::NAN), Strength::MIN);
+/// assert_eq!(Strength::from_raw(f64::INFINITY), Strength::MAX);
+/// ```
+///
+/// ```compile_fail,E0277
+/// use tutti_units::Unit;
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+/// #[unit(range(min = 0.0, max = 1.0))]
+/// pub struct Share(f64);
+///
+/// let _ = Share::default();
 /// ```
 #[proc_macro_derive(Unit, attributes(unit))]
 pub fn derive_unit(input: TokenStream) -> TokenStream {

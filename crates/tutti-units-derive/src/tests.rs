@@ -59,6 +59,25 @@ fn a_ranged_quantity_is_written_for_an_f64_raw_only() {
     assert!(interval.contains("Quantity for S"), "{interval}");
 }
 
+/// An interval without `neutral` writes no `NEUTRAL` and no `Default`, and a NaN becomes `MIN`;
+/// with `neutral` it writes both.
+#[test]
+fn an_interval_without_a_neutral_has_no_default() {
+    let without = ranged_out(quote! {
+        #[unit(range(min = 0.0, max = 1.0))]
+        struct S(f64);
+    });
+    assert!(!without.contains("Default for S"), "{without}");
+    assert!(!without.contains("NEUTRAL"), "{without}");
+    assert!(without.contains("is_nan () { Self :: MIN }"), "{without}");
+    assert!(without.contains("Unit for S"), "{without}");
+    let with = ranged_out(quote! {
+        #[unit(range(min = 0.0, max = 1.0, neutral = 0.5))]
+        struct S(f64);
+    });
+    assert!(with.contains("Default for S") && with.contains("NEUTRAL"), "{with}");
+}
+
 /// The `bits` form adds `MIN`, `MAX` and `masked`, and its width assert.
 #[test]
 fn a_ranged_bits_form_adds_max_masked_and_the_width_assert() {
@@ -195,8 +214,8 @@ fn a_ranged_interval_negates_only_when_symmetric() {
 #[test]
 fn a_ranged_interval_refuses_a_partial_or_inconsistent_range() {
     for (attr, raw, want) in [
-        (quote!(min = 0.0, max = 1.0), quote!(f64), "integer raw"),
-        (quote!(min = 0, max = 1), quote!(f64), "integer raw"),
+        (quote!(min = 0, max = 1), quote!(f64), "float literals"),
+        (quote!(min = 1.0, max = 0.0), quote!(f64), "at most"),
         (
             quote!(min = 0, max = 1, neutral = 0),
             quote!(f64),
