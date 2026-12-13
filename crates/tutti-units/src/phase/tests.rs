@@ -201,10 +201,10 @@ fn turns_and_radians_convert_both_ways() {
     // Degrees reach radians too, so a panner converts once instead of
     // hand-multiplying by pi/180 at each trig call.
     assert_eq!(
-        Radians::from(Azimuth::new(180.0)),
+        Azimuth::new(180.0).to_radians(),
         Radians(core::f64::consts::PI)
     );
-    assert_eq!(Radians::from(Elevation::NEUTRAL), Radians(0.0));
+    assert_eq!(Elevation::NEUTRAL.to_radians(), Radians(0.0));
 }
 
 #[test]
@@ -262,13 +262,13 @@ fn the_trig_converters_narrow_to_the_f32_closed_forms() {
 fn degrees_narrow_to_the_f32_radian_constants() {
     use core::f32::consts::{FRAC_PI_2, FRAC_PI_6, PI};
     assert!(narrows_to(
-        Radians::from(Azimuth::new(90.0)).get(),
+        Azimuth::new(90.0).to_radians().get(),
         FRAC_PI_2,
         1
     ));
-    assert!(narrows_to(Radians::from(Azimuth::new(180.0)).get(), PI, 1));
+    assert!(narrows_to(Azimuth::new(180.0).to_radians().get(), PI, 1));
     assert!(narrows_to(
-        Radians::from(Elevation::new(30.0).unwrap()).get(),
+        Elevation::new(30.0).unwrap().to_radians().get(),
         FRAC_PI_6,
         1
     ));
@@ -433,4 +433,15 @@ fn wrapped_and_wrapping_add_refuse_what_is_not_finite() {
         let p = Phase::wrapped(v).unwrap();
         assert!((0.0..1.0).contains(&p.get()));
     }
+}
+
+/// `Azimuth::to_radians` and `Elevation::to_radians` are degrees times `pi / 180`, with no wrap:
+/// 540 degrees is `3 * pi`, and the elevation poles are `-pi / 2` and `pi / 2`.
+#[test]
+fn the_angle_units_convert_to_radians_by_name() {
+    use core::f64::consts::{FRAC_PI_2, PI};
+    assert_eq!(Azimuth::new(540.0).to_radians(), Radians(3.0 * PI));
+    assert_eq!(Azimuth::new(-90.0).to_radians(), Radians(-FRAC_PI_2));
+    assert_eq!(Elevation::DOWN.to_radians(), Radians(-FRAC_PI_2));
+    assert_eq!(Elevation::UP.to_radians(), Radians(FRAC_PI_2));
 }

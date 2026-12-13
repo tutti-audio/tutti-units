@@ -73,13 +73,17 @@ impl Azimuth {
     pub fn lerp_shortest(self, to: Azimuth, t: f64) -> Azimuth {
         self.rotate_by(self.shortest_arc_to(to) * t)
     }
-}
 
-/// Converts the bearing in degrees to an angle in radians.
-impl From<Azimuth> for Radians {
+    /// Returns the bearing in degrees as an angle in radians, without wrapping it.
+    ///
+    /// ```
+    /// use tutti_units::{Azimuth, Radians};
+    /// assert_eq!(Azimuth::new(180.0).to_radians(), Radians::new(core::f64::consts::PI));
+    /// ```
     #[inline]
-    fn from(a: Azimuth) -> Radians {
-        Radians::new(a.0.to_radians())
+    #[must_use]
+    pub fn to_radians(self) -> Radians {
+        Radians::new(self.0.to_radians())
     }
 }
 
@@ -114,13 +118,17 @@ impl Elevation {
     pub fn lerp(self, to: Elevation, t: f64) -> Elevation {
         Elevation::from_raw(self.0 + (to.0 - self.0) * t)
     }
-}
 
-/// Converts the elevation in degrees to an angle in radians.
-impl From<Elevation> for Radians {
+    /// Returns the elevation in degrees as an angle in radians, within `-pi / 2..=pi / 2`.
+    ///
+    /// ```
+    /// use tutti_units::{Elevation, Radians};
+    /// assert_eq!(Elevation::UP.to_radians(), Radians::new(core::f64::consts::FRAC_PI_2));
+    /// ```
     #[inline]
-    fn from(e: Elevation) -> Radians {
-        Radians::new(e.0.to_radians())
+    #[must_use]
+    pub fn to_radians(self) -> Radians {
+        Radians::new(self.0.to_radians())
     }
 }
 
@@ -305,6 +313,18 @@ impl PartialOrd for Speed {
 /// ```compile_fail,E0369
 /// use tutti_units::Azimuth;
 /// let _ = Azimuth::new(350.0) - Azimuth::new(10.0);
+/// ```
+///
+/// - `From<Azimuth> for Radians`, `From<Elevation> for Radians`: units convert by a named method, `to_radians`, so the call site says which angle it turns.
+///
+/// ```compile_fail,E0277
+/// use tutti_units::{Azimuth, Radians};
+/// let _: Radians = Azimuth::new(90.0).into();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use tutti_units::{Elevation, Radians};
+/// let _: Radians = Elevation::UP.into();
 /// ```
 ///
 /// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
