@@ -3,12 +3,11 @@ use tutti_units::{Beat, LineRange, Normalized, Unit};
 
 use crate::{Law, Piece};
 
-/// A breakpoint of a [`Trajectory`]: a value in the trajectory's unit at a beat,
-/// and the [`Law`] of the piece that starts there and runs to the next
+/// A point on a [`Trajectory`]: a value at a beat, and the [`Law`] used to move to the next
 /// breakpoint.
 ///
-/// Its time is finite: [`new`](Self::new) refuses a NaN or an infinite beat, and a
-/// document with one does not read back, so no breakpoint holds one.
+/// The beat is always a finite number. A breakpoint starts as [`Law::Linear`]; change that with
+/// [`with_law`](Self::with_law).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(
@@ -24,7 +23,7 @@ pub struct Breakpoint<U: Unit> {
     law: Law,
 }
 
-/// A breakpoint as a document holds it, checked on the way in: its time is finite.
+// A breakpoint as it is written; its time is checked to be finite when it is read back.
 #[cfg(feature = "serde")]
 #[derive(serde::Deserialize)]
 #[serde(bound(deserialize = "U: Unit + serde::Deserialize<'de>"))]
@@ -34,7 +33,7 @@ struct BreakpointParts<U: Unit> {
     law: Law,
 }
 
-/// The time of a breakpoint a document holds is not finite.
+// The error when a breakpoint that is read has a time that is not finite.
 #[cfg(feature = "serde")]
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct NonFiniteTime(f64);
@@ -58,8 +57,18 @@ impl<U: Unit> TryFrom<BreakpointParts<U>> for Breakpoint<U> {
 }
 
 impl<U: Unit> Breakpoint<U> {
-    /// A breakpoint whose piece is [`Law::Linear`], or `None` when `time` is NaN or infinite
-    /// (a position that sorts nowhere and has no piece to start).
+    /// Creates a breakpoint with `value` at `time`, moving to the next breakpoint along
+    /// [`Law::Linear`]. Returns `None` if `time` is NaN or infinite.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_curve::Breakpoint;
+    /// use tutti_units::{Beat, Hz};
+    ///
+    /// assert!(Breakpoint::new(Beat::new(4.0), Hz::new(440.0)).is_some());
+    /// assert!(Breakpoint::new(Beat::new(f64::NAN), Hz::new(440.0)).is_none());
+    /// ```
     #[must_use]
     pub const fn new(time: Beat, value: U) -> Option<Self> {
         if !time.get().is_finite() {
@@ -72,25 +81,25 @@ impl<U: Unit> Breakpoint<U> {
         })
     }
 
-    /// Where the breakpoint is: finite.
+    /// Returns the beat of the breakpoint, always finite.
     #[must_use]
     pub const fn time(self) -> Beat {
         self.time
     }
 
-    /// The value there.
+    /// Returns the value at the breakpoint.
     #[must_use]
     pub const fn value(self) -> U {
         self.value
     }
 
-    /// How the value moves from here to the next breakpoint: the [`Law`] of its piece.
+    /// Returns the [`Law`] by which the value moves from this breakpoint to the next.
     #[must_use]
     pub const fn law(self) -> Law {
         self.law
     }
 
-    /// The breakpoint whose piece follows `law`.
+    /// Returns this breakpoint with `law` as the way to the next one.
     #[must_use]
     pub const fn with_law(mut self, law: Law) -> Self {
         self.law = law;
@@ -98,17 +107,32 @@ impl<U: Unit> Breakpoint<U> {
     }
 }
 
-/// Breakpoints in time order, read at a beat: the least an automation lane
-/// needs.
+/// A parameter's value over time: a list of [`Breakpoint`]s on a beat timeline, from which
+/// [`value_at`](Self::value_at) reads the value at any beat.
 ///
-/// Before the first breakpoint and from the last on, the value is that breakpoint's.
-/// Between two breakpoints it is the first's value moving to the second's along the
-/// first's [`Law`]. A trajectory may carry a range its values are clamped to.
-/// It has no value (`None`) while it has no breakpoint.
+/// Before the first breakpoint and after the last, the value is constant. Between two
+/// breakpoints it moves from the first's value to the second's along the first's [`Law`]; for a
+/// unit that is an angle, it takes the short way round. A trajectory can carry a range that the
+/// values it reads are clamped to ([`with_range`](Self::with_range)). It has no value (`None`)
+/// while it has no breakpoint.
 ///
-/// It is typed over the unit `U` of the quantity it automates, so a breakpoint,
-/// its range and the value it reads are all in that unit. A piece is evaluated
-/// in `f64`.
+/// A trajectory is typed over the unit `U` of the quantity it automates, so its breakpoints,
+/// its range and the values it reads are all in that unit.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_curve::{Breakpoint, Exponent, Law, Trajectory};
+/// use tutti_units::{Beat, Hz};
+///
+/// let mut lane = Trajectory::new();
+/// lane.add_breakpoint(
+///     Breakpoint::new(Beat::ZERO, Hz::ZERO).unwrap().with_law(Law::PowerIn(Exponent::new(2.0).unwrap())),
+/// );
+/// lane.add_breakpoint(Breakpoint::new(Beat::new(4.0), Hz::new(1.0)).unwrap());
+/// // A quadratic ease-in: a quarter of the way up at the halfway beat.
+/// assert_eq!(lane.value_at(Beat::new(2.0)), Some(Hz::new(0.25)));
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(
@@ -123,8 +147,8 @@ pub struct Trajectory<U: Unit> {
     range: Option<LineRange<U>>,
 }
 
-/// A trajectory as a document holds it: the breakpoints in any order, read back through
-/// [`Trajectory::add_breakpoint`].
+// A trajectory as it is written: the breakpoints in any order, put in order by
+// `Trajectory::add_breakpoint` when read back.
 #[cfg(feature = "serde")]
 #[derive(serde::Deserialize)]
 #[serde(bound(deserialize = "U: Unit + serde::Deserialize<'de>"))]
@@ -155,44 +179,69 @@ impl<U: Unit> Default for Trajectory<U> {
 }
 
 impl<U: Unit> Trajectory<U> {
-    /// An empty trajectory with no range.
+    /// Creates an empty trajectory with no range.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The same trajectory with every value it reads clamped to `range`.
+    /// Returns this trajectory with every value it reads clamped to `range`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_curve::{Breakpoint, Trajectory};
+    /// use tutti_units::{Beat, Hz, LineRange};
+    ///
+    /// let mut lane = Trajectory::new().with_range(LineRange::new(Hz::new(0.0), Hz::new(10.0)).unwrap());
+    /// lane.add_breakpoint(Breakpoint::new(Beat::ZERO, Hz::new(50.0)).unwrap());
+    /// assert_eq!(lane.value_at(Beat::ZERO), Some(Hz::new(10.0)));
+    /// ```
     #[must_use]
     pub fn with_range(mut self, range: LineRange<U>) -> Self {
         self.range = Some(range);
         self
     }
 
-    /// The range values are clamped to, if there is one.
+    /// Returns the range that values are clamped to, if there is one.
     #[must_use]
     pub fn range(&self) -> Option<LineRange<U>> {
         self.range
     }
 
-    /// The breakpoints, in time order.
+    /// Returns the breakpoints, in order of beat.
     #[must_use]
     pub fn breakpoints(&self) -> &[Breakpoint<U>] {
         &self.breakpoints
     }
 
-    /// How many breakpoints there are.
+    /// Returns the number of breakpoints.
     #[must_use]
     pub fn len(&self) -> usize {
         self.breakpoints.len()
     }
 
-    /// Whether there is no breakpoint.
+    /// Returns whether there are no breakpoints.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.breakpoints.is_empty()
     }
 
-    /// Inserts `breakpoint` in time order; it replaces a breakpoint at the same time.
+    /// Adds `breakpoint` in its place in beat order, replacing any breakpoint at the same beat.
+    /// Returns the trajectory, so calls can be chained.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_curve::{Breakpoint, Trajectory};
+    /// use tutti_units::{Beat, Hz};
+    ///
+    /// let mut lane = Trajectory::new();
+    /// lane.add_breakpoint(Breakpoint::new(Beat::new(4.0), Hz::new(2.0)).unwrap())
+    ///     .add_breakpoint(Breakpoint::new(Beat::ZERO, Hz::new(1.0)).unwrap());
+    /// assert_eq!(lane.len(), 2);
+    /// assert_eq!(lane.breakpoints()[0].time(), Beat::ZERO);
+    /// ```
     pub fn add_breakpoint(&mut self, breakpoint: Breakpoint<U>) -> &mut Self {
         let at = breakpoint.time.get();
         match self
@@ -205,9 +254,24 @@ impl<U: Unit> Trajectory<U> {
         self
     }
 
-    /// The value at `beat`, or `None` for an empty trajectory. A NaN beat reads the first
-    /// breakpoint's value; an infinite one reads the first or the last. Allocation-free:
-    /// a real-time callback can read it.
+    /// Returns the value at `beat`, or `None` if there are no breakpoints. A NaN beat gives the
+    /// first breakpoint's value; an infinite one gives the first or the last. Does not
+    /// allocate.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_curve::{Breakpoint, Trajectory};
+    /// use tutti_units::{Beat, Hz};
+    ///
+    /// let mut lane = Trajectory::new();
+    /// assert_eq!(lane.value_at(Beat::ZERO), None);
+    /// lane.add_breakpoint(Breakpoint::new(Beat::ZERO, Hz::new(0.0)).unwrap());
+    /// lane.add_breakpoint(Breakpoint::new(Beat::new(4.0), Hz::new(8.0)).unwrap());
+    /// assert_eq!(lane.value_at(Beat::new(1.0)), Some(Hz::new(2.0)));
+    /// // After the last breakpoint, the value stays.
+    /// assert_eq!(lane.value_at(Beat::new(9.0)), Some(Hz::new(8.0)));
+    /// ```
     #[must_use]
     #[inline]
     pub fn value_at(&self, beat: Beat) -> Option<U> {

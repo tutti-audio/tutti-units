@@ -2,55 +2,71 @@ use tutti_units::{Amplitude, Normalized, SampleRate, Samples, Seconds};
 
 use crate::Law;
 
-/// How long a fade lasts in time: 5 ms, so a fade sounds the same at every
-/// rate. [`declick_frames`] turns it into frames at a rate. A fade is the one
-/// move between two states (a connection made, a mode changed, a source
-/// replaced, playback stopped, a loop seam); a ramp is
-/// continuous interpolation chained block after block and has a length of its
-/// own, never this one.
+/// The length of the short fade used to avoid an audible click when a signal is switched on or
+/// off or replaced: 5 ms, so it sounds the same at every sample rate. [`declick_frames`] gives
+/// it in frames at a sample rate.
 pub const DECLICK: Seconds = Seconds::new(0.005);
 
-/// The frames of [`DECLICK`] at `rate`: `round(rate * DECLICK)`, at least one.
+/// Returns the number of frames in [`DECLICK`] at `rate`, never less than 1.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_curve::declick_frames;
+/// use tutti_units::{SampleRate, Samples};
+///
+/// assert_eq!(declick_frames(SampleRate::HZ_48000), Samples::new(240));
+/// ```
 #[inline]
 #[must_use]
 pub fn declick_frames(rate: SampleRate) -> Samples {
     DECLICK.to_samples(rate).max(Samples::new(1))
 }
 
-/// The gain law of a fade between two signals.
+/// How the gains of an outgoing and an incoming signal change during a crossfade.
 ///
-/// Both laws are built on the smootherstep `s(x) = x³(6x² − 15x + 10)` of the
-/// fade's position `x`, flat in slope and curvature at both ends, so the
-/// spectral splatter of a fade falls as `1/f⁴`. The position of frame `k` of
-/// an `n`-frame fade is `x = (k + 1) / (n + 1)`, strictly inside `(0, 1)`: no
-/// frame of the fade is wholly the old signal or wholly the new one, and the
-/// outgoing and incoming gains mirror each other.
+/// [`EqualAmplitude`](Self::EqualAmplitude) gains sum to 1: use it when the two signals are the
+/// same sound (in phase). [`EqualPower`](Self::EqualPower) gains have squares that sum to 1: use
+/// it when they are different sounds, or you do not know, so the loudness stays constant.
 ///
-/// Which law to use is a property of the two signals, not of taste:
-/// [`EqualAmplitude`](Self::EqualAmplitude) when they are in phase,
-/// [`EqualPower`](Self::EqualPower) when they are not known to be.
+/// Both gains follow a smootherstep curve ([`Law::Smootherstep`]) of the fade's position
+/// `x = (k + 1) / (n + 1)` at frame `k` of an `n`-frame fade, so `x` is strictly between 0 and
+/// 1: no frame of the fade is wholly the old signal or wholly the new one, and the outgoing and
+/// incoming gains mirror each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FadeLaw {
-    /// `(1 − s, s)`: the gains sum to one. Right for signals in phase (the same
-    /// source before and after a change), which add in amplitude, so an equal-power fade would bump the
-    /// level by up to 3 dB mid-fade. A fade from or to silence takes one side
-    /// of it.
+    /// The gains are `(1 - s, s)`, where `s` is the smootherstep of the position, so they sum to
+    /// one. Right for signals in phase (the same source before and after a change), which add
+    /// in amplitude; an equal-power fade would raise the level by up to 3 dB mid-fade. A fade
+    /// from or to silence uses one side of it.
     #[default]
     EqualAmplitude,
-    /// `(cos(πs/2), sin(πs/2))`: the squares of the gains sum to one. Right
-    /// for signals not known to be in phase (a swap to another source, a
-    /// sample's loop seam), which add in power.
+    /// The gains are `(cos(pi s / 2), sin(pi s / 2))`, so the squares of the gains sum to one.
+    /// Right for signals not known to be in phase (a swap to another source, a sample's loop
+    /// seam), which add in power.
     EqualPower,
 }
 
 impl FadeLaw {
-    /// `(out, in)`: the gains of the outgoing and the incoming signal at frame
-    /// `k` of a fade `n` frames long, `k < n`, at `x = (k + 1) / (n + 1)`.
+    /// Returns `(out, in)`, the gains of the outgoing and the incoming signal at frame `k` of a
+    /// fade `n` frames long, where `k` is below `n`.
     ///
     /// # Panics
     ///
     /// In debug builds, if `k >= n`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_curve::FadeLaw;
+    /// use tutti_units::Samples;
+    ///
+    /// let (out, incoming) = FadeLaw::EqualAmplitude.gains(Samples::new(1), Samples::new(3));
+    /// // Halfway through a three-frame fade each side is at half.
+    /// assert_eq!(out.get(), 0.5);
+    /// assert_eq!(incoming.get(), 0.5);
+    /// ```
     #[inline]
     #[must_use]
     pub fn gains(self, k: Samples, n: Samples) -> (Amplitude, Amplitude) {

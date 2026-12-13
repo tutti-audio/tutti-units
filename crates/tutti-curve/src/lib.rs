@@ -1,24 +1,16 @@
-//! Easing curves and automation: how a value moves between points over time.
+//! Easing curves and automation: how a value moves from one value to another over time.
 //!
-//! A [`Law`] is a function `g` of progress `t` in `[0, 1]` with `g(0) = 0` and `g(1) = 1`: how a
-//! value moves between two endpoints. It is a closed set of seven (linear, hold, power in, power
-//! out, power in-out, exponential, smootherstep), one `Copy` value a few words long, so a segment
-//! carries one without an `Arc<dyn _>` and a real-time callback can evaluate it without allocating.
-//! A power law's [`Exponent`] and an exponential's [`Curvature`] are checked types that refuse
-//! what the law cannot evaluate.
+//! A [`Law`] is the shape of a move: linear, held, a power curve, an exponential or a smooth
+//! S-curve. A [`Piece`] moves a value from one number to another along a law, and is read at a
+//! progress from 0 to 1. A [`Trajectory`] strings pieces along a timeline measured in beats
+//! ([`Beat`](tutti_units::Beat)): a list of [`Breakpoint`]s, each with a value and the law used
+//! to reach the next, which is how an automation lane (a parameter changing over a song) is
+//! stored. [`FadeLaw`] gives the two gains of a crossfade. Evaluating a law never allocates, so
+//! it can be done inside an audio callback.
 //!
-//! A [`Piece`] is a value moving from one endpoint to another along a `Law`, read at a progress.
-//! A [`Trajectory`] is breakpoints on a beat axis ([`Beat`](tutti_units::Beat)), each with a value
-//! in the unit the trajectory automates and the `Law` of the piece it starts, read at a beat:
-//! the least an automation lane needs. Before the first breakpoint and from the last on the
-//! value is that breakpoint's; a bearing ([`Unit::CIRCULAR`](tutti_units::Unit::CIRCULAR))
-//! moves the short way round.
-//!
-//! A [`FadeLaw`] is the gain pair of a fade between two signals ([`FadeLaw::EqualAmplitude`] for
-//! signals in phase, [`FadeLaw::EqualPower`] for signals that are not), and [`DECLICK`] is the
-//! length in time of a fade; [`declick_frames`] turns it into frames at a rate. A ramp, continuous
-//! interpolation chained block after block, is a linear [`Piece`] read at `(k + 1) / n` for frame `k` of `n`.
-//! A [`FrameProgress`] is how far a move of some frames has got, the counter a glide steps.
+//! The unit types in this crate's signatures come from `tutti-units`, which this crate
+//! re-exports as [`tutti_units`], so you can name them without adding it to your own
+//! `Cargo.toml`. Use the same version if you do add it.
 //!
 //! ```
 //! use tutti_curve::{Breakpoint, Exponent, Law, Piece, Trajectory};
@@ -58,6 +50,8 @@ mod law;
 mod parameter;
 mod piece;
 mod trajectory;
+
+pub use tutti_units;
 
 pub use fade::{DECLICK, FadeLaw, declick_frames};
 pub use frame_progress::FrameProgress;
