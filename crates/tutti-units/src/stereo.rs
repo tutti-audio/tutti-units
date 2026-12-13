@@ -68,16 +68,16 @@ impl Balance {
     ///
     /// ```
     /// use tutti_units::{Amplitude, Balance};
-    /// assert_eq!(Balance::LEFT.gains(), (Amplitude::new(1.0), Amplitude::new(0.0)));
-    /// assert_eq!(Balance::default().gains(), (Amplitude::new(1.0), Amplitude::new(1.0)));
+    /// assert_eq!(Balance::LEFT.gains(), (Amplitude::UNITY, Amplitude::SILENT));
+    /// assert_eq!(Balance::default().gains(), (Amplitude::UNITY, Amplitude::UNITY));
     /// ```
     #[inline]
     #[must_use]
     pub fn gains(self) -> (Amplitude, Amplitude) {
         let b = self.0;
         (
-            Amplitude::new((1.0 - b).min(1.0)),
-            Amplitude::new((1.0 + b).min(1.0)),
+            Amplitude::clamped((1.0 - b).min(1.0)),
+            Amplitude::clamped((1.0 + b).min(1.0)),
         )
     }
 }

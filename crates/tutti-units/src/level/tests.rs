@@ -151,8 +151,8 @@ fn amplitude_is_not_a_normalized_scale() {
     assert_eq!(Db::UNITY.to_amplitude(), Amplitude::UNITY);
     assert_eq!(Db::from_amplitude(Amplitude::UNITY), Db::UNITY);
 
-    // Scalable, because trimming a gain is meaningful.
-    assert_eq!(Amplitude(2.0) * 0.5, Amplitude::UNITY);
+    // Trimming a gain is a product with another amplitude.
+    assert_eq!(Amplitude(2.0) * Amplitude(0.5), Amplitude::UNITY);
 }
 
 #[test]
@@ -255,7 +255,9 @@ fn a_gain_magnitude_drops_the_sign_and_keeps_the_level() {
     assert_eq!(Gain::INVERTING.magnitude(), Amplitude::UNITY);
     assert_eq!(Gain::SILENT.magnitude(), Amplitude::SILENT);
     assert_eq!(Gain(-0.0).magnitude().get().to_bits(), 0.0f64.to_bits());
-    assert!(Gain(f64::NAN).magnitude().get().is_nan());
+    // A NaN gain has no magnitude: it reads as silence, and an infinite one saturates.
+    assert_eq!(Gain(f64::NAN).magnitude(), Amplitude::SILENT);
+    assert_eq!(Gain(f64::INFINITY).magnitude(), Amplitude::MAX);
     for g in [-4.0, -1.0, -0.25, 0.0, 0.25, 1.0, 4.0] {
         assert_eq!(Gain(g).magnitude(), Gain(-g).magnitude());
         assert_eq!(Gain(g).magnitude().get(), g.abs());

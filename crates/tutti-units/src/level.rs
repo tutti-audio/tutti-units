@@ -52,22 +52,27 @@ impl Db {
 
     /// Returns the linear amplitude that this level corresponds to, `10^(db / 20)`.
     ///
+    /// A level whose amplitude is past `f64::MAX` (about 6165.1 dB) gives `Amplitude::MAX`, and a
+    /// NaN level gives [`Amplitude::SILENT`]: the result is always within the range of an
+    /// `Amplitude`.
+    ///
     /// ```
-    /// use tutti_units::Db;
+    /// use tutti_units::{Amplitude, Db};
     /// assert_eq!(Db::new(0.0).to_amplitude().get(), 1.0);
     /// assert!((Db::new(-6.02).to_amplitude().get() - 0.5).abs() < 1e-3);
+    /// assert_eq!(Db::new(7000.0).to_amplitude(), Amplitude::MAX);
+    /// assert_eq!(Db::new(f64::NAN).to_amplitude(), Amplitude::SILENT);
     /// ```
     #[inline]
     #[must_use]
     pub fn to_amplitude(self) -> Amplitude {
-        Amplitude(libm::pow(10.0, self.0 / 20.0))
+        Amplitude::clamped(libm::pow(10.0, self.0 / 20.0))
     }
 
     /// Returns the level of a linear amplitude in decibels, `20 * log10(amp)`.
     ///
-    /// An amplitude of zero (silence) gives `-inf`, not [`FLOOR`](Self::FLOOR), and a negative
-    /// amplitude gives NaN. Use [`max`](Db::max) with [`FLOOR`](Self::FLOOR) if you need a
-    /// finite value.
+    /// An amplitude of zero (silence) gives `-inf`, not [`FLOOR`](Self::FLOOR). Use
+    /// [`max`](Db::max) with [`FLOOR`](Self::FLOOR) if you need a finite value.
     ///
     /// ```
     /// use tutti_units::{Amplitude, Db};
@@ -93,50 +98,88 @@ impl Db {
 /// A linear amplitude factor: 1.0 leaves a signal unchanged, 0.0 silences it and 2.0 is about
 /// +6 dB.
 ///
-/// It is not limited to 0.0 to 1.0, because a level can exceed 1.0. It is meant to be at least
-/// zero (use [`Gain`] for a factor that can be negative), but `new` does not check this.
-/// Convert to decibels with [`Db::from_amplitude`].
+/// An `Amplitude` is always within `0.0..=f64::MAX`: it is not limited to 1.0, because a level
+/// can exceed it, but it is never negative, NaN or infinite. [`new`](Amplitude::new) returns
+/// `None` for a value outside the range, and so does `TryFrom<f64>`;
+/// [`clamped`](Amplitude::clamped) limits the value instead (NaN gives 0.0), and so does
+/// [`Unit::from_raw`]. Use [`Gain`] for a factor that can be negative. Convert to decibels with
+/// [`Db::from_amplitude`].
 ///
 /// # Arithmetic
 ///
-/// `Amplitude` can be compared, scaled by an `f64`, and multiplied by another `Amplitude`
-/// (stages in series). It has no `+`: adding amplitudes is what mixing two signals does, not
-/// what cascading two gains does.
+/// `Amplitude` can be compared and multiplied by another `Amplitude` (stages in series). The
+/// product of two values in the range is never negative or NaN, and one that overflows stops at
+/// `Amplitude::MAX`. There is no `*` or `/` by an `f64`, because a negative factor would make a
+/// wrong amplitude: a scale factor is itself an `Amplitude`. It has no `+`: adding amplitudes is
+/// what mixing two signals does, not what cascading two gains does.
 ///
 /// # Examples
 ///
 /// ```
 /// use tutti_units::Amplitude;
 ///
-/// assert_eq!(Amplitude::new(0.5) * Amplitude::new(0.5), Amplitude::new(0.25));
+/// let half = Amplitude::new(0.5).unwrap();
+/// assert_eq!(half * half, Amplitude::new(0.25).unwrap());
+/// assert_eq!(Amplitude::MAX * Amplitude::MAX, Amplitude::MAX);
+/// assert_eq!(Amplitude::new(-1.0), None);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(Ordered, Bounded, Scalable, Atomic)]
+#[unit(range(what = "not negative and finite", valid = |raw| raw >= 0.0 && raw <= f64::MAX), Atomic)]
 pub struct Amplitude(f64);
 // NOT `Additive`: cascading two gain stages MULTIPLIES them. Summing
 // amplitudes is what mixing two signals does, and that is the signals' job,
 // not the gains'.
+// NOT `Scalable`: a negative factor makes a wrong amplitude.
 
-/// Returns the amplitude of two gain stages in series.
+impl PartialOrd for Amplitude {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.0.partial_cmp(&other.0)
+    }
+}
+
+impl core::fmt::Display for Amplitude {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl Unit for Amplitude {
+    /// Returns [`Amplitude::clamped`] of `v`.
+    #[inline]
+    fn from_raw(v: f64) -> Self {
+        Amplitude::clamped(v)
+    }
+
+    #[inline]
+    fn from_raw_checked(v: f64) -> Option<Self> {
+        Amplitude::new(v)
+    }
+}
+
+/// Returns the amplitude of two gain stages in series, at most `Amplitude::MAX`.
 impl core::ops::Mul for Amplitude {
     type Output = Amplitude;
     #[inline]
     fn mul(self, rhs: Amplitude) -> Amplitude {
-        Amplitude(self.0 * rhs.0)
+        // Both factors are in `0..=f64::MAX`, so the product is not NaN or negative; one that
+        // overflowed is infinite and `min` holds it at the largest amplitude.
+        Amplitude((self.0 * rhs.0).min(f64::MAX))
     }
 }
 
-/// Multiplies by the amplitude of another gain stage in series.
+/// Multiplies by the amplitude of another gain stage in series, stopping at `Amplitude::MAX`.
 impl core::ops::MulAssign for Amplitude {
     #[inline]
     fn mul_assign(&mut self, rhs: Amplitude) {
-        self.0 *= rhs.0;
+        *self = *self * rhs;
     }
 }
 
-/// Multiplies the amplitudes, starting from 1.0.
+/// Multiplies the amplitudes, starting from 1.0 and stopping at `Amplitude::MAX`.
 impl core::iter::Product for Amplitude {
     fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Amplitude::UNITY, |a, b| a * b)
@@ -146,21 +189,60 @@ impl core::iter::Product for Amplitude {
 impl Amplitude {
     /// The amplitude 0.0, which silences a signal.
     pub const SILENT: Amplitude = Amplitude(0.0);
+    /// The largest amplitude, `f64::MAX`.
+    pub const MAX: Amplitude = Amplitude(f64::MAX);
     /// The amplitude 1.0, which leaves a signal unchanged.
     pub const UNITY: Amplitude = Amplitude(1.0);
+
+    /// Returns `v` limited to `0.0..=f64::MAX`, with NaN giving [`SILENT`](Self::SILENT).
+    #[inline]
+    #[must_use]
+    pub fn clamped(v: f64) -> Amplitude {
+        if v.is_nan() {
+            Amplitude::SILENT
+        } else {
+            Amplitude(v.clamp(0.0, f64::MAX))
+        }
+    }
 
     /// Returns the amplitude `t` of the way from `self` to `to`: `self` at 0.0 and `to` at 1.0.
     #[inline]
     #[must_use]
     pub fn lerp(self, to: Amplitude, t: crate::Normalized) -> Amplitude {
-        Amplitude(self.0 + (to.0 - self.0) * t.get())
+        // Rounding can step a hair outside the two ends; the result is held in the range.
+        Amplitude::clamped(self.0 + (to.0 - self.0) * t.get())
+    }
+
+    /// Returns the smaller of `self` and `other`.
+    #[inline]
+    #[must_use]
+    pub fn min(self, other: Self) -> Self {
+        Self(f64::min(self.0, other.0))
+    }
+
+    /// Returns the larger of `self` and `other`.
+    #[inline]
+    #[must_use]
+    pub fn max(self, other: Self) -> Self {
+        Self(f64::max(self.0, other.0))
+    }
+
+    /// Returns `self` limited to `min..=max`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `min > max`, like `f64::clamp`.
+    #[inline]
+    #[must_use]
+    pub fn clamp(self, min: Self, max: Self) -> Self {
+        Self(f64::clamp(self.0, min.0, max.0))
     }
 }
 
 /// A multiplier applied to a signal, which may be negative and so invert it: a polarity flip or a
 /// routing weight.
 ///
-/// Unlike [`Amplitude`], which is meant to be at least zero, a `Gain` has no decibel value,
+/// Unlike [`Amplitude`], which is never negative, a `Gain` has no decibel value,
 /// because a negative gain has no logarithm; use [`to_amplitude`](Gain::to_amplitude) or
 /// [`magnitude`](Gain::magnitude) where a level is meant. For the coefficient of an all-pass
 /// filter use [`AllPassCoefficient`](crate::AllPassCoefficient), and for the amount that a delay
@@ -185,9 +267,8 @@ impl Amplitude {
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Gain(f64);
-// NOT `Scalable`: `Amplitude * f64` scales the amplitude, so a `Gain * f64`
-// that applied it to a sample would read differently for the same `x * 0.5`.
-// Apply with `apply`; compose gains with `Gain * Gain`.
+// NOT `Scalable`: a `Gain * f64` would read differently from applying the gain to a
+// sample for the same `x * 0.5`. Apply with `apply`; compose gains with `Gain * Gain`.
 // NOT `Div` / `Ratio`: a quotient of gains divides by a zero gain. `recip` is
 // the one reciprocal, and refuses zero.
 // NOT a dB view: a negative gain has no logarithm. Take `to_amplitude` and its
@@ -201,22 +282,19 @@ impl Gain {
     /// The gain -1.0, which inverts the polarity of a signal.
     pub const INVERTING: Gain = Gain(-1.0);
 
-    /// Returns this gain as an [`Amplitude`], or `None` if it is negative or NaN.
+    /// Returns this gain as an [`Amplitude`], or `None` if it is negative, NaN or infinite.
     #[inline]
     #[must_use]
     pub fn to_amplitude(self) -> Option<Amplitude> {
-        if self.0 >= 0.0 {
-            Some(Amplitude(self.0.abs()))
-        } else {
-            None
-        }
+        Amplitude::new(self.0)
     }
 
-    /// Returns the absolute value of the gain as an [`Amplitude`]. A NaN gain gives NaN.
+    /// Returns the absolute value of the gain as an [`Amplitude`]: an infinite gain gives
+    /// `Amplitude::MAX` and a NaN gain gives [`Amplitude::SILENT`].
     #[inline]
     #[must_use]
     pub fn magnitude(self) -> Amplitude {
-        Amplitude(self.0.abs())
+        Amplitude::clamped(self.0.abs())
     }
 
     /// Returns `sample` multiplied by this gain.

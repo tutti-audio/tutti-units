@@ -87,6 +87,8 @@ fn a_range_checked_unit_refuses_a_write_outside_its_range() {
     assert_eq!(Feedback::from_cell_checked(0.995), None);
     assert_eq!(BitDepth::from_cell_checked(0.0), None);
     assert_eq!(Metres::from_cell_checked(-1.0), None);
+    assert_eq!(Amplitude::from_cell_checked(-0.5), None);
+    assert_eq!(Amplitude::from_cell_checked(2.0), Amplitude::new(2.0));
     assert_eq!(Q::from_cell_checked(0.0), None);
     assert_eq!(Q::from_cell_checked(-1.0), None);
     assert_eq!(Q::from_cell_checked(0.5), Q::new(0.5));
@@ -94,6 +96,7 @@ fn a_range_checked_unit_refuses_a_write_outside_its_range() {
     assert_eq!(Pan::from_cell(7.0), Pan::MAX);
     assert_eq!(Pan::from_cell(f64::NAN), Pan::NEUTRAL);
     assert_eq!(Normalized::from_cell(-3.0), Normalized::new(0.0).unwrap());
+    assert_eq!(Amplitude::from_cell(-3.0), Amplitude::SILENT);
     assert_eq!(Q::from_cell(-3.0).get(), f64::MIN_POSITIVE);
     assert_eq!(Q::from_cell(f64::NAN), Q::BUTTERWORTH);
 }
@@ -111,7 +114,6 @@ fn a_plain_unit_accepts_any_finite_write() {
             assert!(U::from_cell_checked(cell).is_some());
         }
     }
-    takes_any_finite::<Amplitude>();
     takes_any_finite::<Azimuth>();
     takes_any_finite::<Cents>();
     takes_any_finite::<CompressionRatio>();

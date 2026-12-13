@@ -37,8 +37,13 @@ fn a_conversion_between_units_is_a_named_method() {
         Phase::new(0.25).unwrap().to_radians().get(),
         core::f64::consts::FRAC_PI_2
     );
-    assert_eq!(Db::from_amplitude(Amplitude::new(0.1)).get().round(), -20.0);
-    assert_eq!(Db::new(20.0).to_amplitude(), Amplitude::new(10.0));
+    assert_eq!(
+        Db::from_amplitude(Amplitude::new(0.1).unwrap())
+            .get()
+            .round(),
+        -20.0
+    );
+    assert_eq!(Db::new(20.0).to_amplitude(), Amplitude::new(10.0).unwrap());
     assert_eq!(
         Cents::new(1200.0).to_semitones().to_cents(),
         Cents::new(1200.0)

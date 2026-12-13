@@ -76,10 +76,13 @@ impl FadeLaw {
             .eval(Normalized::clamped((k + 1) as f64 / (n + 1) as f64))
             .get();
         match self {
-            Self::EqualAmplitude => (Amplitude::new(1.0 - s), Amplitude::new(s)),
+            Self::EqualAmplitude => (Amplitude::clamped(1.0 - s), Amplitude::clamped(s)),
             Self::EqualPower => {
                 let a = s * core::f64::consts::FRAC_PI_2;
-                (Amplitude::new(libm::cos(a)), Amplitude::new(libm::sin(a)))
+                (
+                    Amplitude::clamped(libm::cos(a)),
+                    Amplitude::clamped(libm::sin(a)),
+                )
             }
         }
     }
