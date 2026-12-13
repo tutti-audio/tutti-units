@@ -24,7 +24,7 @@ use crate::{SampleRate, Seconds, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Db(f64);
 // dB is logarithmic, so cascaded gain stages ADD — unlike `Beat + Beat`, this
@@ -125,7 +125,7 @@ impl Db {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX), Atomic)]
 pub struct Amplitude(f64);
 // NOT `Additive`: cascading two gain stages MULTIPLIES them. Summing
@@ -199,7 +199,7 @@ impl Amplitude {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Gain(f64);
 // NOT `Scalable`: a `Gain * f64` would read differently from applying the gain to a

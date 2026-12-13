@@ -38,7 +38,7 @@ use tutti_units::Unit;
 /// assert_eq!(PitchClassSet::new(0x1000), None);
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(bits = 12))]
 pub struct PitchClassSet(u16);
 

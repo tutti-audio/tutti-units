@@ -19,7 +19,7 @@ use tutti_units::Unit;
 /// assert!(Exponent::new(-2.0).is_none());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(
     what = "a finite exponent above 0",
     valid = |raw| raw.is_finite() && raw > 0.0
@@ -41,7 +41,7 @@ pub struct Exponent(f64);
 /// assert!(Curvature::new(f64::INFINITY).is_none());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(
     what = "a finite curvature within -64..=64",
     valid = |raw| raw.is_finite() && raw >= -64.0 && raw <= 64.0

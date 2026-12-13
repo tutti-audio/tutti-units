@@ -27,7 +27,7 @@ use crate::{Radians, Seconds, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Default, Signed, Circular, Atomic)]
 pub struct Azimuth(f64);
 // `Neg` is meaningful: it mirrors a bearing across the front axis. Everything else is a named
@@ -100,7 +100,7 @@ impl Azimuth {
 /// there: use `Elevation::clamped(elevation.get() + arc.get())`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
 pub struct Elevation(f64);
 
@@ -158,7 +158,7 @@ impl Direction {
 /// the result into the canonical range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct ArcDegrees(f64);
 /// A distance in metres, never negative.
@@ -186,7 +186,7 @@ pub struct ArcDegrees(f64);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct Metres(f64);
 
@@ -265,7 +265,7 @@ impl core::ops::Div<Speed> for Metres {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct Speed(f64);
 

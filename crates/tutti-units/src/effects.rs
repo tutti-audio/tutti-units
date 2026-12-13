@@ -30,7 +30,7 @@ use crate::{Radians, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct Q(f64);
 // NOT `Additive`: two Q values do not sum into a third.
@@ -54,7 +54,7 @@ impl Q {
 /// `Resonance` has no `+` or `*`, because the result could not be checked against the range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Resonance(f64);
 
@@ -74,7 +74,7 @@ impl Resonance {
 /// the response of the curve is not linear.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Atomic)]
 pub struct Drive(f64);
 // NOT `Scalable`: "twice the drive" is not twice anything — the curve's
@@ -100,7 +100,7 @@ impl Drive {
 /// [`stable_pair`](Feedback::stable_pair) to scale two feedback paths that feed the same loop.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 0.99, neutral = 0.0), Atomic)]
 pub struct Feedback(f64);
 
@@ -159,7 +159,7 @@ impl Feedback {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(
     range(
         min = -0.999_999_999_999_999_9,
@@ -194,7 +194,7 @@ pub struct AllPassCoefficient(f64);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 0.999_999_999_999_999_9, neutral = 0.0), Atomic)]
 pub struct PerTripDecay(f64);
 
@@ -218,7 +218,7 @@ impl PerTripDecay {
 /// doubling a ratio does not double the gain reduction.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Atomic)]
 pub struct CompressionRatio(f64);
 // NOT `Additive`: 4:1 plus 4:1 is not 8:1.
@@ -251,7 +251,7 @@ impl CompressionRatio {
 /// `HoldFactor` has no `+` or `*`: a scaled factor could fall below 1 or between whole frames.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 1.0, max = 4294967295.0, neutral = 1.0), Atomic)]
 pub struct HoldFactor(f64);
 // NOT `Additive`: two holds do not sum into a third.
@@ -276,7 +276,7 @@ pub struct HoldFactor(f64);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct ModulationIndex(f64);
 
@@ -311,7 +311,7 @@ impl ModulationIndex {
 /// the bits is not twice anything audible.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 1.0, max = 32.0, neutral = 8.0), Atomic)]
 pub struct BitDepth(f64);
 // NOT `Additive`: two word lengths do not sum into a third; the bits a quantizer

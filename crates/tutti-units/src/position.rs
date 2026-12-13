@@ -33,7 +33,7 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct SampleSpan(f64);
 
@@ -169,7 +169,7 @@ impl core::ops::Div for SampleSpan {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Scalable, Atomic)]
 pub struct SamplePosition(f64);
 // The pairing with `SampleSpan`: a position moved by a span is a position, and the span between

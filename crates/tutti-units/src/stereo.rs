@@ -28,7 +28,7 @@ use crate::{Azimuth, Bipolar};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Pan(f64);
 impl Pan {
@@ -51,7 +51,7 @@ impl Pan {
 /// `Balance` can be compared, but it has no `+` or `*`, like [`Pan`].
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Balance(f64);
 impl Balance {
@@ -90,7 +90,7 @@ impl Balance {
 /// [`clamped`](StereoWidth::clamped) limits the value instead, and gives 1.0 for NaN.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 12.0, neutral = 1.0), Atomic)]
 pub struct StereoWidth(f64);
 
@@ -105,7 +105,7 @@ impl StereoWidth {
 /// It is not a [`Mix`]: it blends no pair of signals, although it has the same range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Spread(f64);
 
@@ -131,7 +131,7 @@ impl Spread {
 /// point.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
 pub struct Mix(f64);
 impl Mix {

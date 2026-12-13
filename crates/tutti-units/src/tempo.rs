@@ -28,7 +28,7 @@ use crate::{At, OutOfRange, SampleRate, Seconds, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Affine(BeatDuration), Atomic)]
 pub struct Beat(f64);
 
@@ -104,7 +104,7 @@ impl From<Beat> for At {
 /// ```
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
 pub struct Bpm(f64);
 
@@ -231,7 +231,7 @@ impl core::fmt::Display for Bpm {
 /// [`rem_euclid`](BeatDuration::rem_euclid) to wrap a negative duration into a span.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(
     Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Atomic
 )]
@@ -300,7 +300,7 @@ impl BeatDuration {
 /// ```
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FramesPerBeat(f64);
 
@@ -328,7 +328,7 @@ impl FramesPerBeat {
 /// doubling the length halves the rate. [`Beat::to_cycles`] converts a position to cycles.
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct BeatsPerCycle(f64);
 
@@ -380,7 +380,7 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
 pub struct PlaybackRate(f64);
 

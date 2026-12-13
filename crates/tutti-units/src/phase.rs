@@ -31,7 +31,7 @@ use crate::{Hz, SampleRate, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(what = "within 0 (included) and 1 (excluded)", valid = |raw| raw >= 0.0 && raw < 1.0), Atomic)]
 pub struct Phase(f64);
 // NOT `Bounded`: clamping a phase is never the right answer — a phase
@@ -141,7 +141,7 @@ impl Phase {
 /// would not wrap.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct PhaseIncrement(f64);
 // Deliberately NOT `Affine(PhaseIncrement)`, for the same reason
@@ -266,7 +266,7 @@ impl From<PhaseIncrement> for PhaseStep {
 /// [`wrapped_signed`](Radians::wrapped_signed) instead.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(Default, Additive, Signed, Scalable, Atomic)]
 pub struct Radians(f64);
 // NOT `Ordered` / `Bounded`, for the reason `Azimuth` gives: a

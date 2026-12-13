@@ -33,7 +33,7 @@ use crate::{Quantity, Unit};
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0), Atomic)]
 pub struct Velocity(f64);
 // NOT `Scalable`: `velocity * 0.5` reads as "half as loud", which is
@@ -91,7 +91,7 @@ impl Velocity {
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Bipolar(f64);
 
@@ -120,7 +120,7 @@ impl Bipolar {}
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Normalized(f64);
 

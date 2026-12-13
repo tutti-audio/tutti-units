@@ -21,7 +21,7 @@ use {
 /// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(min = 1, max = 64))]
 pub struct BeatsPerBar(u32);
 
@@ -69,7 +69,7 @@ impl core::fmt::Display for BeatsPerBar {
 /// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
-#[cfg_attr(feature = "serde", unit(Serde))]
+#[unit(Serde(feature = "serde"))]
 #[unit(range(
     what = "a power of two from 1 to 64",
     valid = |raw| raw.is_power_of_two() && raw <= MAX_NOTE_VALUE
