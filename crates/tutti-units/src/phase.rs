@@ -7,10 +7,9 @@ use crate::{Hz, SampleRate, Unit};
 /// The position within one cycle of a repeating waveform, in turns rather than radians: 0.0 is
 /// the start of the cycle and 0.5 the halfway point.
 ///
-/// [`Phase::wrapped`] returns a value in `[0.0, 1.0)` for any finite input. [`Phase::new`] does
-/// not check or wrap its argument, so a `Phase` made with it can be outside that range; use
-/// `wrapped` for a number of unknown range. Convert to radians with
-/// [`to_radians`](Phase::to_radians).
+/// A `Phase` is always in `[0.0, 1.0)`: [`Phase::new`] refuses a number outside it, NaN and the
+/// infinities included, and every operator keeps the value inside. [`Phase::wrapped`] brings
+/// any finite number into range. Convert to radians with [`to_radians`](Phase::to_radians).
 ///
 /// # Arithmetic
 ///
@@ -26,65 +25,97 @@ use crate::{Hz, SampleRate, Unit};
 /// use tutti_units::{Phase, PhaseIncrement};
 ///
 /// assert_eq!(Phase::wrapped(-0.25), Phase::new(0.75));
-/// assert_eq!(Phase::new(0.75).wrapping_add(PhaseIncrement::new(0.5)), Phase::new(0.25));
+/// assert_eq!(Phase::new(1.0), None);
+/// let advanced = Phase::new(0.75).unwrap().wrapping_add(PhaseIncrement::new(0.5));
+/// assert_eq!(advanced, Phase::new(0.25));
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(Default, Ordered, Atomic)]
+#[unit(range(what = "within 0 (included) and 1 (excluded)", valid = |raw| raw >= 0.0 && raw < 1.0), Atomic)]
 pub struct Phase(f64);
 // NOT `Bounded`: clamping a phase is never the right answer — a phase
 // past the end of a cycle belongs at the *start* of the next one, not pinned to
 // 0.999. `wrapped` is the constraint.
 // NOT `Additive`: `Phase + Phase` is two positions summed, with the same
-// no-origin problem as `Beat + Beat`. Advancing is `advance(PhaseIncrement)`.
+// no-origin problem as `Beat + Beat`. Advancing is `wrapping_add(PhaseIncrement)`.
 // NOT `Scalable`: scaling a position depends on where zero is.
 // NOT `Modular`: it generates `%`, which is one of the two wrong wraps
 // this type exists to eliminate.
+
+impl PartialOrd for Phase {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.0.partial_cmp(&other.0)
+    }
+}
+
+impl Default for Phase {
+    /// The start of a cycle, [`Phase::START`].
+    #[inline]
+    fn default() -> Self {
+        Phase::START
+    }
+}
+
+impl core::fmt::Display for Phase {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0, f)
+    }
+}
 
 impl Phase {
     /// The start of a cycle, 0.0.
     pub const START: Phase = Phase(0.0);
 
-    /// Returns `v` wrapped into `[0.0, 1.0)`, so that -0.25 becomes 0.75.
+    /// Returns `v` wrapped into `[0.0, 1.0)`, so that -0.25 becomes 0.75, or `None` if `v` is
+    /// NaN or infinite.
     ///
-    /// NaN and the infinities give NaN. A tiny negative value such as `-1e-9` gives the largest
-    /// value below 1.0, not 1.0.
+    /// A tiny negative value such as `-1e-9` gives the largest value below 1.0, not 1.0.
     ///
     /// ```
     /// use tutti_units::Phase;
     /// assert_eq!(Phase::wrapped(1.25), Phase::new(0.25));
-    /// assert!(Phase::wrapped(-1e-9).get() < 1.0);
-    /// assert!(Phase::wrapped(f64::NAN).get().is_nan());
+    /// assert!(Phase::wrapped(-1e-9).unwrap().get() < 1.0);
+    /// assert_eq!(Phase::wrapped(f64::NAN), None);
+    /// assert_eq!(Phase::wrapped(f64::INFINITY), None);
     /// ```
     #[inline]
     #[must_use]
-    pub fn wrapped(v: f64) -> Phase {
+    pub fn wrapped(v: f64) -> Option<Phase> {
         // A value already in range, or one cycle past it (the usual result of advancing by less
         // than a cycle), is taken without the `fmod` call that `rem_euclid` makes. `v - 1.0` is
         // exact in `[1, 2)`, so both shortcuts equal `rem_euclid`.
         if (0.0..1.0).contains(&v) {
-            Phase(v)
+            Some(Phase(v + 0.0))
         } else if (1.0..2.0).contains(&v) {
-            Phase(v - 1.0)
+            Some(Phase(v - 1.0))
+        } else if !v.is_finite() {
+            None
         } else {
             // `rem_euclid` rounds a tiny negative value up to 1.0; it becomes the largest value
             // below 1.0 instead.
             let r = crate::maths::rem_euclid_f64(v, 1.0);
-            Phase(if r >= 1.0 { 1.0_f64.next_down() } else { r })
+            Some(Phase(if r >= 1.0 {
+                1.0_f64.next_down()
+            } else {
+                r + 0.0
+            }))
         }
     }
 
-    /// Returns the phase `d` later, wrapped into `[0.0, 1.0)`. `d` may be negative.
+    /// Returns the phase `d` later, wrapped into `[0.0, 1.0)`, or `None` if the sum is not
+    /// finite (a NaN or infinite `d`). `d` may be negative.
     #[inline]
     #[must_use]
-    pub fn wrapping_add(self, d: PhaseIncrement) -> Phase {
+    pub fn wrapping_add(self, d: PhaseIncrement) -> Option<Phase> {
         Phase::wrapped(self.0 + d.0)
     }
 
     /// Returns the sine of this phase as an angle, `sin(2 * pi * phase)`.
     ///
-    /// The result is the same on every platform, and `Phase::new(0.25).sin()` is exactly 1.0.
+    /// The result is the same on every platform, and `Phase::new(0.25)` has a sine of exactly 1.0.
     #[inline]
     #[must_use]
     pub fn sin(self) -> f64 {
@@ -262,10 +293,11 @@ impl Radians {
         libm::cos(self.0)
     }
 
-    /// Returns this angle as a [`Phase`], wrapped into `[0.0, 1.0)`.
+    /// Returns this angle as a [`Phase`], wrapped into `[0.0, 1.0)`, or `None` if the angle is
+    /// NaN or infinite.
     #[inline]
     #[must_use]
-    pub fn to_phase(self) -> Phase {
+    pub fn to_phase(self) -> Option<Phase> {
         Phase::wrapped(self.0 / core::f64::consts::TAU)
     }
 
@@ -343,31 +375,31 @@ impl Radians {
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Phase;
-/// let _ = Phase::new(0.5) + Phase::new(0.25);
+/// let _ = Phase::new(0.5).unwrap() + Phase::new(0.25).unwrap();
 /// ```
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Phase;
-/// let _ = Phase::new(0.5) * 2.0;
+/// let _ = Phase::new(0.5).unwrap() * 2.0;
 /// ```
 ///
 /// ```compile_fail,E0599
 /// use tutti_units::Phase;
-/// let _ = Phase::new(0.5).clamp(Phase::ZERO, Phase::new(0.9));
+/// let _ = Phase::new(0.5).unwrap().clamp(Phase::START, Phase::new(0.9).unwrap());
 /// ```
 ///
 /// - `Phase % Phase`: `%` is one of the two sign-preserving wraps this type was introduced to eliminate. `wrapped` is the only wrap.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Phase;
-/// let _ = Phase::new(1.5) % Phase::new(1.0);
+/// let _ = Phase::new(0.5).unwrap() % Phase::new(0.25).unwrap();
 /// ```
 ///
 /// - `Phase + PhaseIncrement`: `wrapping_add`, which wraps; the operator would not.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::{Phase, PhaseIncrement};
-/// let _ = Phase::new(0.5) + PhaseIncrement::new(0.75);
+/// let _ = Phase::new(0.5).unwrap() + PhaseIncrement::new(0.75);
 /// ```
 #[cfg(doctest)]
 struct OmittedPhaseOperators;

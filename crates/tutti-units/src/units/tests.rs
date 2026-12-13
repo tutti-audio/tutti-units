@@ -34,7 +34,7 @@ fn a_conversion_between_units_is_a_named_method() {
     assert_eq!(Cents::new(150.0).to_semitones(), Semitones::new(1.5));
     assert_eq!(Semitones::new(1.5).to_cents(), Cents::new(150.0));
     assert_eq!(
-        Phase::new(0.25).to_radians().get(),
+        Phase::new(0.25).unwrap().to_radians().get(),
         core::f64::consts::FRAC_PI_2
     );
     assert_eq!(Db::from_amplitude(Amplitude::new(0.1)).get().round(), -20.0);
@@ -91,19 +91,19 @@ fn the_wraps_hold_their_half_open_range_at_the_seam() {
         -5.5e-17,
         -1.1e-16,
     ] {
-        let p = Phase::wrapped(v);
+        let p = Phase::wrapped(v).unwrap();
         assert!((0.0..1.0).contains(&p.get()), "wrapped({v:e}) = {p}");
-        assert_eq!(p, Phase::new(below_one), "{v:e}");
+        assert_eq!(Some(p), Phase::new(below_one), "{v:e}");
     }
     // Ordinary inputs keep their exact figures.
     assert_eq!(Phase::wrapped(-0.25), Phase::new(0.75));
-    assert_eq!(Phase::wrapped(0.0), Phase::ZERO);
-    assert_eq!(Phase::wrapped(1.0), Phase::ZERO);
-    assert_eq!(Phase::wrapped(2.0), Phase::ZERO);
-    assert_eq!(Phase::wrapped(-1.0), Phase::ZERO);
-    // NaN and the infinities give NaN.
+    assert_eq!(Phase::wrapped(0.0), Some(Phase::START));
+    assert_eq!(Phase::wrapped(1.0), Some(Phase::START));
+    assert_eq!(Phase::wrapped(2.0), Some(Phase::START));
+    assert_eq!(Phase::wrapped(-1.0), Some(Phase::START));
+    // NaN and the infinities are refused.
     for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        assert!(Phase::wrapped(v).get().is_nan());
+        assert_eq!(Phase::wrapped(v), None);
     }
 
     let top = 360.0_f64.next_down() - 180.0;

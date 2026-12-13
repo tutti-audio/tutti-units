@@ -19,13 +19,13 @@ fn phase_wrap_lands_a_negative_phase_in_range() {
     assert_eq!(-0.25_f64 % 1.0, -0.25);
     assert_eq!((-0.25_f64).fract(), -0.25);
     // `rem_euclid` — the only wrap `Phase` performs.
-    assert_eq!(Phase::wrapped(-0.25), Phase(0.75));
+    assert_eq!(Phase::wrapped(-0.25), Some(Phase(0.75)));
 
-    assert_eq!(Phase::wrapped(1.25), Phase(0.25));
-    assert_eq!(Phase::wrapped(0.5), Phase(0.5));
+    assert_eq!(Phase::wrapped(1.25), Some(Phase(0.25)));
+    assert_eq!(Phase::wrapped(0.5), Some(Phase(0.5)));
     // Many turns out, either direction, still lands in range.
-    assert_eq!(Phase::wrapped(-3.25), Phase(0.75));
-    assert_eq!(Phase::wrapped(7.5), Phase(0.5));
+    assert_eq!(Phase::wrapped(-3.25), Some(Phase(0.75)));
+    assert_eq!(Phase::wrapped(7.5), Some(Phase(0.5)));
 }
 
 /// `wrapped`'s two shortcuts are `rem_euclid`, bit for bit — including at
@@ -53,10 +53,17 @@ fn the_wrap_shortcuts_are_rem_euclid_exactly() {
         probes.push((state >> 8) as f64 / (1u32 << 24) as f64 * 6.0 - 2.0);
     }
     for v in probes {
-        let want = v.rem_euclid(1.0);
-        let got = Phase::wrapped(v).get();
+        // A `Phase` holds no negative zero, so `-0.0` is compared as `+0.0`.
+        let want = v.rem_euclid(1.0) + 0.0;
+        let Some(got) = Phase::wrapped(v).map(Phase::get) else {
+            assert!(
+                want.is_nan(),
+                "wrapped({v:e}) refused, rem_euclid gives {want:e}"
+            );
+            continue;
+        };
         assert!(
-            got.to_bits() == want.to_bits() || (got.is_nan() && want.is_nan()),
+            got.to_bits() == want.to_bits(),
             "wrapped({v:e}) = {got:e}, rem_euclid gives {want:e}"
         );
     }
@@ -66,8 +73,8 @@ fn the_wrap_shortcuts_are_rem_euclid_exactly() {
 fn phase_advances_backwards_without_escaping_the_cycle() {
     // A reverse-rate modulator: the case a sign-preserving wrap breaks.
     let p = Phase(0.1).wrapping_add(PhaseIncrement(-0.25));
-    assert_eq!(p, Phase(0.85));
-    assert!((0.0..1.0).contains(&p.get()));
+    assert_eq!(p, Some(Phase(0.85)));
+    assert!((0.0..1.0).contains(&p.unwrap().get()));
 
     // Forward across the seam.
     assert_eq!(
@@ -78,7 +85,7 @@ fn phase_advances_backwards_without_escaping_the_cycle() {
     // Walking a full cycle backwards stays in range at every step.
     let mut cursor = Phase::START;
     for _ in 0..40 {
-        cursor = cursor.wrapping_add(PhaseIncrement(-0.1));
+        cursor = cursor.wrapping_add(PhaseIncrement(-0.1)).unwrap();
         assert!((0.0..1.0).contains(&cursor.get()));
     }
 }
@@ -183,8 +190,8 @@ fn radians_wrap_signed_rather_than_saturating() {
 fn turns_and_radians_convert_both_ways() {
     assert_eq!(Phase(0.5).to_radians(), Radians(core::f64::consts::PI));
     assert_eq!(Phase::START.to_radians(), Radians(0.0));
-    assert_eq!(Radians::TAU.to_phase(), Phase::START);
-    assert_eq!(Radians(core::f64::consts::PI).to_phase(), Phase(0.5));
+    assert_eq!(Radians::TAU.to_phase(), Some(Phase::START));
+    assert_eq!(Radians(core::f64::consts::PI).to_phase(), Some(Phase(0.5)));
 
     // A quarter turn is the sine peak — the check that the units line up
     // rather than being off by tau somewhere.
@@ -281,7 +288,7 @@ fn the_wraps_and_the_phase_step_narrow_to_the_f32_figures() {
         0
     ));
     assert!(narrows_to(
-        Phase(0.5).wrapping_add(PhaseIncrement(0.25)).get(),
+        Phase(0.5).wrapping_add(PhaseIncrement(0.25)).unwrap().get(),
         0.75,
         0
     ));
@@ -398,4 +405,32 @@ fn a_negative_increment_steps_back_by_the_two_s_complement_of_the_positive_step(
         PhaseStep::from(PhaseIncrement(-(2f64.powi(-60)))).get(),
         0_u64.wrapping_sub(16)
     );
+}
+
+/// A phase starts a cycle by default, is ordered by its turns, and holds no negative zero.
+#[test]
+fn a_phase_defaults_to_the_start_and_is_ordered() {
+    assert_eq!(Phase::default(), Phase::START);
+    assert!(Phase(0.25) < Phase(0.5));
+    assert_eq!(Phase::new(-0.0).unwrap().get().to_bits(), 0.0_f64.to_bits());
+    assert_eq!(
+        Phase::wrapped(-0.0).unwrap().get().to_bits(),
+        0.0_f64.to_bits()
+    );
+}
+
+/// `wrapped` refuses NaN and the infinities, and `wrapping_add` refuses a sum that is not
+/// finite: a NaN increment, and an infinite one.
+#[test]
+fn wrapped_and_wrapping_add_refuse_what_is_not_finite() {
+    for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(Phase::wrapped(v), None, "{v}");
+        assert_eq!(Radians(v).to_phase(), None, "{v}");
+        assert_eq!(Phase(0.5).wrapping_add(PhaseIncrement(v)), None, "{v}");
+    }
+    // The widest finite increments still land in range.
+    for v in [f64::MAX, -f64::MAX] {
+        let p = Phase::wrapped(v).unwrap();
+        assert!((0.0..1.0).contains(&p.get()));
+    }
 }

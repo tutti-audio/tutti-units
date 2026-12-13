@@ -10,6 +10,7 @@ mod effects;
 mod frequency;
 mod latency;
 mod level;
+mod phase;
 mod pitch;
 mod position;
 mod space;
