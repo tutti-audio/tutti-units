@@ -140,3 +140,17 @@ fn pitch_classes_enumerate_in_order() {
     assert_eq!(PitchClass::from_semitones_above_c(12), PitchClass::C);
     assert_eq!(PitchClass::from_semitones_above_c(13), PitchClass::CSharp);
 }
+
+/// A shift too large for an `i32` of semitones saturates at the `i32` range and then wraps
+/// the octave as documented, instead of overflowing.
+#[test]
+fn a_huge_transposition_saturates_instead_of_overflowing() {
+    assert_eq!(
+        Note::A4.transpose(Semitones::new(1e12)),
+        Note::from_semitones_above_c0(i32::MAX),
+    );
+    assert_eq!(
+        Note::A4.transpose(Semitones::new(-1e12)),
+        Note::from_semitones_above_c0(i32::MIN.saturating_add(Note::A4.semitones_above_c0())),
+    );
+}

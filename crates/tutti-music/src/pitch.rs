@@ -283,7 +283,7 @@ impl Note {
     #[inline]
     #[must_use]
     pub fn transpose(self, by: Semitones) -> Self {
-        Self::from_semitones_above_c0(self.semitones_above_c0() + by.get() as i32)
+        Self::from_semitones_above_c0(self.semitones_above_c0().saturating_add(by.get() as i32))
     }
 
     /// Returns the frequency in twelve-tone equal temperament with A4 at 440 Hz. Other
