@@ -11,7 +11,7 @@ use crate::Unit;
 ///
 /// Each count type in this crate counts one kind of thing, so a count of blocks cannot be added
 /// to a count of frames ([`Samples`](crate::Samples)) or of anything else. It is an integer that
-/// can be compared, not a [`Unit`](crate::Unit).
+/// can be compared, not a [`Unit`].
 ///
 /// # Arithmetic
 ///

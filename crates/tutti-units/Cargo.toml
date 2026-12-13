@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 readme = "README.md"
 keywords = ["audio", "units", "real-time", "no_std", "dsp"]
+exclude = ["tests/", "benches/", "**/tests.rs", "**/tests/"]
 categories = ["multimedia::audio", "no-std", "no-std::no-alloc"]
 
 [lints]

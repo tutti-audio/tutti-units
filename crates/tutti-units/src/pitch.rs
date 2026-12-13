@@ -153,7 +153,7 @@ impl CentsSpan {
 /// It is finite and greater than zero; [`new`](FrequencyRatio::new) returns `None` otherwise,
 /// and so does `TryFrom<f64>`. A ratio that is not a whole number gives an inharmonic partial.
 /// Multiplying an [`Hz`] by a `FrequencyRatio` gives an `Hz`. It is not a
-/// [`Unit`](crate::Unit).
+/// [`Unit`].
 ///
 /// # Arithmetic
 ///

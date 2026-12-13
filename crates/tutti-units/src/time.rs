@@ -94,7 +94,7 @@ impl Seconds {
     /// Unlike [`to_samples`](Self::to_samples) it keeps negative values. NaN gives 0, and a
     /// value too large for an `i64` (an infinity included) stops at the largest or smallest
     /// `i64`. The result is a plain `i64`, because the crate has no signed frame type:
-    /// [`Frame`](crate::Frame) is unsigned.
+    /// [`Frame`] is unsigned.
     ///
     /// ```
     /// use tutti_units::{SampleRate, Seconds};
@@ -183,7 +183,7 @@ impl Seconds {
 /// A number of SMPTE timecode frames, which may include a fraction.
 ///
 /// A timecode frame is a video frame (24, 25, 30 or another number per second), not an audio
-/// frame: for that, see [`Frame`](crate::Frame). The number counts the frames that have elapsed,
+/// frame: for that, see [`Frame`]. The number counts the frames that have elapsed,
 /// not the label shown on a timecode display; drop-frame timecode skips some labels. Use
 /// [`round`](TimecodeFrames::round) and [`floor`](TimecodeFrames::floor) to get a whole count.
 ///

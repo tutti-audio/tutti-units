@@ -273,7 +273,7 @@ impl From<Frame> for At {
 /// One frame holds one value for every channel, so `Samples` is not a count of interleaved
 /// values. It is a count, not a position: for a position in a stream see [`Frame`], and for a
 /// position in a buffer that may be fractional see [`SamplePosition`](crate::SamplePosition).
-/// `Samples` does not implement [`Unit`](crate::Unit): it is an integer, so it is not
+/// `Samples` does not implement [`Unit`]: it is an integer, so it is not
 /// automated like a float quantity.
 ///
 /// # Arithmetic

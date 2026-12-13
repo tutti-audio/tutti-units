@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 readme = "README.md"
 keywords = ["audio", "units", "derive", "validation", "parameter"]
+exclude = ["tests/", "benches/", "**/tests.rs", "**/tests/"]
 categories = ["multimedia::audio", "rust-patterns"]
 
 [lib]

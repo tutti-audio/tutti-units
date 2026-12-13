@@ -164,7 +164,7 @@ impl Amplitude {
 /// because a negative gain has no logarithm; use [`to_amplitude`](Gain::to_amplitude) or
 /// [`magnitude`](Gain::magnitude) where a level is meant. For the coefficient of an all-pass
 /// filter use [`AllPassCoefficient`](crate::AllPassCoefficient), and for the amount that a delay
-/// feeds back use [`Feedback`](crate::Feedback).
+/// feeds back use [`Feedback`].
 ///
 /// # Arithmetic
 ///
