@@ -20,7 +20,7 @@
 //!
 //! // A piece from 0 to 8, halfway along a quadratic ease-in.
 //! let half = Normalized::new(0.5).unwrap();
-//! assert_eq!(Piece::new(0.0, 8.0).with_law(ease_in).value(false, half), 2.0);
+//! assert_eq!(Piece::new(0.0, 8.0).with_law(ease_in).value(half), 2.0);
 //!
 //! // The same move over four beats, read at beat 2.
 //! let mut lane = Trajectory::new();

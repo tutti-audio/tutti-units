@@ -290,7 +290,12 @@ impl<U: Unit> Trajectory<U> {
         let (p, q) = (self.breakpoints[next - 1], self.breakpoints[next]);
         let t = Normalized::clamped((beat - p.time) / (q.time - p.time));
         let piece = Piece::new(p.value.get(), q.value.get()).with_law(p.law);
-        Some(self.clamped(piece.value(U::CIRCULAR, t)))
+        let value = if U::CIRCULAR {
+            piece.value_circular(t)
+        } else {
+            piece.value(t)
+        };
+        Some(self.clamped(value))
     }
 
     fn clamped(&self, value: f64) -> U {
