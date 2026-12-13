@@ -386,6 +386,12 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
             }
         }
 
+        /// Converts the number to the type.
+        ///
+        /// # Errors
+        ///
+        /// Returns an `OutOfRange` holding the number if it is not in the
+        /// range.
         impl ::core::convert::TryFrom<#raw> for #ty {
             type Error = #units::OutOfRange<Self>;
 
@@ -395,6 +401,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
             }
         }
 
+        /// Returns the wrapped value.
         impl ::core::convert::From<#ty> for #raw {
             #[inline]
             fn from(value: #ty) -> #raw {
