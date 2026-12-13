@@ -1,33 +1,70 @@
-//! One check that a range-checked type keeps the contract.
-//! It names none of the types it checks: a crate states, for its own type, how to build it and
-//! which raws it takes and refuses.
+//! Checks that a range-checked type (one whose constructor returns `None` for a value it cannot
+//! hold) keeps the contract: [`check_range_contract`] for the constructor and conversions,
+//! [`check_range_serde`] for the serde form. They name none of the types they check: a crate
+//! states, for its own type, how to build it and which raws (the plain numbers the type wraps)
+//! it takes and refuses.
 
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
 
-/// What a type's author states: how to build it and which raws it takes.
+/// A type's constructor and accessor, with a list of raw values it should accept and a list it
+/// should refuse, as input to [`check_range_contract`] and [`check_range_serde`].
 #[derive(Debug)]
 pub struct RangeContract<'a, T, R> {
-    /// The checked constructor.
+    /// The checked constructor: returns `None` for a raw the type cannot hold.
     pub new: fn(R) -> Option<T>,
-    /// The accessor back to the raw.
+    /// The accessor that returns the raw the type wraps.
     pub get: fn(T) -> R,
-    /// Raws the type accepts.
+    /// Values of the raw type that `new` must accept.
     pub valid: &'a [R],
-    /// Raws the type refuses.
+    /// Values of the raw type that `new` must refuse.
     pub invalid: &'a [R],
 }
 
-/// Checks that a type keeps the range contract.
+/// Checks the constructor and conversions of a range-checked type.
 ///
 /// For each valid raw, `new`, `get`, `TryFrom`, and `Into` agree. For each
 /// invalid raw, `new` is `None`, `TryFrom` errs with an error that carries the
 /// raw (its `Debug` and its `Display` show it). The serde half is
 /// [`check_range_serde`].
 ///
+/// # Examples
+///
+/// ```
+/// use tutti_test_support::range_contract::{RangeContract, check_range_contract};
+///
+/// // A percentage from 0 to 100.
+/// #[derive(Clone, Copy, Debug, PartialEq)]
+/// struct Percent(u8);
+/// #[derive(Debug)]
+/// struct OutOfRange(u8);
+/// impl core::fmt::Display for OutOfRange {
+///     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+///         write!(f, "{:?} is over 100", self.0)
+///     }
+/// }
+/// impl TryFrom<u8> for Percent {
+///     type Error = OutOfRange;
+///     fn try_from(raw: u8) -> Result<Self, OutOfRange> {
+///         if raw <= 100 { Ok(Percent(raw)) } else { Err(OutOfRange(raw)) }
+///     }
+/// }
+/// impl From<Percent> for u8 {
+///     fn from(p: Percent) -> u8 { p.0 }
+/// }
+///
+/// check_range_contract(&RangeContract {
+///     new: |raw| Percent::try_from(raw).ok(),
+///     get: u8::from,
+///     valid: &[0, 50, 100],
+///     invalid: &[101, 255],
+/// });
+/// ```
+///
 /// # Panics
 ///
-/// Panics, naming the raw, when the type breaks the contract.
+/// Panics if `valid` or `invalid` is empty, or, naming the raw, if the type breaks the
+/// contract.
 pub fn check_range_contract<T, R>(c: &RangeContract<'_, T, R>)
 where
     T: TryFrom<R> + Into<R> + Copy + PartialEq + Debug,
@@ -64,7 +101,8 @@ where
 ///
 /// # Panics
 ///
-/// Panics, naming the raw, when the type breaks the serde contract.
+/// Panics if `valid` or `invalid` is empty, or, naming the raw, if the type breaks the serde
+/// contract.
 pub fn check_range_serde<T, R>(c: &RangeContract<'_, T, R>)
 where
     T: Copy + PartialEq + Debug + Serialize + DeserializeOwned,

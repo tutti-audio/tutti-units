@@ -11,7 +11,7 @@ nothing stops a cutoff in milliseconds reaching a filter that wants hertz. Here 
 type, with only the operators that make sense for it: two times add, a time and a rate give a
 frame count, two decibel levels do not multiply. A value with a range (a mix, a pan, a sample
 rate) refuses what is out of range instead of clamping it. `tutti-units` is `no_std` and does not
-allocate; the others are `no_std` with `alloc`.
+allocate; `tutti-param`, `tutti-music`, `tutti-tempo` and `tutti-curve` are `no_std` with `alloc`.
 
 ```rust
 use tutti_units::{Db, Hz, Mix, SampleRate, Seconds};
@@ -20,10 +20,20 @@ let rate = SampleRate::new(48_000.0).unwrap();
 let attack = Seconds::new(0.010);
 assert_eq!(attack.to_samples(rate).get(), 480);
 
+// Levels in decibels add; a cutoff in hertz is its own type.
 let cutoff = Hz::new(1_000.0);
-let level = Db::new(-6.0);
+assert_eq!(cutoff.get(), 1_000.0);
+let level = Db::new(-6.0) + Db::new(3.0);
+assert_eq!(level, Db::new(-3.0));
 assert!(Mix::new(1.5).is_none()); // out of range: refused, never clamped
-# let _ = (cutoff, level);
+```
+
+A hertz value and a decibel value cannot be added, and the compiler says so:
+
+```rust,compile_fail,E0308
+use tutti_units::{Db, Hz};
+
+let _ = Hz::new(1_000.0) + Db::new(-6.0);
 ```
 
 ## Crates
@@ -31,15 +41,15 @@ assert!(Mix::new(1.5).is_none()); // out of range: refused, never clamped
 | Crate | What it is |
 |---|---|
 | [`tutti-units`](crates/tutti-units) | The unit types and their algebra. `no_std`, no allocation. |
-| [`tutti-param`](crates/tutti-param) | `Param<V>`: a unit-typed or stepped value a control thread sets and audio code reads, never locking or allocating; `Stepped` for switches and modes. `no_std` with `alloc`; needs 64-bit atomics. |
-| [`tutti-music`](crates/tutti-music) | Notes, note values, time signatures and meter maps, bar numbers, chords, scales and keys, and SMPTE timecode. `no_std` with `alloc`. |
-| [`tutti-tempo`](crates/tutti-tempo) | `TempoMap`: beats, seconds and frames through tempo changes and ramps; the frame clock, the loop range and the one beat-to-frame rule. `no_std` with `alloc`. |
-| [`tutti-curve`](crates/tutti-curve) | Easing laws, fade laws and `Trajectory`: breakpoints on a beat axis, each with a value in a unit and the law of the piece it starts. `no_std` with `alloc`. |
+| [`tutti-param`](crates/tutti-param) | `Param<V>`: a value that one thread can change while another reads it without blocking, with the unit in its type; `Stepped` for switches and modes. `no_std` with `alloc`; needs 64-bit atomics. |
+| [`tutti-music`](crates/tutti-music) | Notes, note values, time signatures and bar numbers, chords, scales and keys, and SMPTE timecode. `no_std` with `alloc`. |
+| [`tutti-tempo`](crates/tutti-tempo) | `TempoMap`, which converts between beats, seconds and audio frames through tempo changes and ramps, and `FrameClock`, a playhead that counts frames. `no_std` with `alloc`. |
+| [`tutti-curve`](crates/tutti-curve) | Easing curves, crossfade gains and `Trajectory`, a parameter's value over time as breakpoints on a beat timeline. `no_std` with `alloc`. |
 | [`tutti-units-derive`](crates/tutti-units-derive) | `#[derive(Unit)]`, used through `tutti-units`, and `#[derive(Stepped)]`, used through `tutti-param`. |
 
-`tutti-param`, `tutti-music`, `tutti-tempo` and `tutti-curve` each depend on `tutti-units` and on no other of them (`tutti-tempo`'s doctests use `tutti-music` as a dev-dependency). Add the parent crates; the derive crate comes with them.
-For code on the audio thread itself (handing values to it, counting what it drops), see the
-sibling repository [tutti-rt](https://github.com/tutti-audio/tutti-rt).
+Add the crate you want; each of `tutti-param`, `tutti-music`, `tutti-tempo` and `tutti-curve` uses only `tutti-units` (`tutti-tempo`'s doctests use `tutti-music` as a dev-dependency), and the derive crate comes with them. Each of the four re-exports `tutti-units` as `<crate>::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version.
+For code that runs inside an audio callback (passing values to it, counting what it could not
+process), see the sibling repository [tutti-rt](https://github.com/tutti-audio/tutti-rt).
 
 ## Minimum Rust version
 
