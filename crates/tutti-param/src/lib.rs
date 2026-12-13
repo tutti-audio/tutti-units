@@ -77,10 +77,10 @@ mod value;
 // `ParamCell`'s conversions name `atomic_float`'s type, so the dependency is part of this
 // crate's API.
 pub use atomic_float;
-pub use tutti_units;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
 pub use stepped::Stepped;
+pub use tutti_units;
 pub use tutti_units_derive::Stepped;
 pub use value::{ByStep, ByUnit, DeclaredUnit, Encoding, ParamValue};
 
