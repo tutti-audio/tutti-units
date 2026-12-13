@@ -1,17 +1,33 @@
-//! Phase and angle in radians: `Phase`, its increments and steps, and `Radians`.
+//! `Phase`, `PhaseIncrement`, `RunningPhase`, `PhaseStep` and `Radians`.
 
 #[cfg(doc)]
 use crate::Azimuth;
 use crate::{Hz, SampleRate, Unit};
 
-/// Oscillator phase in *turns*: `0.0` starts a cycle, `1.0` completes it.
+/// The position within one cycle of a repeating waveform, in turns rather than radians: 0.0 is
+/// the start of the cycle and 0.5 the halfway point.
 ///
-/// Always in `[0, 1)` — [`wrapped`](Self::wrapped) is the only constructor
-/// that can be trusted with arbitrary input, and it is the only wrap this
-/// type performs.
+/// [`Phase::wrapped`] returns a value in `[0.0, 1.0)` for any finite input. [`Phase::new`] does
+/// not check or wrap its argument, so a `Phase` made with it can be outside that range; use
+/// `wrapped` for a number of unknown range. Convert to radians with
+/// [`to_radians`](Phase::to_radians).
 ///
-/// Turns rather than radians because that is what a shape table is indexed
-/// by; [`to_radians`](Self::to_radians) converts at the trig call.
+/// # Arithmetic
+///
+/// `Phase` can be compared. It has no `+`, `*`, `%` or `clamp`: adding two positions has no
+/// origin, `%` and `clamp` do not wrap a phase correctly (a phase just past the end of a cycle
+/// belongs at the start of the next one, not at 0.999), and `Phase + PhaseIncrement` would not
+/// wrap. Use [`wrapping_add`](Phase::wrapping_add) to advance a phase and
+/// [`wrapped`](Phase::wrapped) to bring a number into range.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Phase, PhaseIncrement};
+///
+/// assert_eq!(Phase::wrapped(-0.25), Phase::new(0.75));
+/// assert_eq!(Phase::new(0.75).wrapping_add(PhaseIncrement::new(0.5)), Phase::new(0.25));
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -27,61 +43,58 @@ pub struct Phase(f64);
 // this type exists to eliminate.
 
 impl Phase {
-    /// The start of a cycle.
+    /// The start of a cycle, 0.0.
     pub const START: Phase = Phase(0.0);
 
-    /// Wraps any finite value into `[0, 1)`. NaN and the infinities give NaN,
-    /// which no later `wrapping_add` recovers from.
+    /// Returns `v` wrapped into `[0.0, 1.0)`, so that -0.25 becomes 0.75.
     ///
-    /// `rem_euclid`, not `%` and not `.fract()`: both of those keep the sign of
-    /// the input, so `-0.25` stays `-0.25` instead of becoming `0.75`. That is
-    /// the whole bug class — a negative phase indexes off the front of a shape
-    /// table, and no consumer checks for it.
+    /// NaN and the infinities give NaN. A tiny negative value such as `-1e-9` gives the largest
+    /// value below 1.0, not 1.0.
     ///
-    /// A tiny negative input (`-1e-9`) is within half an ulp of a whole cycle
-    /// below zero, and `rem_euclid` rounds it up to `1.0`; it gives the largest
-    /// value under 1 instead.
-    ///
-    /// The two ranges an advance by less than one cycle lands in — already in
-    /// `[0, 1)`, or one cycle past it — are taken without the `fmod` call
-    /// `rem_euclid` makes, which was a libm call per sample per channel on
-    /// every LFO. Both shortcuts are bit-identical to `rem_euclid`: in
-    /// `[1, 2)` the subtraction `v - 1` is exact (Sterbenz).
+    /// ```
+    /// use tutti_units::Phase;
+    /// assert_eq!(Phase::wrapped(1.25), Phase::new(0.25));
+    /// assert!(Phase::wrapped(-1e-9).get() < 1.0);
+    /// assert!(Phase::wrapped(f64::NAN).get().is_nan());
+    /// ```
     #[inline]
     #[must_use]
     pub fn wrapped(v: f64) -> Phase {
+        // A value already in range, or one cycle past it (the usual result of advancing by less
+        // than a cycle), is taken without the `fmod` call that `rem_euclid` makes. `v - 1.0` is
+        // exact in `[1, 2)`, so both shortcuts equal `rem_euclid`.
         if (0.0..1.0).contains(&v) {
             Phase(v)
         } else if (1.0..2.0).contains(&v) {
             Phase(v - 1.0)
         } else {
+            // `rem_euclid` rounds a tiny negative value up to 1.0; it becomes the largest value
+            // below 1.0 instead.
             let r = crate::maths::rem_euclid_f64(v, 1.0);
             Phase(if r >= 1.0 { 1.0_f64.next_down() } else { r })
         }
     }
 
-    /// Advances by one step, wrapping. The replacement for `+`.
-    ///
-    /// Correct for negative increments too, which is what a reverse-rate
-    /// modulator produces.
+    /// Returns the phase `d` later, wrapped into `[0.0, 1.0)`. `d` may be negative.
     #[inline]
     #[must_use]
     pub fn wrapping_add(self, d: PhaseIncrement) -> Phase {
         Phase::wrapped(self.0 + d.0)
     }
 
-    /// `sin(2·pi·phase)`: the one sine of a phase. The turn is multiplied by
-    /// `2·pi` in f64 and the sine is `libm`'s, so the value is the same on
-    /// every target and `Phase::new(0.25).sin()` is exactly `1.0`.
+    /// Returns the sine of this phase as an angle, `sin(2 * pi * phase)`.
+    ///
+    /// The result is the same on every platform, and `Phase::new(0.25).sin()` is exactly 1.0.
     #[inline]
     #[must_use]
     pub fn sin(self) -> f64 {
         libm::sin(self.0 * core::f64::consts::TAU)
     }
 
-    /// This phase in radians, `[0, 2·pi)`. An oscillator's sine of a phase is
-    /// [`sin`](Self::sin), which keeps the turn in f64; [`Radians::sin`] is
-    /// `libm`'s sine of the radians, which carries the `2·pi` product's own rounding.
+    /// Returns this phase as an angle in radians, in `[0, 2 * pi)`.
+    ///
+    /// For the sine of a phase use [`sin`](Self::sin), which is more exact than
+    /// [`Radians::sin`] of the result.
     #[inline]
     #[must_use]
     pub fn to_radians(self) -> Radians {
@@ -89,11 +102,12 @@ impl Phase {
     }
 }
 
-/// A per-sample phase step, in turns. The displacement partner to
-/// [`Phase`].
+/// The amount a [`Phase`] advances each frame, in turns.
 ///
-/// Signed: a negative increment runs a modulator backwards, which is
-/// exactly the case a sign-preserving `%` or `.fract()` wrap gets wrong.
+/// It may be negative, which runs an oscillator backwards.
+/// [`from_frequency`](PhaseIncrement::from_frequency) computes it from a frequency. Advance a
+/// phase with [`Phase::wrapping_add`]; `Phase + PhaseIncrement` is not implemented, because it
+/// would not wrap.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -104,30 +118,34 @@ pub struct PhaseIncrement(f64);
 // phase is the bug. `wrapping_add` is the wrapping form.
 
 impl PhaseIncrement {
-    /// The step that completes `frequency` cycles per second at `sample_rate`.
+    /// Returns the increment per frame of an oscillator at `frequency` when the sample rate is
+    /// `sample_rate`: `frequency / sample_rate`.
     ///
-    /// At 20 Hz against 192 kHz the step is ~1.04e-4.
+    /// ```
+    /// use tutti_units::{Hz, PhaseIncrement, SampleRate};
+    /// let step = PhaseIncrement::from_frequency(Hz::new(12_000.0), SampleRate::HZ_48000);
+    /// assert_eq!(step, PhaseIncrement::new(0.25));
+    /// ```
     #[inline]
     pub fn from_frequency(frequency: Hz, sample_rate: SampleRate) -> PhaseIncrement {
         PhaseIncrement::new(frequency.get() / sample_rate.get())
     }
 }
 
-/// A running oscillator phase: a position in the cycle as a `u64` fixed-point count of
-/// `2^-64` cycles (Q0.64), `0` the start of a cycle and `2^63` the half.
+/// The position of an oscillator within its cycle, stored as a 64-bit fixed-point fraction of a
+/// cycle (units of `2^-64` cycles; 0 is the start and `2^63` the halfway point).
 ///
-/// A phase that accumulates a step every sample is a position, never a float: a float
-/// rounds each add, so its rate depends on where in the cycle it is (an `f32` phase at
-/// 0.01 Hz and 192 kHz runs about 15% fast). This one adds exactly with a wrapping
-/// `u64` add, so `n` steps are `n * step mod 2^64` for as long as it runs, and the wrap
-/// of a cycle is free. The step's own quantum is `2^-64` cycles, which is 3e-13 of
-/// 0.01 Hz at 192 kHz.
+/// A phase that is advanced every frame is kept in fixed point rather than in a float, because a
+/// float rounds each addition and so its rate depends on where in the cycle it is: an `f32`
+/// phase at 0.01 Hz and 192 kHz runs about 15% fast. A `RunningPhase` adds exactly, with a
+/// wrapping integer addition, so after `n` additions it is `n * step` modulo one cycle, and
+/// wrapping at the end of a cycle costs nothing.
 ///
-/// A [`Phase`] is a setting; [`at`](Self::at) turns one into a running phase once, and a
-/// processor reads a running phase as a float through one crossing in its own crate.
+/// Use a [`Phase`] to describe where an oscillator should start, and [`RunningPhase::at`] to
+/// begin running from it.
 ///
-/// Not serialized: a running phase is the state of a render in progress, rebuilt from the
-/// [`Phase`] setting it was made from, which a document holds instead.
+/// `RunningPhase` is not serialized: it is the state of a render in progress, which can be
+/// rebuilt from the [`Phase`] that a document holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct RunningPhase(u64);
 
@@ -135,22 +153,22 @@ impl RunningPhase {
     /// The start of a cycle.
     pub const ZERO: RunningPhase = RunningPhase(0);
 
-    /// The running phase at a setting `phase`, wrapped into one cycle. NaN and the
-    /// infinities give [`ZERO`](Self::ZERO).
+    /// Returns the running phase that starts at `phase`. NaN and the infinities give
+    /// [`ZERO`](Self::ZERO).
     #[inline]
     #[must_use]
     pub fn at(phase: Phase) -> RunningPhase {
         RunningPhase(PhaseStep::from(PhaseIncrement(phase.0)).0)
     }
 
-    /// The position in cycles as a `u64` count of `2^-64` cycles.
+    /// Returns the phase as a count of `2^-64` cycles.
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
-    /// Advances by one step, wrapping at a cycle with a wrapping add.
+    /// Returns the phase advanced by `step`, wrapping at one cycle.
     #[inline]
     #[must_use]
     pub const fn wrapping_add(self, step: PhaseStep) -> RunningPhase {
@@ -158,29 +176,29 @@ impl RunningPhase {
     }
 }
 
-/// A [`RunningPhase`]'s per-sample step: a `u64` count of `2^-64` cycles, modulo one cycle.
+/// The amount a [`RunningPhase`] advances each frame, as a count of `2^-64` cycles.
 ///
-/// A negative [`PhaseIncrement`] is its two's-complement count, so a reverse-running phase
-/// is the same wrapping add. Built once from a [`PhaseIncrement`] with `From`, then
-/// [`RunningPhase::wrapping_add`] reuses it every sample.
+/// A negative [`PhaseIncrement`] converts to the matching step, so a phase can run backwards.
+/// Create one with `PhaseStep::from(increment)` once, then reuse it with
+/// [`RunningPhase::wrapping_add`] every frame.
 ///
-/// Not serialized: a step is derived from a [`PhaseIncrement`] and a rate, which a document
-/// holds instead.
+/// `PhaseStep` is not serialized: it is derived from a [`PhaseIncrement`] and a sample rate,
+/// which a document holds instead.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PhaseStep(u64);
 
 impl PhaseStep {
-    /// No movement: a held phase.
+    /// A step of zero: the phase does not move.
     pub const ZERO: PhaseStep = PhaseStep(0);
 
-    /// A step of `count` times `2^-64` cycles.
+    /// Creates a step of `count` times `2^-64` cycles.
     #[inline]
     #[must_use]
     pub const fn new(count: u64) -> PhaseStep {
         PhaseStep(count)
     }
 
-    /// The step as a count of `2^-64` cycles, modulo one cycle.
+    /// Returns the step as a count of `2^-64` cycles, modulo one cycle.
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {
@@ -189,11 +207,10 @@ impl PhaseStep {
 }
 
 impl From<PhaseIncrement> for PhaseStep {
-    /// The increment's fraction of a cycle, `inc - trunc(inc)` (exact, in `(-1, 1)`), scaled
-    /// by `2^64` and truncated toward zero to a signed count, taken modulo one cycle: `-0.25`
-    /// is `0.75`, and a negative increment's step is the two's complement of the positive
-    /// one's, so a reverse run has the forward run's rate. A non-finite increment is
-    /// [`ZERO`](Self::ZERO).
+    /// Converts the increment to a step.
+    ///
+    /// Only the fractional part of a cycle counts, so an increment of 1.25 is a step of 0.25
+    /// cycles, and -0.25 is 0.75. A NaN or infinite increment gives [`PhaseStep::ZERO`].
     #[inline]
     fn from(inc: PhaseIncrement) -> PhaseStep {
         const CYCLE: f64 = 18_446_744_073_709_551_616.0; // 2^64
@@ -205,12 +222,17 @@ impl From<PhaseIncrement> for PhaseStep {
     }
 }
 
-/// An angle in radians — the argument `sin`/`cos` actually take.
+/// An angle in radians. A full circle is [`Radians::TAU`].
 ///
-/// Distinct from [`Phase`] (turns) and [`Azimuth`] (degrees) because all
-/// three are bare `f64` at the call site, and feeding one where another is
-/// expected is silent: the oscillator keeps running, just at the wrong
-/// rate. It sounds like detuning, not like a bug.
+/// [`Phase`] measures angles in turns, and [`Azimuth`] in degrees; they are different types so
+/// that one cannot be used for another by mistake.
+///
+/// # Arithmetic
+///
+/// `Radians` can be added, subtracted, negated and scaled by an `f64`. It cannot be compared
+/// with `<` and has no `clamp`, because angles are on a circle: 6.2 radians is not greater than
+/// 0.1 radians when they are a tenth of a turn apart. Compare the results of
+/// [`wrapped_signed`](Radians::wrapped_signed) instead.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -223,50 +245,41 @@ pub struct Radians(f64);
 // comparison is against a magnitude and `.get()` is honest.
 
 impl Radians {
-    /// Full circle, `2·pi`.
+    /// A full circle, `2 * pi` radians.
     pub const TAU: Radians = Radians(core::f64::consts::TAU);
 
-    /// `sin` of this angle.
+    /// Returns the sine of this angle.
     #[inline]
     #[must_use]
     pub fn sin(self) -> f64 {
         libm::sin(self.0)
     }
 
-    /// `cos` of this angle.
+    /// Returns the cosine of this angle.
     #[inline]
     #[must_use]
     pub fn cos(self) -> f64 {
         libm::cos(self.0)
     }
 
-    /// The equivalent [`Phase`] in turns, wrapped into `[0, 1)`.
+    /// Returns this angle as a [`Phase`], wrapped into `[0.0, 1.0)`.
     #[inline]
     #[must_use]
     pub fn to_phase(self) -> Phase {
         Phase::wrapped(self.0 / core::f64::consts::TAU)
     }
 
-    /// Wrapped into `[-pi, pi)` — the signed-deviation form, with `pi` the
-    /// `f64` constant, for every finite input.
+    /// Returns this angle wrapped into `[-pi, pi)`, so that `3 * pi / 2` becomes `-pi / 2`.
     ///
-    /// Half-open at `+pi`, which lands on `-pi`: the same convention
-    /// [`Phase::wrapped`] uses at the top of its cycle, and the same reason —
-    /// the two are one point on the circle, and a closed interval at both ends
-    /// would have to pick one arbitrarily per call. An input already in the
-    /// range comes back unchanged.
+    /// An angle already in the range is returned unchanged, and `pi` itself becomes `-pi`. NaN
+    /// and the infinities give NaN. The result is accurate to about `2e-16` times the number of
+    /// turns removed. The time taken does not depend on the size of the angle.
     ///
-    /// The counterpart to [`Azimuth::wrap`] for the radian coordinate, and the
-    /// answer to "how far apart are these two angles" once the difference has
-    /// been taken: a deviation of `+3pi/2` is really `-pi/2`, and keeping the
-    /// larger number makes a partial jump the wrong way.
-    ///
-    /// Constant time, not a `while` loop with one iteration per turn of input:
-    /// a phase accumulated over minutes of audio would take unbounded time in a real-time caller.
-    /// The reduction is modulo `2pi` held to `2e-16` relative, so the error is
-    /// that times the turn count; the range holds regardless. NaN and the infinities give
-    /// NaN. Wrapping *before* comparing is also why [`Ord`] on this type is a
-    /// trap — see the omission note above.
+    /// ```
+    /// use tutti_units::Radians;
+    /// let angle = Radians::new(3.0 * core::f64::consts::FRAC_PI_2).wrapped_signed();
+    /// assert!((angle.get() + core::f64::consts::FRAC_PI_2).abs() < 1e-12);
+    /// ```
     #[inline]
     #[must_use]
     pub fn wrapped_signed(self) -> Radians {

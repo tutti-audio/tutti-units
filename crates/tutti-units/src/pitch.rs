@@ -1,8 +1,18 @@
-//! Pitch intervals: semitones, cents, a span of cents, and the frequency ratio they are read as.
+//! `Semitones`, `Cents`, `CentsSpan` and `FrequencyRatio`.
 
 use crate::{Hz, Unit};
 
-/// Pitch offset in semitones. 12 semitones = 1 octave.
+/// An interval between two pitches, in semitones: 12 semitones is one octave. A positive value
+/// is higher in pitch.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Cents, Semitones};
+///
+/// assert_eq!(Semitones::OCTAVE.to_cents(), Cents::new(1200.0));
+/// assert_eq!(Semitones::OCTAVE.to_pitch_ratio(), 2.0);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -10,30 +20,32 @@ use crate::{Hz, Unit};
 pub struct Semitones(f64);
 
 impl Semitones {
-    /// The unison: no transposition, a pitch ratio of 1.
+    /// An interval of zero semitones: the same pitch.
     pub const UNISON: Semitones = Semitones(0.0);
 
-    /// One octave.
+    /// An interval of one octave, 12 semitones.
     pub const OCTAVE: Semitones = Semitones(12.0);
 
-    /// This offset in cents. The inverse of [`Cents::to_semitones`], and
-    /// likewise a converter rather than a scalar multiply.
+    /// Returns this interval in cents (100 cents per semitone).
     #[inline]
     #[must_use]
     pub fn to_cents(self) -> Cents {
         Cents(self.0 * 100.0)
     }
 
-    /// This offset as a frequency multiplier. 12 semitones doubles the pitch.
+    /// Returns the ratio between the frequencies of the two pitches, `2^(semitones / 12)`.
+    ///
+    /// For example 12 semitones gives 2.0. The result is an `f64` and not a
+    /// [`FrequencyRatio`], because a large interval overflows to infinity, which a
+    /// `FrequencyRatio` cannot hold.
     #[inline]
     #[must_use]
     pub fn to_pitch_ratio(self) -> f64 {
         libm::exp2(self.0 / 12.0)
     }
 
-    /// The interval a frequency multiplier spans. Inverse of
-    /// [`to_pitch_ratio`](Self::to_pitch_ratio), and the semitone twin of
-    /// [`Cents::from_pitch_ratio`].
+    /// Returns the interval in semitones that corresponds to a frequency ratio,
+    /// `12 * log2(ratio)`. It is the inverse of [`to_pitch_ratio`](Self::to_pitch_ratio).
     #[inline]
     #[must_use]
     pub fn from_pitch_ratio(ratio: FrequencyRatio) -> Semitones {
@@ -41,7 +53,14 @@ impl Semitones {
     }
 }
 
-/// Pitch offset in cents. 100 cents = 1 semitone.
+/// An interval between two pitches, in cents: 100 cents is one semitone, and 1200 cents one
+/// octave.
+///
+/// # Arithmetic
+///
+/// `Cents` can be scaled by an `f64`, so `cents / 100.0` is `Cents` and not semitones, which is
+/// 100 times too large to be a number of semitones. Use [`to_semitones`](Cents::to_semitones)
+/// to convert.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -49,34 +68,34 @@ impl Semitones {
 pub struct Cents(f64);
 
 impl Cents {
-    /// One semitone.
+    /// An interval of one semitone, 100 cents.
     pub const SEMITONE: Cents = Cents(100.0);
 
-    /// This offset in semitones.
+    /// Returns this interval in semitones (100 cents per semitone).
     ///
-    /// A real converter, not `self / 100.0`: `Cents` is `Scalable`, so
-    /// `cents / 100.0` compiles and returns **`Cents`** —
-    /// a value wrong by 100x whose *type* says it is fine. Sites that divide
-    /// the raw `f64` today are correct by luck; this is the form that stays
-    /// correct once they hold the typed value.
+    /// ```
+    /// use tutti_units::{Cents, Semitones};
+    /// assert_eq!(Cents::new(1200.0).to_semitones(), Semitones::new(12.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_semitones(self) -> Semitones {
         Semitones(self.0 / 100.0)
     }
 
-    /// This offset as a frequency multiplier. 1200 cents doubles the pitch.
+    /// Returns the ratio between the frequencies of the two pitches, `2^(cents / 1200)`.
+    ///
+    /// For example 1200 cents gives 2.0.
     #[inline]
     #[must_use]
     pub fn to_pitch_ratio(self) -> f64 {
         libm::exp2(self.0 / 1200.0)
     }
 
-    /// The interval a frequency multiplier spans. Inverse of
-    /// [`to_pitch_ratio`](Self::to_pitch_ratio).
+    /// Returns the interval in cents that corresponds to a frequency ratio,
+    /// `1200 * log2(ratio)`. It is the inverse of [`to_pitch_ratio`](Self::to_pitch_ratio).
     ///
-    /// Total: a [`FrequencyRatio`] is finite and above zero, so it has a
-    /// logarithm.
+    /// This never fails, because a [`FrequencyRatio`] is always greater than zero.
     #[inline]
     #[must_use]
     pub fn from_pitch_ratio(ratio: FrequencyRatio) -> Cents {
@@ -84,16 +103,20 @@ impl Cents {
     }
 }
 
-/// A pitch distance in cents, within `0..=f64::MAX`: how far a unison stack spreads
-/// its sub-voices to either side of the written pitch.
+/// A distance between two pitches in cents, never negative: for example how far a detune effect
+/// spreads its voices from the centre pitch.
 ///
-/// Distinct from [`Cents`], which is a signed offset: a distance has no
-/// direction, so a negative one is unwritable rather than clamped at each use.
+/// A distance has no direction, so unlike [`Cents`] it cannot be negative.
+/// [`new`](CentsSpan::new) returns `None` for NaN, an infinity or a negative value, and so does
+/// `TryFrom<f64>`; [`clamped`](CentsSpan::clamped) limits the value instead.
 ///
-/// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
-/// anything below zero, and so do `TryFrom<f64>` and serde. [`clamped`](Self::clamped) is the one saturating
-/// constructor, for a value that arrives from a lane or a knob;
-/// [`Unit::from_raw`] is it too, since a cell holds any float.
+/// # Arithmetic
+///
+/// `CentsSpan` has no `+`, `-`, `*` or negation, because the result could be negative. Convert
+/// with [`to_cents`](CentsSpan::to_cents), do the arithmetic on [`Cents`], and call `new` on
+/// the result.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::CentsSpan;
@@ -108,18 +131,15 @@ impl Cents {
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct CentsSpan(f64);
 
-// NOT `Additive` and NOT `Scalable`: a difference or a negative factor leaves
-// the range. Do the arithmetic on the raw number and call `new` (or
-// `clamped`, where saturating is meant).
 impl CentsSpan {
-    /// This distance as a signed offset upward.
+    /// Returns this distance as a [`Cents`] value (an upward interval).
     #[inline]
     #[must_use]
     pub const fn to_cents(self) -> Cents {
         Cents(self.0)
     }
 
-    /// This distance in semitones.
+    /// Returns this distance in semitones.
     #[inline]
     #[must_use]
     pub fn to_semitones(self) -> Semitones {
@@ -127,13 +147,20 @@ impl CentsSpan {
     }
 }
 
-/// An operator's or partial's frequency as a multiple of the base frequency,
-/// `fc = ratio * f`: finite and above zero. A ratio that is not a whole number is
-/// inharmonic.
+/// The ratio between two frequencies, such as the frequency of a harmonic or an FM operator
+/// relative to a base frequency: 2.0 is an octave above.
 ///
-/// [`new`](Self::new) refuses NaN, the infinities, zero and anything negative, and so
-/// do `TryFrom<f64>` and serde. It is a
-/// configuration value, not a [`Unit`](crate::Unit).
+/// It is finite and greater than zero; [`new`](FrequencyRatio::new) returns `None` otherwise,
+/// and so does `TryFrom<f64>`. A ratio that is not a whole number gives an inharmonic partial.
+/// Multiplying an [`Hz`] by a `FrequencyRatio` gives an `Hz`. It is not a
+/// [`Unit`](crate::Unit).
+///
+/// # Arithmetic
+///
+/// `FrequencyRatio` can be compared, but it has no `*` or `+` with another ratio, because the
+/// result could overflow or underflow the range: multiply through [`Hz`] instead, `f * a * b`.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{FrequencyRatio, Hz};
@@ -148,29 +175,14 @@ impl CentsSpan {
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FrequencyRatio(f64);
 
-// Deliberately absent, and the omissions are load-bearing:
-//
-// - `FrequencyRatio * FrequencyRatio` — two finite positives can overflow to infinity or
-//   underflow to zero, so the product is not closed. Multiply through `Hz`: `f * a * b`.
-// - `Hz / Hz -> FrequencyRatio` — `Hz`'s `Ratio` already gives `Hz / Hz -> f64`. The
-//   checked conversion is `FrequencyRatio::new(f / base)`.
-// - `FrequencyRatio + FrequencyRatio`, `From<f64>` — a ratio is not an amount, and a bare
-//   number cannot be refused there; `new` is the checked constructor.
-// - `FrequencyRatio` as a `Unit` — it is a configuration value, not a parameter cell.
-// - `ModulationIndex - ModulationIndex` — the difference can be negative, which no index
-//   is.
-// - `ModulationIndex + ModulationIndex` — not yet used; the replacement is
-//   `ModulationIndex::new(a.get() + b.get())`.
-// - `ModulationIndex * f64`, `/ f64` — a negative or NaN factor leaves the range;
-//   `scaled` is the replacement and refuses it.
-// - `ModulationIndex::from(f64)` — a bare number cannot be refused there; `new` is the
-//   checked constructor. `Unit::from_raw` is `clamped`, the one saturating constructor,
-//   since a parameter cell holds any float.
+// Deliberately absent: `FrequencyRatio * FrequencyRatio` and `+` (see `# Arithmetic` above),
+// `Hz / Hz -> FrequencyRatio` (`Hz` already gives `Hz / Hz -> f64`; the checked conversion is
+// `FrequencyRatio::new(f / base)`), and `From<f64>`.
 impl FrequencyRatio {
-    /// The base frequency itself, `1`.
+    /// The ratio 1.0: the base frequency itself.
     pub const UNISON: Self = Self(1.0);
 
-    /// Twice the base frequency, `2`.
+    /// The ratio 2.0: twice the base frequency, one octave above.
     pub const OCTAVE: Self = Self(2.0);
 }
 
@@ -181,7 +193,7 @@ impl PartialOrd for FrequencyRatio {
     }
 }
 
-/// The frequency of a partial at the ratio times `rhs`, `fc = ratio * f`.
+/// Returns `rhs` multiplied by the ratio.
 impl core::ops::Mul<Hz> for FrequencyRatio {
     type Output = Hz;
     #[inline]
@@ -190,7 +202,7 @@ impl core::ops::Mul<Hz> for FrequencyRatio {
     }
 }
 
-/// The frequency of a partial at `rhs` times the base, `fc = ratio * f`.
+/// Returns the frequency multiplied by `rhs`.
 impl core::ops::Mul<FrequencyRatio> for Hz {
     type Output = Hz;
     #[inline]

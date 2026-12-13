@@ -1,68 +1,73 @@
-//! Direction, distance and the speed of sound.
+//! `Azimuth`, `Elevation`, `Direction`, `ArcDegrees`, `Metres` and `Speed`.
 
 use crate::{Radians, Seconds, Unit};
 
-/// A bearing on the horizontal circle, in degrees. 0 = front, positive =
-/// counter-clockwise, canonical range `-180..180`.
+/// A horizontal direction in degrees: 0 is straight ahead and positive values are
+/// counter-clockwise.
 ///
-/// A *wrapping* coordinate. There is no ordering (`Azimuth::new(170) <
-/// Azimuth::new(-170)` is a meaningless question — they are 20 degrees apart)
-/// and no `clamp` (constraining a bearing to a range is what
-/// [`wrap`](Self::wrap) does correctly and what a saturating clamp does
-/// wrongly). Displacements are [`ArcDegrees`].
+/// Values from -180 up to (not including) 180 are canonical; [`wrap`](Azimuth::wrap) brings any
+/// other value into that range. The scale wraps around a circle, so the difference between two
+/// azimuths is an [`ArcDegrees`].
+///
+/// # Arithmetic
+///
+/// `Azimuth` can be negated, which mirrors a bearing across the front axis. It cannot be compared
+/// with `<` (170 and -170 are 20 degrees apart) and has no `clamp`, and `+` and `-` are not
+/// implemented, because they do not wrap: use [`wrap`](Azimuth::wrap) to constrain a bearing,
+/// [`rotate_by`](Azimuth::rotate_by) to turn it by an [`ArcDegrees`], and
+/// [`shortest_arc_to`](Azimuth::shortest_arc_to) for the difference between two.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{ArcDegrees, Azimuth};
+///
+/// assert_eq!(Azimuth::new(190.0).wrap(), Azimuth::new(-170.0));
+/// assert_eq!(Azimuth::new(170.0).shortest_arc_to(Azimuth::new(-170.0)), ArcDegrees::new(20.0));
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(Default, Signed, Circular, Atomic)]
 pub struct Azimuth(f64);
-// `Neg` is meaningful — mirroring a bearing across the front axis, which is how
-// a left/right flip is expressed. Everything else is a named method:
-// ordering and `clamp` are traps on a circle (see the type doc), and `+`/`-`
-// belong to `ArcDegrees` via `rotate_by` / `shortest_arc_to`.
+// `Neg` is meaningful: it mirrors a bearing across the front axis. Everything else is a named
+// method, as the type's `# Arithmetic` section says.
 
 impl Azimuth {
-    /// Directly ahead.
+    /// Straight ahead, 0 degrees.
     pub const FRONT: Azimuth = Azimuth(0.0);
 
-    /// The equivalent bearing in the canonical `-180..180` range, half-open at
-    /// 180, for every finite input. NaN and the infinities give NaN.
+    /// Returns this bearing in `-180..180`. For example 190 degrees becomes -170.
     ///
-    /// This is the operation a saturating `clamp` gets wrong: 190 degrees is
-    /// 170 degrees to the *right* (`-170`), not the extreme left (`180`).
-    /// Uses `rem_euclid`, not `%` — plain `%` preserves the dividend's sign, so
-    /// it leaves negative inputs outside the range it is supposed to enforce.
-    /// A bearing a hair under `-180` makes `rem_euclid` round up to 360; it
-    /// lands on the largest bearing under 180 instead.
+    /// NaN and the infinities give NaN.
     #[inline]
     #[must_use]
     pub fn wrap(self) -> Azimuth {
+        // `rem_euclid` rounds a bearing just below -180 up to 360; it becomes the largest
+        // bearing below 180 instead.
         let r = crate::maths::rem_euclid_f64(self.0 + 180.0, 360.0);
         Azimuth((if r >= 360.0 { 360.0_f64.next_down() } else { r }) - 180.0)
     }
 
-    /// The shortest signed rotation from `self` to `to`, in `-180..180`: a
-    /// half turn is `-180`, as [`wrap`](Self::wrap) is half-open.
+    /// Returns the shortest rotation from `self` to `to`, in `-180..180`.
     ///
-    /// The replacement for `to - self`. A plain subtraction across the seam
-    /// gives the long way around: from 170 to -170 it reports -340 degrees
-    /// rather than the correct +20.
+    /// From 170 to -170 it is +20, not -340. A half turn is -180.
     #[inline]
     #[must_use]
     pub fn shortest_arc_to(self, to: Azimuth) -> ArcDegrees {
         ArcDegrees(Azimuth(to.0 - self.0).wrap().0)
     }
 
-    /// Rotate by a signed arc, wrapping. The replacement for `+`.
+    /// Returns the bearing reached by turning `arc` from `self`, wrapped into `-180..180`.
     #[inline]
     #[must_use]
     pub fn rotate_by(self, arc: ArcDegrees) -> Azimuth {
         Azimuth(self.0 + arc.0).wrap()
     }
 
-    /// Interpolate toward `to` along the *short* arc, `t` in `0..=1`.
+    /// Returns the bearing `t` of the way from `self` to `to`, going the short way round.
     ///
-    /// The replacement for `a + (b - a) * t`, which takes the long way around
-    /// the seam and is audible as a panner sweeping the wrong direction.
+    /// `t` is in `0..=1`: 0 gives `self` and 1 gives `to`.
     #[inline]
     #[must_use]
     pub fn lerp_shortest(self, to: Azimuth, t: f64) -> Azimuth {
@@ -70,6 +75,7 @@ impl Azimuth {
     }
 }
 
+/// Converts the bearing in degrees to an angle in radians.
 impl From<Azimuth> for Radians {
     #[inline]
     fn from(a: Azimuth) -> Radians {
@@ -77,31 +83,32 @@ impl From<Azimuth> for Radians {
     }
 }
 
-/// Height above the horizontal plane, in degrees, `-90..=90`. `-90` = directly below,
-/// `0` = level, `+90` = directly overhead.
+/// The height of a direction above the horizontal plane, in degrees from -90 (straight down)
+/// to 90 (straight up).
 ///
-/// A *saturating* coordinate, and this is the whole reason it is a separate
-/// type from [`Azimuth`]. The poles are endpoints, not a seam: tilting past
-/// straight up does not continue over the top and come out behind you at
-/// this layer, it stops. So ordering and `clamp` — traps on a circle — are
-/// exactly right here. [`new`](Self::new) refuses a value past a pole;
-/// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading level.
+/// [`new`](Elevation::new) returns `None` outside that range; [`clamped`](Elevation::clamped)
+/// limits the value instead and gives 0 for NaN. Unlike an [`Azimuth`], an elevation has two
+/// ends and not a seam, so it can be compared and clamped.
+///
+/// # Arithmetic
+///
+/// `Elevation` has no `+`, because the sum could pass a pole and a plain sum would not stop
+/// there: use `Elevation::clamped(elevation.get() + arc.get())`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
 pub struct Elevation(f64);
-// NOT `Additive`: `Elevation + Elevation` is a position sum with no
-// origin, and it would also bypass the pole clamp. `Elevation::clamped(elevation.get() + arc.get())` is the addition.
 
 impl Elevation {
-    /// Directly below.
+    /// Straight down, -90 degrees.
     pub const DOWN: Elevation = Elevation::MIN;
-    /// Directly overhead.
+    /// Straight up, 90 degrees.
     pub const UP: Elevation = Elevation::MAX;
 
-    /// Straight-line interpolation, `t` in `0..=1`. Correct here precisely
-    /// because there is no seam to cross.
+    /// Returns the elevation `t` of the way from `self` to `to`.
+    ///
+    /// `t` is in `0..=1`: 0 gives `self` and 1 gives `to`.
     #[inline]
     #[must_use]
     pub fn lerp(self, to: Elevation, t: f64) -> Elevation {
@@ -109,6 +116,7 @@ impl Elevation {
     }
 }
 
+/// Converts the elevation in degrees to an angle in radians.
 impl From<Elevation> for Radians {
     #[inline]
     fn from(e: Elevation) -> Radians {
@@ -116,72 +124,49 @@ impl From<Elevation> for Radians {
     }
 }
 
-/// Where a source is aimed: a bearing and a height.
-///
-/// The two are different units on purpose (a bearing wraps, a height
-/// saturates), so a pair of them is one named value and not a tuple that can
-/// be written the wrong way round.
+/// A direction in space: an [`Azimuth`] and an [`Elevation`].
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Direction {
-    /// The bearing on the horizontal circle.
+    /// The horizontal direction.
     pub azimuth: Azimuth,
     /// The height above the horizontal plane.
     pub elevation: Elevation,
 }
 
 impl Direction {
-    /// The direction at `azimuth` and `elevation`.
+    /// Creates a direction from an azimuth and an elevation.
     #[must_use]
     pub const fn new(azimuth: Azimuth, elevation: Elevation) -> Self {
         Self { azimuth, elevation }
     }
 }
 
-/// A signed angular *displacement* in degrees — the difference between two
-/// angles, not an angle itself.
+/// An amount of rotation in degrees, which may be negative: the difference between two
+/// [`Azimuth`]s, for example.
 ///
-/// The partner to [`Azimuth`] and [`Elevation`]: those name where something
-/// is, this names how far to turn. Being a displacement, it has the full
-/// algebra its positions cannot have — two rotations compose, and a
-/// rotation scales.
+/// Arcs can be added, subtracted, negated, scaled and compared. Add an arc to an azimuth with
+/// [`Azimuth::rotate_by`]; `Azimuth + ArcDegrees` is not implemented, because it would not wrap
+/// the result into the canonical range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct ArcDegrees(f64);
-// Deliberately NOT `Affine(ArcDegrees)`, though the pair looks
-// exactly like `Beat`/`BeatDuration` and the ability would expand cleanly. The
-// generated `+` and `-` are plain float arithmetic with no wrap, which is the
-// precise bug class this split was made to eliminate — `Azimuth(170) +
-// ArcDegrees(20)` would give 190, a bearing outside the canonical range that
-// then compares and clamps wrongly forever after. `rotate_by` and
-// `shortest_arc_to` are the wrapping forms, and they are the only forms.
-//
-// `Elevation` is left out for a different reason: its `+` must clamp at the
-// poles, which `Affine` also does not do. `Elevation::clamped` over the sum is that form.
-
-// ── Oscillator phase ────────────────────────────────────────────────────────
-//
-// Phase is measured in *turns* — one full cycle is 1.0, not 360 and not 2·pi.
-// That choice is why `Phase` is its own type rather than an `Azimuth`: a
-// modulator's shape table is indexed by turns, and the conversion to radians
-// happens once, at the `sin`/`cos` call.
-//
-// `Phase` performs exactly one wrap, `rem_euclid`, and offers no other. The two
-// obvious alternatives are both wrong for negative input: `%` and `.fract()`
-// keep the dividend's sign. A negative phase escapes the `[0, 1)` range every
-// consumer assumes, and the consumers do not check — a reverse-rate LFO or a
-// negative phase offset reads off the front of a shape table.
-
-/// A distance in metres, within `0..=f64::MAX`.
+/// A distance in metres, never negative.
 ///
-/// [`new`](Self::new) refuses NaN, the infinities and anything negative, and so
-/// do `TryFrom<f64>` and serde;
-/// [`clamped`](Self::clamped) saturates. A
-/// separation between two points has no direction, so there is no signed
-/// distance type: [`abs_diff`](Self::abs_diff) is the gap between two
-/// distances.
+/// [`new`](Metres::new) returns `None` for NaN, an infinity and a negative value, and so does
+/// `TryFrom<f64>`; [`clamped`](Metres::clamped) limits the value instead. Dividing a distance by
+/// a [`Speed`] gives the [`Seconds`] a wave takes to travel it.
+///
+/// # Arithmetic
+///
+/// `Metres` can be added (the sum stops at `f64::MAX`), divided by another `Metres` to give an
+/// `f64`, and divided by a `Speed`. It has no `-` and no `*` or `/` by a number, because each
+/// could leave the range: use [`abs_diff`](Metres::abs_diff) for the gap between two distances
+/// and [`scaled`](Metres::scaled) to multiply.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{Metres, Seconds, Speed};
@@ -197,27 +182,16 @@ pub struct ArcDegrees(f64);
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct Metres(f64);
 
-// Deliberately absent, and the omissions are load-bearing:
-//
-// - `Sub` (`Additive`) — the difference of two distances can be negative, which
-//   no `Metres` is. `abs_diff` is the replacement.
-// - `Mul<f64>` / `Div<f64>` (`Scalable`) — a negative or NaN factor leaves the
-//   range. `scaled` is the replacement: it refuses the result `new` refuses.
-// - `From<f64>` — a bare number cannot be refused there; `new` is the checked
-//   constructor. `Unit::from_raw` is `clamped`, the one saturating constructor, since
-//   a parameter cell holds any float.
-// - `Speed * Seconds -> Metres` and `Metres / Seconds -> Speed` — not yet used.
 impl Metres {
-    /// The distance scaled by `factor`, or `None` when the product is not a
-    /// distance: a negative or NaN factor, or an overflow.
+    /// Returns the distance multiplied by `factor`, or `None` if `factor` is negative or NaN or
+    /// the result overflows.
     #[inline]
     #[must_use]
     pub const fn scaled(self, factor: f64) -> Option<Self> {
         Self::new(self.0 * factor)
     }
 
-    /// The gap between two distances, `|self - other|`: the replacement for
-    /// `Sub`, which a non-negative distance cannot have.
+    /// Returns the absolute difference between two distances.
     #[inline]
     #[must_use]
     pub fn abs_diff(self, other: Self) -> Self {
@@ -225,8 +199,7 @@ impl Metres {
     }
 }
 
-/// Distances add. A sum that overflows `f64` stays at the largest finite
-/// distance, so the range holds; that is unreachable for a physical distance.
+/// Adds two distances, stopping at the largest finite value on overflow.
 impl core::ops::Add for Metres {
     type Output = Self;
     #[inline]
@@ -235,6 +208,7 @@ impl core::ops::Add for Metres {
     }
 }
 
+/// Adds a distance, stopping at the largest finite value on overflow.
 impl core::ops::AddAssign for Metres {
     #[inline]
     fn add_assign(&mut self, rhs: Self) {
@@ -242,14 +216,14 @@ impl core::ops::AddAssign for Metres {
     }
 }
 
-/// The distance of several, from zero.
+/// Sums distances, starting from zero.
 impl core::iter::Sum for Metres {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Metres::NEUTRAL, |a, b| a + b)
     }
 }
 
-/// The ratio of two distances, a bare number: the `1 / r` of a gain.
+/// Returns how many times `rhs` fits in `self`, as a plain number.
 impl core::ops::Div for Metres {
     type Output = f64;
     #[inline]
@@ -258,7 +232,7 @@ impl core::ops::Div for Metres {
     }
 }
 
-/// The time a wave at `rhs` takes to cover the distance, `r / c`.
+/// Returns the time a wave at speed `rhs` takes to cover the distance.
 impl core::ops::Div<Speed> for Metres {
     type Output = Seconds;
     #[inline]
@@ -267,12 +241,13 @@ impl core::ops::Div<Speed> for Metres {
     }
 }
 
-/// A speed in metres per second: finite and above zero. It is the speed of
-/// a wave in a medium, so [`SOUND_IN_AIR_20C`](Self::SOUND_IN_AIR_20C) is
-/// the constant a delay is computed from; there is no signed velocity type.
+/// A speed in metres per second, always finite and greater than zero, such as the speed of
+/// sound. [`Speed::SOUND_IN_AIR_20C`] is 343 m/s.
 ///
-/// [`new`](Self::new) refuses NaN, the infinities, zero and anything
-/// negative, and so do `TryFrom<f64>` and serde.
+/// [`new`](Speed::new) returns `None` for NaN, an infinity, zero and a negative value, and so
+/// does `TryFrom<f64>`.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::Speed;
