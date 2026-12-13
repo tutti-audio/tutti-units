@@ -1,4 +1,4 @@
-//! [`Real`]: the arithmetic of `f32` and `f64`.
+//! [`Real`], the arithmetic of `f32` and `f64`.
 
 use core::fmt::{Debug, Display};
 use core::iter::Sum;
@@ -22,14 +22,12 @@ use crate::Quantity;
 /// assert_eq!(<f64 as Real>::exp(0.0), 1.0);
 /// ```
 ///
-/// A value of this width (a sample, a coefficient, a state variable) is made from a typed value
-/// in one of four ways, so the width is chosen once and the source is visible at each crossing:
+/// To create a value of the type from another number, use [`from_unit`](Real::from_unit) for a
+/// quantity such as [`Hz`](crate::Hz) or [`Db`](crate::Db); [`from_design`](Real::from_design) for
+/// a coefficient you computed in `f64`; [`lit`](Real::lit) for a literal such as `0.5`; and
+/// [`from_count`](Real::from_count) for an integer.
 ///
-/// - [`from_unit`](Real::from_unit): a quantity such as `Hz` or `Db`.
-/// - [`from_design`](Real::from_design): a figure a design function computed in `f64` from
-///   quantities (a filter coefficient, a pole, a smoothing factor).
-/// - [`lit`](Real::lit): a numeric literal written in generic code.
-/// - [`from_count`](Real::from_count): an integer count (a frame index, a block length).
+/// The trait is sealed: only `f32` and `f64` implement it.
 pub trait Real:
     sealed::Sealed
     + Copy
@@ -55,7 +53,7 @@ pub trait Real:
 {
     /// The largest finite value.
     const MAX: Self;
-    /// The significand digits in base 2: 24 for `f32`, 53 for `f64`.
+    /// The number of significant bits: 24 for `f32` and 53 for `f64`.
     const MANTISSA_DIGITS: u32;
     /// Zero.
     const ZERO: Self;
@@ -72,15 +70,10 @@ pub trait Real:
     /// Not a number.
     const NAN: Self;
 
-    /// A [`Quantity`] as data of this width: the only spelling of quantity to
-    /// data, `F::from_unit(cutoff)`.
+    /// Converts a quantity such as [`Hz`](crate::Hz) or [`Db`](crate::Db) to this type.
     ///
-    /// It saturates. A finite quantity narrows to a finite value and an
-    /// infinite one to the nearest, both clamped to `-Self::MAX..=Self::MAX`;
-    /// a NaN stays NaN. A bare `as` would turn a finite `f64` past `f32::MAX`
-    /// into an infinity, which would poison a recursive filter's state.
-    /// The cost is one compare-and-select, paid at control rate. A `Quantity` is an `f64`
-    /// value, which keeps counts and positions from crossing into data this way.
+    /// A value too large for the type becomes `Self::MAX` or `-Self::MAX`, instead of an
+    /// infinity as with `as`, and an infinity becomes the nearest of these. NaN stays NaN.
     ///
     /// ```
     /// use tutti_units::{Hz, Real};
@@ -91,14 +84,12 @@ pub trait Real:
     /// ```
     #[must_use]
     fn from_unit<Q: Quantity>(q: Q) -> Self;
-    /// A computed figure as data: a coefficient, a pole or a gain (`g`, `k`, a
-    /// biquad's `a2`) that a design function computes in `f64` from quantities
-    /// (a cutoff and a sample rate, say), crossing to this width once at the end of
-    /// that function. Doing the design in `f64` keeps the figure accurate before it is
-    /// narrowed. A figure is not a
-    /// [`Quantity`], so it does not cross with [`from_unit`](Self::from_unit); it
-    /// saturates the same way: a value past this width's range clamps to
-    /// `±MAX`, an infinity included, and NaN stays NaN.
+    /// Converts a number computed in `f64`, such as a filter coefficient, to this type.
+    ///
+    /// A value too large for the type becomes `Self::MAX` or `-Self::MAX`, and NaN stays NaN. It
+    /// differs from [`from_unit`](Self::from_unit) only in that its argument is not a
+    /// [`Quantity`]. Doing the design in `f64` and converting once at the end keeps the figure
+    /// accurate.
     ///
     /// ```
     /// use tutti_units::Real;
@@ -110,10 +101,7 @@ pub trait Real:
     /// ```
     #[must_use]
     fn from_design(x: f64) -> Self;
-    /// A numeric literal in generic code: `F::lit(0.5)` is `0.5` at this width, where a bare
-    /// `0.5` has a fixed type. Only a literal
-    /// argument; any other value crosses with [`from_unit`](Self::from_unit), a
-    /// computed design figure with [`from_design`](Self::from_design), or `From`.
+    /// Converts a numeric literal to this type: `F::lit(0.5)` is `0.5` at either width.
     ///
     /// ```
     /// use tutti_units::Real;
@@ -123,9 +111,10 @@ pub trait Real:
     /// ```
     #[must_use]
     fn lit(x: f64) -> Self;
-    /// A count as data of this width: exact up to `2^MANTISSA_DIGITS` (`2^24` at `f32`, `2^53`
-    /// at `f64`) and rounded to nearest above that. The one crossing from an integer count (a
-    /// frame index, a block length) to data.
+    /// Converts an integer to this type.
+    ///
+    /// The result is exact up to `2^24` for `f32` and `2^53` for `f64`, and rounded to the
+    /// nearest value above that.
     ///
     /// ```
     /// use tutti_units::Real;
