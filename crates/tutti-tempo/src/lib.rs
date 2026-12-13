@@ -108,7 +108,7 @@ mod view;
 pub use tutti_units;
 
 pub use error::TempoError;
-pub use frame_clock::{FrameClock, SegmentOrigin};
+pub use frame_clock::{FrameClock, ClockOrigin};
 pub use grid::TempoCell;
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};

@@ -2,7 +2,7 @@
 //! and a view is held for a block on it. A type that stops being one fails to compile here.
 
 use tutti_tempo::{
-    FrameClock, SegmentOrigin, TempoCell, TempoError, TempoMap, TempoPoint, TempoSegment,
+    FrameClock, ClockOrigin, TempoCell, TempoError, TempoMap, TempoPoint, TempoSegment,
     TempoView, Transition,
 };
 
@@ -11,7 +11,7 @@ fn assert_send_sync<T: Send + Sync>() {}
 #[test]
 fn every_public_type_is_send_and_sync() {
     assert_send_sync::<FrameClock>();
-    assert_send_sync::<SegmentOrigin>();
+    assert_send_sync::<ClockOrigin>();
     assert_send_sync::<TempoCell>();
     assert_send_sync::<TempoError>();
     assert_send_sync::<TempoMap>();

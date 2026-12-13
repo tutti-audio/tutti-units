@@ -23,7 +23,7 @@ use tutti_units::{Frame, Samples};
 /// assert_eq!(copy.beat(), clock.beat());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SegmentOrigin {
+pub struct ClockOrigin {
     /// The beat the clock started counting from.
     pub beat: Beat,
     /// The frames counted since then.
@@ -85,7 +85,7 @@ impl FrameClock {
     /// point and computes the same beats, bit for bit. Its [`generation`](Self::generation)
     /// starts again at 0.
     #[must_use]
-    pub fn from_origin(origin: SegmentOrigin, tempo: Bpm) -> Self {
+    pub fn from_origin(origin: ClockOrigin, tempo: Bpm) -> Self {
         Self {
             segment: TempoSegment::new(Frame::ZERO, origin.beat, tempo, origin.sample_rate),
             at: origin.frame,
@@ -125,8 +125,8 @@ impl FrameClock {
     /// Returns the clock's saved state: the beat it started counting from, the frames counted
     /// since then and the sample rate. [`from_origin`](Self::from_origin) rebuilds a clock from
     /// it.
-    pub fn origin(self) -> SegmentOrigin {
-        SegmentOrigin {
+    pub fn origin(self) -> ClockOrigin {
+        ClockOrigin {
             beat: self.segment.origin_beat,
             // `at` never falls behind the origin: every restart puts the
             // origin on `at`, and `at` only moves forward.
