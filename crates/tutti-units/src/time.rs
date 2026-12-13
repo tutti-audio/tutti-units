@@ -1,18 +1,26 @@
-//! Durations: `Seconds` and the timecode frame count `TimecodeFrames`.
+//! `Seconds` and `TimecodeFrames`.
 
 #[cfg(doc)]
 use crate::Frame;
 use crate::{Hz, SampleRate, Samples, Unit};
 
-/// Time in seconds, short or long: attack/release, delay times, lookahead,
-/// and a position or duration in a project.
+/// A length of time, or a point in time, in seconds.
 ///
-/// `f64`-backed: 53 bits of mantissa keep the spacing below a
-/// nanosecond out to an hour and about a microsecond at a thousand years,
-/// far finer than a frame at any sample rate. (An `f32` second has 24 bits:
-/// 0.24 ms apart at one hour, more than a frame at 48 kHz past about
-/// 256 s.) DSP code that runs in `f32` narrows once at its edge
-/// (`secs.get() as f32`), where the value is a short control time.
+/// It is stored as an `f64`, so it keeps better than nanosecond precision for up to an hour
+/// (an `f32` would be 0.24 ms apart at one hour). Convert to a number of frames with
+/// [`to_samples`](Seconds::to_samples), [`to_samples_floor`](Seconds::to_samples_floor) or
+/// [`to_samples_ceil`](Seconds::to_samples_ceil), which differ in how they round.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{SampleRate, Samples, Seconds};
+///
+/// let delay = Seconds::new(0.010_51); // 504.48 frames at 48 kHz
+/// assert_eq!(delay.to_samples(SampleRate::HZ_48000), Samples::new(504));
+/// assert_eq!(delay.to_samples_ceil(SampleRate::HZ_48000), Samples::new(505));
+/// assert_eq!(Seconds::new(0.5) + Seconds::new(0.25), Seconds::new(0.75));
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -20,9 +28,10 @@ use crate::{Hz, SampleRate, Samples, Unit};
 pub struct Seconds(f64);
 
 impl Seconds {
-    /// The frequency this is the period of (`1 / t`), or `None` for a zero, a negative or a
-    /// non-finite time, and for a time whose frequency overflows. [`Hz::period`] is its
-    /// inverse.
+    /// Returns the frequency of a wave whose cycle lasts this long, `1 / t`, or `None` if the
+    /// time is zero, negative or not finite, or the frequency overflows.
+    ///
+    /// [`Hz::period`] is the inverse.
     #[inline]
     #[must_use]
     pub fn frequency(self) -> Option<Hz> {
@@ -37,55 +46,55 @@ impl Seconds {
         }
     }
 
-    /// Frames in this span at `sample_rate`, rounded to nearest.
+    /// Returns the number of frames in this time at `sample_rate`, rounded to the nearest.
     ///
-    /// The *measurement* form: how long is this, in frames. Three named
-    /// variants rather than one function with a rounding-mode argument —
-    /// the name puts the choice in the signature instead of making a reader
-    /// chase what a call site passed.
+    /// NaN, negative and non-finite values give zero, and a value too large for `usize` gives
+    /// `usize::MAX`. See also [`to_samples_floor`](Self::to_samples_floor) and
+    /// [`to_samples_ceil`](Self::to_samples_ceil).
     ///
-    /// A `Seconds` is `f64`, so a span built from a long frame count still
-    /// names that frame: the spacing stays below a frame at any audio rate for
-    /// every span a project can hold.
-    ///
-    /// A NaN, a negative span or a non-finite product gives zero frames, and
-    /// a span too large for `usize` saturates.
+    /// ```
+    /// use tutti_units::{SampleRate, Samples, Seconds};
+    /// assert_eq!(Seconds::new(0.5).to_samples(SampleRate::HZ_48000), Samples::new(24_000));
+    /// assert_eq!(Seconds::new(-1.0).to_samples(SampleRate::HZ_48000), Samples::ZERO);
+    /// ```
     #[inline]
     pub fn to_samples(self, sample_rate: SampleRate) -> Samples {
         Self::frames(self.0 * sample_rate.get(), libm::round)
     }
 
-    /// Frames fully elapsed in this span — rounds **down**.
+    /// Returns the number of frames in this time at `sample_rate`, rounded down: the number of
+    /// whole frames that have elapsed.
     ///
-    /// The *counting* form: how many whole frames have gone by.
+    /// ```
+    /// use tutti_units::{SampleRate, Samples, Seconds};
+    /// let time = Seconds::new(0.010_51); // 504.48 frames
+    /// assert_eq!(time.to_samples_floor(SampleRate::HZ_48000), Samples::new(504));
+    /// ```
     #[inline]
     pub fn to_samples_floor(self, sample_rate: SampleRate) -> Samples {
         Self::frames(self.0 * sample_rate.get(), libm::floor)
     }
 
-    /// Frames needed to hold this span — rounds **up**.
+    /// Returns the number of frames in this time at `sample_rate`, rounded up: the number of
+    /// frames needed to hold this time, for example to size a delay buffer.
     ///
-    /// The *allocation* form: a delay line sized for `max_delay` must hold at
-    /// least that long, so rounding to nearest would under-allocate for half
-    /// of all inputs.
+    /// ```
+    /// use tutti_units::{SampleRate, Samples, Seconds};
+    /// let time = Seconds::new(0.010_51); // 504.48 frames
+    /// assert_eq!(time.to_samples_ceil(SampleRate::HZ_48000), Samples::new(505));
+    /// ```
     #[inline]
     pub fn to_samples_ceil(self, sample_rate: SampleRate) -> Samples {
         Self::frames(self.0 * sample_rate.get(), libm::ceil)
     }
 
-    /// Signed frames in this span at `sample_rate`, rounded to nearest, half
-    /// away from zero.
+    /// Returns the number of frames in this time at `sample_rate`, rounded to the nearest
+    /// (halves away from zero), as a signed number.
     ///
-    /// The *offset* form of [`to_samples`](Self::to_samples): a shift of a
-    /// position can be negative (a device that reports too much latency, a
-    /// peer's clock ahead of ours), and `to_samples` clamps a negative span to
-    /// zero. A NaN gives 0, and a span too large for `i64` (an infinite one
-    /// included) saturates.
-    ///
-    /// It returns a bare `i64` because this crate has no signed frame unit:
-    /// [`Frame`](crate::Frame) is a `u64` position. A
-    /// [`core::time::Duration`] is unsigned, so a caller holding one builds a
-    /// `Seconds` from it and signs it by direction.
+    /// Unlike [`to_samples`](Self::to_samples) it keeps negative values. NaN gives 0, and a
+    /// value too large for an `i64` (an infinity included) stops at the largest or smallest
+    /// `i64`. The result is a plain `i64`, because the crate has no signed frame type:
+    /// [`Frame`](crate::Frame) is unsigned.
     ///
     /// ```
     /// use tutti_units::{SampleRate, Seconds};
@@ -102,32 +111,26 @@ impl Seconds {
         }
     }
 
-    /// The per-sample coefficient of a one-pole smoother with this time
-    /// constant at `rate`: `c = 1 − exp(−1 / (τ · rate))`, the fraction of
-    /// the remaining gap one sample closes (`y += c · (x − y)`; 1 is
-    /// instant, 0 holds).
+    /// Returns the coefficient `c = 1 - exp(-1 / (t * rate))` of a one-pole smoothing filter
+    /// with this time constant `t`, for a filter applied once per frame at `rate`:
+    /// `y += c * (x - y)`.
     ///
-    /// After `τ` seconds of a unit step the smoother reads `1 − e⁻¹`. A
-    /// decay length `τ · rate` that is not above zero (a zero, negative or
-    /// NaN time constant) is instant: 1. An infinite one holds: 0.
-    ///
-    /// Computed in `f64`, so a long time constant keeps its own rate (`c` is small
-    /// but representable, where an `f32` `1 − exp(…)` would cancel to 0). `τ · rate`
-    /// is a decay length, not a frame count, so none of the `to_samples*` rounding
-    /// applies. A design coefficient, in `f64`; a bank narrows it once.
+    /// After `t` seconds, a step input has covered `1 - 1/e` (about 63%) of its way. A time
+    /// constant of zero, negative or NaN gives 1.0 (instant), and infinity gives 0.0 (the
+    /// output never moves).
     #[inline]
     pub fn to_one_pole_coefficient(self, rate: SampleRate) -> f64 {
         Self::one_pole(self.0 * rate.get())
     }
 
-    /// The fraction of the gap a one-pole smoother with this time constant leaves each sample
-    /// at `rate`: `r = exp(−1 / (τ · rate))`, the complement of
-    /// [`to_one_pole_coefficient`](Self::to_one_pole_coefficient) (`y = x + r · (y − x)`; 0 is instant, 1 holds).
+    /// Returns `exp(-1 / (t * rate))`: the fraction of the distance to the target that remains
+    /// after each frame of a one-pole smoother with this time constant `t`, so that
+    /// `y = x + r * (y - x)`.
     ///
-    /// Designed directly, never as `1 − c`: for a time constant under a frame `c` is within
-    /// rounding of 1 and `1 − c` loses `r`'s digits, where `exp` keeps them. A decay length
-    /// that is not above zero (a zero, negative or NaN time constant) is instant: 0. An
-    /// infinite one holds: 1. A design figure, in `f64`; a bank narrows it once.
+    /// It equals `1 - c` for `c` from
+    /// [`to_one_pole_coefficient`](Self::to_one_pole_coefficient), but is more accurate when `c`
+    /// is close to 1. A time constant of zero, negative or NaN gives 0.0 (instant), and infinity
+    /// gives 1.0.
     #[inline]
     #[must_use]
     pub fn to_one_pole_decay(self, rate: SampleRate) -> f64 {
@@ -135,15 +138,11 @@ impl Seconds {
         if n > 0.0 { libm::exp(-1.0 / n) } else { 0.0 }
     }
 
-    /// The coefficient of a one-pole smoother with this time constant
-    /// stepped once per `step` of audio time: `1 − exp(−step / τ)`, as
-    /// [`to_one_pole_coefficient`](Self::to_one_pole_coefficient) with the step in seconds
-    /// rather than one sample. For a smoother stepped once per block or per
-    /// display frame.
+    /// Returns `1 - exp(-step / t)`, the coefficient of a one-pole smoother with this time
+    /// constant `t` that is updated every `step` seconds, rather than every frame.
     ///
-    /// A time constant that is not above zero (or NaN) is instant: 1. A
-    /// step that is not above zero (or NaN), with a positive time constant,
-    /// moves nothing: 0. A design coefficient, in `f64`; a bank narrows it once.
+    /// A time constant that is not above zero (or NaN) gives 1.0. A `step` that is not above
+    /// zero (or NaN), with a positive time constant, gives 0.0.
     #[inline]
     #[must_use]
     pub fn to_one_pole_coefficient_over(self, step: Seconds) -> f64 {
@@ -171,12 +170,7 @@ impl Seconds {
         }
     }
 
-    /// Shared tail: apply `round`, then clamp into `usize`.
-    ///
-    /// Non-finite and negative inputs collapse to zero. `NaN as usize` is
-    /// already `0` in Rust and a negative cast already saturates, so this
-    /// changes no behaviour — it makes the behaviour *stated* rather than
-    /// inherited from a cast rule most readers do not have memorized.
+    /// Applies `round`, then converts to `usize`. Non-finite and negative inputs give zero.
     #[inline]
     fn frames(raw: f64, round: fn(f64) -> f64) -> Samples {
         if !raw.is_finite() || raw <= 0.0 {
@@ -186,78 +180,76 @@ impl Seconds {
     }
 }
 
-// ── Sample rates ────────────────────────────────────────────────────────────
-
-/// A fractional count of SMPTE timecode frames: how many labelled frames
-/// of an SMPTE ST 12-1 timecode frame rate a time spans, with the part of
-/// a frame kept. Not an audio [`Frame`](crate::Frame),
-/// which is one value per channel at the sample rate.
+/// A number of SMPTE timecode frames, which may include a fraction.
 ///
-/// The count is the frames elapsed, not a label: a drop-frame label skips
-/// numbers, and the label of a count belongs to the timecode that owns
-/// the rate. [`round`](Self::round) and [`floor`](Self::floor) are the
-/// ways back to a whole count, named for the rounding.
+/// A timecode frame is a video frame (24, 25, 30 or another number per second), not an audio
+/// frame: for that, see [`Frame`](crate::Frame). The number counts the frames that have elapsed,
+/// not the label shown on a timecode display; drop-frame timecode skips some labels. Use
+/// [`round`](TimecodeFrames::round) and [`floor`](TimecodeFrames::floor) to get a whole count.
+///
+/// # Arithmetic
+///
+/// `TimecodeFrames` can be compared, added, subtracted, negated and scaled by an `f64`. It has
+/// no `*` or `/` with another `TimecodeFrames` and no `%`: a label wraps by its own fields
+/// (seconds, minutes, hours), not by a remainder of the count.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::TimecodeFrames;
+///
+/// let position = TimecodeFrames::new(-1.5);
+/// assert_eq!(position.floor(), 0); // a count before zero has no whole frames
+/// assert_eq!(position.split(), Some((-2, TimecodeFrames::new(0.5))));
+/// assert_eq!(TimecodeFrames::from_count(25).round(), 25);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct TimecodeFrames(f64);
 
-// Deliberately absent, and the omissions are load-bearing:
-//
-// - `Mul<TimecodeFrames>` — frames squared is no quantity. Scaling is
-//   `Mul<f64>` (`Scalable`).
-// - `Div<TimecodeFrames> -> f64` (`Ratio`) — the quotient of two counts at one
-//   rate is a speed ratio; a comparison is `<`, and the whole frames in a span
-//   are its `floor`.
-// - `Rem` (`Modular`) — a label wraps by its own fields (seconds, minutes,
-//   hours), and the drop-frame wrap is `SmpteTimecode::from_frame_count`, not a
-//   remainder of the count.
-// - `From<f64>` / `From<TimecodeFrames> for f64` — `new` and `get`.
-// - a signed `floor` or `round` — `floor` and `round` count from zero, so a
-//   count before zero is 0; a position before zero splits with `split`.
-
 /// The count of frames from which a whole number is no longer exact in an `f64`.
 const EXACT_FRAMES: f64 = (1u64 << 53) as f64;
 
 impl TimecodeFrames {
-    /// The count of a whole number of frames, exact up to 2^53.
+    /// Creates a `TimecodeFrames` from a whole number of frames, exact up to 2^53.
     #[inline]
     #[must_use]
     pub const fn from_count(count: u64) -> Self {
         Self(count as f64)
     }
 
-    /// The magnitude of the count, for a distance that has no direction.
+    /// Returns the absolute value.
     #[inline]
     #[must_use]
     pub fn abs(self) -> Self {
         Self(self.0.abs())
     }
 
-    /// The whole count nearest this one, half away from zero: the frame a
-    /// time a float's width short of a boundary reads as. A NaN or negative
-    /// count gives 0, and one past `u64::MAX` saturates.
+    /// Returns the number of frames rounded to the nearest whole number, halves away from zero.
+    ///
+    /// A NaN or negative count gives 0, and a count past `u64::MAX` gives `u64::MAX`.
     #[inline]
     #[must_use]
     pub fn round(self) -> u64 {
         libm::round(self.0) as u64
     }
 
-    /// The whole frames fully elapsed, rounded **down**; the remainder is
-    /// `self - TimecodeFrames::from_count(self.floor())`. A NaN or negative count
-    /// gives 0, and one past `u64::MAX` saturates.
+    /// Returns the number of whole frames, rounded down.
+    ///
+    /// A NaN or negative count gives 0, and a count past `u64::MAX` gives `u64::MAX`.
     #[inline]
     #[must_use]
     pub fn floor(self) -> u64 {
         libm::floor(self.0) as u64
     }
 
-    /// The whole frames below this count, rounded **down** and signed (-1.5
-    /// is -2), and what is left above them, in `0..1`: `self` is the sum. The
-    /// way a count before zero reaches a label ([`floor`](Self::floor) gives 0
-    /// for it). `None` for a NaN, an infinity and a count of 2^53 frames or
-    /// more, whose whole part is no longer exact.
+    /// Returns the whole frames (rounded toward negative infinity, so -1.5 is -2) and the
+    /// remaining fraction in `0..1`, which add up to the count.
+    ///
+    /// Unlike [`floor`](Self::floor) it keeps a count before zero. It returns `None` for NaN,
+    /// an infinity, and a count of 2^53 or more, whose whole part is no longer exact.
     #[inline]
     #[must_use]
     pub fn split(self) -> Option<(i64, TimecodeFrames)> {

@@ -1,65 +1,76 @@
-//! Stereo placement and blend: `Pan`, `Balance`, `StereoWidth`, `Spread` and `Mix`.
+//! `Pan`, `Balance`, `StereoWidth`, `Spread` and `Mix`.
 
 use crate::{Amplitude, Unit};
 #[cfg(doc)]
 use crate::{Azimuth, Bipolar};
 
-/// Position on the left/right axis, `-1..1`. `-1` is hard left, `0`
-/// center, `+1` hard right.
+/// The position of a sound between the left and right speakers, from -1.0 (hard left) through
+/// 0.0 (centre) to 1.0 (hard right).
 ///
-/// A *position*, like [`Azimuth`] — but on a segment rather than a circle,
-/// so it saturates at the ends instead of wrapping, and unlike `Azimuth`
-/// it orders (left really is less than right).
+/// [`new`](Pan::new) returns `None` outside that range; [`clamped`](Pan::clamped) limits the
+/// value instead. To adjust the levels of a stereo signal that already has two channels, use
+/// [`Balance`].
 ///
-/// A control a caller sets, not a measured left/right balance of a signal. A
-/// balance control on a stereo pair is [`Balance`].
+/// # Arithmetic
 ///
-/// Distinct from [`Bipolar`]: a pan position and a modulation amount are
-/// different quantities that happen to share a range.
+/// `Pan` can be compared, but it has no `+` or `*`: half of a pan position is not a pan
+/// position, and two of them do not sum. To interpolate, blend the `f64` values
+/// (`a * (1 - t) + b * t`) and call `new`.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Pan;
+///
+/// assert!(Pan::LEFT < Pan::default());
+/// assert_eq!(Pan::new(1.5), None);
+/// assert_eq!(Pan::clamped(1.5), Pan::RIGHT);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Pan(f64);
-// NOT `Scalable`: half of a pan position is not a pan position — the
-// same argument `Mix` makes. Moving a source is `Azimuth::lerp_shortest`'s
-// job on the circle, and interpolation here is a blend of the raw values, not a `*`.
-// NOT `Additive`: two pan positions do not sum into a third.
-
 impl Pan {
-    /// Hard left.
+    /// Hard left, -1.0.
     pub const LEFT: Pan = Pan::MIN;
-    /// Hard right.
+    /// Hard right, 1.0.
     pub const RIGHT: Pan = Pan::MAX;
 }
 
-/// A stereo balance, `-1..1`: `-1` keeps only the left channel, `0` both at
-/// unity, `+1` only the right.
+/// A control for the relative level of the left and right channels of a stereo signal, from -1.0
+/// (only the left channel) through 0.0 (both unchanged) to 1.0 (only the right channel).
 ///
-/// A control on a signal that is already a left/right pair. It attenuates
-/// the side it moves away from and never boosts the other, so its centre is
-/// exactly unity, where a panner's equal-power law reads -3 dB on each
-/// side, and it holds no power constant. A [`Pan`] places a source with a
-/// panner's law; the two are distinct types and there is no conversion
-/// between them.
+/// It only turns the louder side's partner down and never turns the other side up, so the centre
+/// is exactly unity gain, where the equal-power law of a [`Pan`] gives -3 dB on each side. See
+/// [`gains`](Balance::gains) for the formula. A `Balance` and a `Pan` are different types with no
+/// conversion between them: a balance only attenuates, and a pan places a source.
+///
+/// # Arithmetic
+///
+/// `Balance` can be compared, but it has no `+` or `*`, like [`Pan`].
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Balance(f64);
-// NOT `Scalable` / `Additive`: a position on a segment, as `Pan` is; half a
-// balance is not a balance, and two do not sum.
-
 impl Balance {
-    /// Only the left channel.
+    /// Only the left channel, -1.0.
     pub const LEFT: Balance = Balance::MIN;
-    /// Only the right channel.
+    /// Only the right channel, 1.0.
     pub const RIGHT: Balance = Balance::MAX;
 
-    /// The `(left, right)` amplitudes of the linear balance law:
-    /// `left = min(1, 1 - b)`, `right = min(1, 1 + b)`. `(1, 1)` at centre,
-    /// `(1, 0)` at [`LEFT`](Self::LEFT), `(0, 1)` at [`RIGHT`](Self::RIGHT).
-    /// Neither side exceeds unity.
+    /// Returns the amplitudes to apply to the `(left, right)` channels:
+    /// `(min(1, 1 - b), min(1, 1 + b))`.
+    ///
+    /// The result is `(1, 1)` at the centre, `(1, 0)` at [`LEFT`](Self::LEFT) and `(0, 1)` at
+    /// [`RIGHT`](Self::RIGHT). Neither exceeds 1.
+    ///
+    /// ```
+    /// use tutti_units::{Amplitude, Balance};
+    /// assert_eq!(Balance::LEFT.gains(), (Amplitude::new(1.0), Amplitude::new(0.0)));
+    /// assert_eq!(Balance::default().gains(), (Amplitude::new(1.0), Amplitude::new(1.0)));
+    /// ```
     #[inline]
     #[must_use]
     pub fn gains(self) -> (Amplitude, Amplitude) {
@@ -71,18 +82,12 @@ impl Balance {
     }
 }
 
-/// Mid/side stereo width, `0..=12`. `0` collapses to mono, `1` leaves the image
-/// unchanged, and above `1` widens it past the source.
+/// The width of a stereo image, from 0.0 (mono) through 1.0 (unchanged) up to 12.0.
 ///
-/// The ceiling `12` is the widest figure a stereo widener produces: a panner spreading a source
-/// over `180` degrees in steps of `15`. A width above it is not a width, and
-/// [`new`](Self::new) refuses it; [`clamped`](Self::clamped) (`Unit::from_raw`) saturates,
-/// a NaN reading the neutral `1`.
-///
-/// Not an [`Amplitude`] despite the matching range: it scales the *side*
-/// component against the mid, so it reshapes the stereo image rather than
-/// making the signal louder. Typing it as a gain would invite it into
-/// signal multiplications where it does not belong.
+/// A width scales the difference between the left and right channels (the side signal) relative
+/// to what they share (the mid signal), and so reshapes the image instead of making the signal
+/// louder: it is not an [`Amplitude`]. [`new`](StereoWidth::new) returns `None` outside the range;
+/// [`clamped`](StereoWidth::clamped) limits the value instead, and gives 1.0 for NaN.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -90,16 +95,14 @@ impl Balance {
 pub struct StereoWidth(f64);
 
 impl StereoWidth {
-    /// Collapsed to mono.
+    /// The width 0.0, which collapses the image to mono.
     pub const MONO: StereoWidth = StereoWidth::MIN;
 }
 
-/// Spatial diffusion, `0..1`: how widely a point source is smeared across
-/// a speaker array. 0 is a point, 1 is fully diffuse.
+/// How widely a sound is spread over the speakers of a surround or speaker array, from 0.0 (a
+/// point source) to 1.0 (spread over the whole array).
 ///
-/// Not a [`Mix`] — it blends no pair of signals; it is a geometric
-/// property of the panning solution, and the VBAP panner consumes it as
-/// such. Sharing `Mix`'s range is not sharing its meaning.
+/// It is not a [`Mix`]: it blends no pair of signals, although it has the same range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -107,50 +110,34 @@ impl StereoWidth {
 pub struct Spread(f64);
 
 impl Spread {
-    /// A point source — no diffusion.
+    /// A point source, 0.0.
     pub const POINT: Spread = Spread::MIN;
-    /// Fully diffuse across the array.
+    /// Spread over the whole array, 1.0.
     pub const DIFFUSE: Spread = Spread::MAX;
 }
 
-/// A blend position between two signals, `0..=1`: `0` is all of the first
-/// signal (the input, as it was before the processor: the "dry" end), `1` all of
-/// the second (the processor's output: the "wet" end). In between is
-/// `first * (1 - mix) + second * mix`, a linear interpolation.
+/// The balance between an unprocessed signal and a processed one: 0.0 is all dry (the input) and
+/// 1.0 is all wet (the effect's output); in between is the linear blend
+/// `dry * (1 - mix) + wet * mix`.
 ///
-/// Blending a processor this way mixes its output with its own input delayed by the
-/// processor's declared latency, so the two stay aligned.
+/// [`new`](Mix::new) returns `None` outside `0.0..=1.0`; [`clamped`](Mix::clamped) limits the
+/// value instead and gives 1.0 ([`WET`](Mix::WET), the default) for NaN. A `Mix` can also be a
+/// position on a 0 to 1 scale of an effect's own settings, such as a reverb's size.
 ///
-/// A *position on a scale*, not a magnitude — which is why it does not
-/// scale: half of a 50% blend is not a meaningful quantity, and
-/// `mix * 0.5` reads like it dims the wet signal when it actually moves
-/// the crossfade point.
+/// # Arithmetic
 ///
-/// It is also a position on a `0..=1` scale among a processor's own settings,
-/// not only between dry and wet (a reverb's diffusion or size, which each
-/// algorithm maps onto its scale).
-///
-/// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
-/// anything outside `0..=1`, and so do `TryFrom<f64>` and serde.
-/// [`Unit::from_raw`] is the one saturating
-/// constructor, since a parameter cell holds any float: a NaN reads
-/// [`WET`](Self::WET), the default.
+/// `Mix` can be compared, but it has no `+`, `*` or negation: half of a blend is not a blend,
+/// and `mix * 0.5` would read as dimming the wet signal when it actually moves the crossfade
+/// point.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
 pub struct Mix(f64);
-// NOT `Scalable` / `Additive`: see the type doc. Two blends
-// summing to 1.4 is off the end of the crossfade.
-
 impl Mix {
-    /// All of the first signal and none of the second: the input as it was
-    /// before the processor (a processor at `DRY` writes its aligned input, what a
-    /// bypass writes) and none of the processor's output. The studio's "dry".
+    /// Only the unprocessed (dry) signal, 0.0.
     pub const DRY: Mix = Mix::MIN;
-    /// All of the second signal and none of the first: the processor's output and
-    /// none of the input (a processor at `WET` is the processor as it is, with
-    /// nothing blended). The studio's "wet".
+    /// Only the processed (wet) signal, 1.0.
     pub const WET: Mix = Mix::MAX;
 }
 
