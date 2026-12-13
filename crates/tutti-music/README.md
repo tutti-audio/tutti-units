@@ -4,16 +4,16 @@
 [![docs.rs](https://docs.rs/tutti-music/badge.svg)](https://docs.rs/tutti-music)
 [![license](https://img.shields.io/crates/l/tutti-music.svg)](#license)
 
-Musical vocabulary for audio code: notes, note values, time signatures and meter maps, bar numbers, harmony and SMPTE timecode, so a note, a bar, a chord and a timecode are each their own type.
+Notes, chords, scales, time signatures, bar numbers and SMPTE timecode, each as its own Rust type.
 
-It builds on [`tutti-units`](https://docs.rs/tutti-units) and holds no audio: use it on its own, for example in a score editor or a sequencer that never renders. It is `no_std` with `alloc`.
+It builds on [`tutti-units`](https://docs.rs/tutti-units), which it re-exports as `tutti_music::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version. It holds no audio: use it on its own, for example in a score editor or a sequencer that never renders. It is `no_std` with `alloc`.
 
 What is in it:
 
 - **Notes**: `Note` and `PitchClass`, twelve-tone equal temperament.
-- **Harmony**: `PitchClassSet`, twelve bits read from a root, and the `Chord`, `Scale` and `Key` (with its `Mode`) built on it.
+- **Harmony**: `PitchClassSet`, a set of the twelve pitch classes, and the `Chord`, `Scale` and `Key` (with its `Mode`) built on it.
 - **Durations**: `NoteDuration`, a note value with a plain, dotted or triplet modifier, converted to beats.
-- **Meter**: `TimeSignature`, the `MeterMap` of changes keyed by beat, and `BarNumber`.
+- **Meter**: `TimeSignature`, the `MeterMap` of changes of signature, and `BarNumber`.
 - **Timecode**: `SmpteFrameRate` and the `SmpteTimecode` it counts, drop-frame labels included.
 
 ## Example

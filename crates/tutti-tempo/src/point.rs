@@ -1,58 +1,61 @@
 use tutti_units::{Beat, Bpm};
 
-/// How the tempo gets from a point to the next one.
-///
-/// Named for the transition between two points (a segment of the map), not for
-/// a drawing: it is the law of the tempo across that segment.
+/// How the tempo goes from one [`TempoPoint`] to the next.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Transition {
-    /// Hold this tempo until the next point.
+    /// The tempo stays the same until the next point, where it changes at once.
     Step,
-    /// Move to `end`, or the next point's tempo when `end` is `None`, tempo
-    /// linear in time.
+    /// The tempo changes by the same amount every second until the next point, up to `end`.
     ///
-    /// This is CLAP's `tempo_inc` (a constant increment per sample), and the
-    /// default for import and export.
+    /// CLAP's `tempo_inc` (a constant increment per sample) is this kind of change.
     RampTime {
-        /// The tempo the ramp reaches at the next point's beat. `None` reaches
-        /// the next point's own tempo; `Some` ends there and the next point's
-        /// tempo is a step from it: one beat holds the ramp's end and the
-        /// step, with no plateau between. [`TempoMap::new`](crate::TempoMap::new)
-        /// folds an end equal to the next tempo into `None`.
+        /// The tempo reached at the next point's beat. `None` means the next point's tempo, so
+        /// the tempo is continuous. `Some(t)` ramps to `t` and then jumps to the next point's
+        /// tempo at that same beat. [`TempoMap::new`](crate::TempoMap::new) turns an end equal
+        /// to the next point's tempo into `None`.
         end: Option<Bpm>,
     },
-    /// Move to `end`, or the next point's tempo when `end` is `None`, tempo
-    /// linear in beats.
-    ///
-    /// Time is a logarithm of the beat. This is the ramp Ardour draws.
+    /// The tempo changes in proportion to the beats travelled until the next point, up to
+    /// `end`, so time is a logarithm of beats. Ardour offers this kind of ramp.
     RampBeats {
-        /// The tempo the ramp reaches, as for [`RampTime`](Self::RampTime).
+        /// The tempo reached at the next point's beat, as for [`RampTime`](Self::RampTime).
         end: Option<Bpm>,
     },
 }
 
-/// A tempo from `beat` on.
+/// A tempo change: from `beat` the tempo is `tempo`, and `transition` says how it gets to the
+/// next point's tempo.
 ///
-/// A plain value: [`TempoMap::new`](crate::TempoMap::new) is where it is
-/// checked. A ramp's target is the next point's own tempo, so a ramp point
-/// takes no tempo but its own: [`step`](Self::step), [`ramp_time`](Self::ramp_time)
-/// and [`ramp_beats`](Self::ramp_beats) say which transition leaves it. A list
-/// whose last point ramps is refused by the map
-/// ([`TempoError::RampWithoutEnd`](crate::TempoError::RampWithoutEnd)).
+/// Build one with [`step`](Self::step), [`ramp_time`](Self::ramp_time) or
+/// [`ramp_beats`](Self::ramp_beats). A point is not checked until it goes into
+/// [`TempoMap::new`](crate::TempoMap::new); a list whose last point ramps is refused
+/// ([`TempoError::RampWithoutEnd`](crate::TempoError::RampWithoutEnd)), since a ramp needs a
+/// next point to reach.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TempoPoint {
-    /// Where it starts.
+    /// The beat at which this tempo starts.
     pub beat: Beat,
     /// The tempo at `beat`.
     pub tempo: Bpm,
-    /// How it gets to the next point.
+    /// How the tempo gets from this point to the next.
     pub transition: Transition,
 }
 
 impl TempoPoint {
-    /// `tempo` from `beat`, held until the next point.
+    /// Creates a point where the tempo changes at once to `tempo` at `beat` and stays there
+    /// until the next point.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoPoint, Transition};
+    /// use tutti_units::{Beat, Bpm};
+    ///
+    /// let point = TempoPoint::step(Beat::new(8.0), Bpm::new(140.0).unwrap());
+    /// assert_eq!(point.transition, Transition::Step);
+    /// ```
     #[must_use]
     pub const fn step(beat: Beat, tempo: Bpm) -> Self {
         Self {
@@ -62,8 +65,20 @@ impl TempoPoint {
         }
     }
 
-    /// `tempo` at `beat`, moving to the next point's tempo with tempo linear
-    /// in time ([`Transition::RampTime`]). There must be a next point.
+    /// Creates a point with `tempo` at `beat` that ramps to the next point's tempo, with the
+    /// tempo changing in proportion to time ([`Transition::RampTime`]). There must be a next
+    /// point.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoMap, TempoPoint, TempoError};
+    /// use tutti_units::{Beat, Bpm};
+    ///
+    /// let ramp = TempoPoint::ramp_time(Beat::ZERO, Bpm::new(100.0).unwrap());
+    /// // A ramp cannot be the last point.
+    /// assert_eq!(TempoMap::new([ramp]), Err(TempoError::RampWithoutEnd));
+    /// ```
     #[must_use]
     pub const fn ramp_time(beat: Beat, tempo: Bpm) -> Self {
         Self {
@@ -73,8 +88,23 @@ impl TempoPoint {
         }
     }
 
-    /// `tempo` at `beat`, moving to the next point's tempo with tempo linear
-    /// in beats ([`Transition::RampBeats`]). There must be a next point.
+    /// Creates a point with `tempo` at `beat` that ramps to the next point's tempo, with the
+    /// tempo changing in proportion to beats ([`Transition::RampBeats`]). There must be a next
+    /// point.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm};
+    ///
+    /// let map = TempoMap::new([
+    ///     TempoPoint::ramp_beats(Beat::ZERO, Bpm::new(100.0).unwrap()),
+    ///     TempoPoint::step(Beat::new(4.0), Bpm::new(200.0).unwrap()),
+    /// ])?;
+    /// assert_eq!(map.tempo_at(Beat::ZERO), Bpm::new(100.0).unwrap());
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
     #[must_use]
     pub const fn ramp_beats(beat: Beat, tempo: Bpm) -> Self {
         Self {

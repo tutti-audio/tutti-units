@@ -1,28 +1,28 @@
-//! [`ParamKey`]: the typed address of a param.
-
 use core::marker::PhantomData;
 
 use tutti_units::ParamId;
 
-/// A param's address in the type `D` that declares it, typed by the unit `U` its value is in.
+/// A name for one parameter of the type `D`, with the parameter's unit `U` in the type, so that
+/// setting a `Hz` parameter to a `Db` value does not compile.
 ///
-/// A type writes one const per param (`const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`),
-/// so a caller names a param by the type's word and the compiler checks the unit of what it
-/// writes. The key holds only the [`ParamId`]: it is `Copy`, `Eq` and `Hash` and has no bound on
-/// `D` or `U`, and `ParamId` is its erased form ([`id`](Self::id)).
+/// Declare one constant per parameter, such as
+/// `const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`. A key is `Copy`, `Eq` and
+/// `Hash` whatever `D` and `U` are, and holds only the untyped [`ParamId`] ([`id`](Self::id)).
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_param::ParamKey;
 /// use tutti_units::{Db, ParamId};
 ///
-/// struct Eq;
+/// struct Equalizer;
 ///
-/// impl Eq {
-///     const GAINS: ParamKey<Eq, Db> = ParamKey::from_name("gains");
+/// impl Equalizer {
+///     const GAINS: ParamKey<Equalizer, Db> = ParamKey::from_name("gains");
 /// }
 ///
-/// assert_eq!(Eq::GAINS.id(), ParamId::from_name("gains"));
-/// assert_eq!(Eq::GAINS.at(3).id(), ParamId::from_name("gains").at(3));
+/// assert_eq!(Equalizer::GAINS.id(), ParamId::from_name("gains"));
+/// assert_eq!(Equalizer::GAINS.at(3).id(), ParamId::from_name("gains").at(3));
 /// ```
 pub struct ParamKey<D: ?Sized, U> {
     id: ParamId,
@@ -30,7 +30,8 @@ pub struct ParamKey<D: ?Sized, U> {
 }
 
 impl<D: ?Sized, U> ParamKey<D, U> {
-    /// The key of the param named `name`: its id is [`ParamId::from_name`], at lane 0.
+    /// Creates the key of the parameter called `name`; its id is [`ParamId::from_name`], at
+    /// element 0.
     #[must_use]
     pub const fn from_name(name: &str) -> Self {
         Self {
@@ -39,7 +40,8 @@ impl<D: ?Sized, U> ParamKey<D, U> {
         }
     }
 
-    /// The key of lane `index` of a counted param (an array field's element).
+    /// Returns the key of element `index` of an array of parameters, such as band `index` of an
+    /// equaliser.
     #[must_use]
     pub const fn at(self, index: u8) -> Self {
         Self {
@@ -48,7 +50,7 @@ impl<D: ?Sized, U> ParamKey<D, U> {
         }
     }
 
-    /// The erased address.
+    /// Returns the untyped [`ParamId`] of this key.
     #[must_use]
     pub const fn id(self) -> ParamId {
         self.id

@@ -1,17 +1,3 @@
-//! [`Param<V>`](Param) and [`ParamCell`].
-//!
-//! `Param<V>` wraps an `Arc` of an atomic float with a `PhantomData<fn() -> V>` marker, so
-//! different values are distinct types at compile time, at zero runtime cost over a bare
-//! `Arc<AtomicF64>`: the cell holds what [`ParamValue::to_cell`] makes of the value, a unit's
-//! raw or a stepped value's step index. `SampleRate` is not modulated at audio rate:
-//! construct it directly, don't wrap it in `Param`.
-//!
-//! `load`/`store` never clone the `Arc`. `clone`, [`Param::to_cell`] and `ParamCell::clone` do,
-//! so they belong on a setup thread, not the audio path.
-//!
-//! [`ParamCell`] is a cell addressed without its unit type: the value code that addresses
-//! parameters by kind reads and writes as `f64`.
-
 use core::marker::PhantomData;
 use core::sync::atomic::Ordering;
 
@@ -20,35 +6,48 @@ use atomic_float::AtomicF64;
 
 use crate::ParamValue;
 
-/// A [`Param`]'s cell without its unit, read and written as `f64`.
+/// The shared value of a [`Param`] as a plain `f64`, with no unit type.
 ///
-/// What code that addresses parameters by kind rather than by unit holds: a
-/// table of cells of mixed units, or a modulation source, works in `f64` values,
-/// the raw of every unit.
+/// Use it where you hold parameters of different units in one list. It holds what
+/// [`ParamValue::to_cell`] makes of a value: a unit's number, or a stepped value's step index.
+/// Cloning a `ParamCell` shares the same value. It converts to and from an `Arc<AtomicF64>`.
+///
+/// # Examples
+///
+/// ```
+/// use core::sync::atomic::Ordering;
+/// use tutti_param::Param;
+/// use tutti_units::Hz;
+///
+/// let param = Param::new(Hz::new(440.0));
+/// let cell = param.to_cell();
+/// cell.store(880.0, Ordering::Release);
+/// assert_eq!(param.load(), Hz::new(880.0));
+/// ```
 #[derive(Clone, Debug)]
 pub struct ParamCell(Arc<AtomicF64>);
 
 impl ParamCell {
-    /// Loads the value.
+    /// Loads the value with the given memory ordering.
     #[inline]
     pub fn load(&self, order: Ordering) -> f64 {
         self.0.load(order)
     }
 
-    /// Stores a value.
+    /// Stores `value` with the given memory ordering.
     #[inline]
     pub fn store(&self, value: f64, order: Ordering) {
         self.0.store(value, order);
     }
 
-    /// A fresh private cell holding the current value, which no other holder shares:
-    /// the cell-level counterpart of [`Param::make_unique`]. Control thread only: it allocates.
+    /// Returns a new cell holding the current value, which no other holder shares: the
+    /// counterpart of [`Param::make_unique`]. Allocates.
     #[must_use]
     pub fn to_unshared(&self) -> Self {
         Self(Arc::new(AtomicF64::new(self.0.load(Ordering::Acquire))))
     }
 
-    /// Whether both are the same cell.
+    /// Returns whether both are the same cell.
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
@@ -67,18 +66,20 @@ impl From<ParamCell> for Arc<AtomicF64> {
     }
 }
 
-/// A shared, lock-free parameter carrying its value's type: a unit or a [`Stepped`](crate::Stepped) value.
+/// A value that can be changed from one thread and read from another without locking. Clones
+/// share the same value.
 ///
-/// Cloning shares the cell rather than copying the value, so a control thread
-/// and the audio thread hold the same `Param` and neither allocates to read or
-/// write it. [`load`](Self::load) and [`store`](Self::store) are safe on the
-/// audio thread; [`new`](Self::new), `clone` and [`make_unique`](Self::make_unique) are for the
-/// control thread: `clone` bumps the reference count, so keep it off the audio path.
+/// The value's type is part of the `Param`'s type: a unit or a [`Stepped`](crate::Stepped)
+/// value. A control thread and the audio thread hold clones of the same `Param`, and neither
+/// allocates to read or write it. [`load`](Self::load) and [`store`](Self::store) never lock,
+/// allocate or clone the shared cell, so they are safe in the audio callback.
+/// [`new`](Self::new) and [`make_unique`](Self::make_unique) allocate. `clone` does not
+/// allocate but changes a reference count, so keep it off the audio path.
 ///
-/// The cell holds the value as [`ParamValue::to_cell`] writes it, an `f64`: a unit's raw or a
-/// stepped value's step index. [`load`](Self::load) reads it back through [`ParamValue::from_cell`],
-/// which is total, so a read cannot fail. [`SampleRate`](tutti_units::SampleRate) is not
-/// modulated at audio rate, so it is used directly rather than through a `Param`.
+/// The cell holds the value as an `f64`: a unit's number, or a stepped value's step index.
+/// [`load`](Self::load) reads it back through [`ParamValue::from_cell`], which gives a value for
+/// every `f64`, so a read cannot fail. [`SampleRate`](tutti_units::SampleRate) is not changed at
+/// audio rate, so use it directly rather than through a `Param`.
 ///
 /// # Examples
 ///
@@ -116,9 +117,7 @@ pub struct Param<V: ParamValue> {
 }
 
 impl<V: ParamValue> Param<V> {
-    /// Allocates a new cell holding `v`.
-    ///
-    /// Control-thread only: this is the one constructor that allocates.
+    /// Creates a parameter holding `v`. Allocates the shared cell.
     #[inline]
     pub fn new(v: V) -> Self {
         Self {
@@ -127,62 +126,66 @@ impl<V: ParamValue> Param<V> {
         }
     }
 
-    /// Loads the current value with `Acquire` ordering, pairing with `store`'s
-    /// `Release`.
+    /// Returns the current value, loaded with `Acquire` ordering to pair with
+    /// [`store`](Self::store)'s `Release`.
     ///
-    /// Audio-thread safe: no clone, no allocation.
+    /// Safe in the audio callback: it does not clone or allocate.
     #[inline]
     pub fn load(&self) -> V {
         V::from_cell(self.inner.load(Ordering::Acquire))
     }
 
-    /// Loads the cell's raw `f64` with `Acquire` ordering, whatever was written: a processor that
-    /// holds its last finite value reads it here, where [`load`](Self::load) has already
-    /// mapped a non-finite raw into the value.
+    /// Returns the cell's `f64` as it was written, loaded with `Acquire` ordering. Code that
+    /// holds its last finite value reads it here, because [`load`](Self::load) has already
+    /// turned a value that is not valid into a valid one.
     ///
-    /// Audio-thread safe: no clone, no allocation.
+    /// Safe in the audio callback: it does not clone or allocate.
     #[inline]
     #[must_use]
     pub fn load_raw(&self) -> f64 {
         self.inner.load(Ordering::Acquire)
     }
 
-    /// Stores a new value with `Release` ordering.
+    /// Stores `v` with `Release` ordering; every clone of this `Param` sees it.
     ///
-    /// Audio-thread safe; every holder of the cell sees it.
+    /// Safe in the audio callback: it does not clone or allocate.
     #[inline]
     pub fn store(&self, v: V) {
         self.inner.store(v.to_cell(), Ordering::Release);
     }
 
-    /// Whether both are handles on the same cell.
+    /// Returns whether both are clones that share the same cell.
     #[inline]
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.inner, &other.inner)
     }
 
-    /// Stops sharing the cell, replacing it with a fresh one that holds the
-    /// *current* value.
+    /// Gives this `Param` its own copy of the value; afterwards other clones do not see its
+    /// changes and it does not see theirs. Use it to take a snapshot of the current settings,
+    /// for example before rendering audio to a file while the controls keep moving. Allocates.
     ///
-    /// Every other holder of the old cell (the live processor, a UI handle, an
-    /// automation source) keeps it; this copy no longer sees their writes, and they no
-    /// longer see this copy's.
+    /// # Examples
     ///
-    /// A renderer copied for an offline bounce calls this on each parameter it
-    /// reads, so the copy renders a snapshot of the parameters taken at copy time
-    /// rather than following live knob moves while it runs. Keeping the value is the
-    /// point: a copy that snapped to a default would render something nobody
-    /// heard. Control-thread only: it allocates, like [`Param::new`].
+    /// ```
+    /// use tutti_param::Param;
+    /// use tutti_units::Hz;
+    ///
+    /// let live = Param::new(Hz::new(440.0));
+    /// let mut snapshot = live.clone();
+    /// snapshot.make_unique();
+    /// live.store(Hz::new(880.0));
+    /// assert_eq!(snapshot.load(), Hz::new(440.0));
+    /// ```
     #[inline]
     pub fn make_unique(&mut self) {
         *self = Self::new(self.load());
     }
 
-    /// The shared cell as a [`ParamCell`], for APIs that address parameters without their
+    /// Returns the shared cell as a [`ParamCell`], for code that holds parameters without their
     /// value types.
     ///
-    /// Clones the `Arc`; do not call on the audio thread.
+    /// This changes a reference count, so do not call it in the audio callback.
     #[inline]
     #[must_use]
     pub fn to_cell(&self) -> ParamCell {

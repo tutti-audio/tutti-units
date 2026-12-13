@@ -2,9 +2,10 @@ use tutti_units::{Azimuth, Normalized};
 
 use crate::Law;
 
-/// One piece of a trajectory: a value moving from `from` to `to` along `law`,
-/// read at a progress `t` in `[0, 1]`. The pure part of a segment, without an
-/// address or a position.
+/// A move from one value to another along a [`Law`].
+///
+/// Read it with [`value`](Self::value) at a progress from 0 to 1. A [`Trajectory`](crate::Trajectory)
+/// is made of pieces between its breakpoints.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Piece {
@@ -17,7 +18,7 @@ pub struct Piece {
 }
 
 impl Piece {
-    /// A piece from `from` to `to` along [`Law::Linear`].
+    /// Creates a piece from `from` to `to` along [`Law::Linear`].
     #[must_use]
     pub const fn new(from: f64, to: f64) -> Self {
         Self {
@@ -27,18 +28,32 @@ impl Piece {
         }
     }
 
-    /// The piece along `law`.
+    /// Returns this piece along `law` instead.
     #[must_use]
     pub const fn with_law(mut self, law: Law) -> Self {
         self.law = law;
         self
     }
 
-    /// The value `t` of the way along the piece: `from + (to - from) * g(t)`, with `g` the
-    /// law, for a line. For a `circular` value (a bearing, [`Unit::CIRCULAR`](tutti_units::Unit::CIRCULAR))
-    /// it takes the short arc, `wrap(from + arc(from, to) * g(t))`, so a piece from 170 to
-    /// -170 passes through 180 and never through 0; the piece's own endpoints are not wrapped,
-    /// only a value strictly inside it. Every reader of a piece evaluates it this way.
+    /// Returns the value at progress `t`: `from` at 0 and `to` at 1.
+    ///
+    /// If `circular` is false the value is `from + (to - from) * g(t)`, where `g` is the
+    /// piece's [`Law`]. If it is true the values are angles in degrees (such as a compass
+    /// bearing, [`Unit::CIRCULAR`](tutti_units::Unit::CIRCULAR)) and the piece goes the short
+    /// way round: from 170 to -170 it passes through 180, not 0.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_curve::Piece;
+    /// use tutti_units::Normalized;
+    ///
+    /// let piece = Piece::new(170.0, -170.0);
+    /// let quarter = Normalized::new(0.25).unwrap();
+    /// assert!((piece.value(true, quarter) - 175.0).abs() < 1e-9);
+    /// // Not circular, it goes the long way, through 0.
+    /// assert!((piece.value(false, quarter) - 85.0).abs() < 1e-9);
+    /// ```
     #[inline]
     #[must_use]
     pub fn value(self, circular: bool, t: Normalized) -> f64 {

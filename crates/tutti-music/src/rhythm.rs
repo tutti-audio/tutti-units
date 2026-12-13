@@ -1,7 +1,3 @@
-//! Rhythm: the halves of a time signature, [`BeatsPerBar`] and [`NoteValue`], and
-//! [`NoteDuration`], how long a written note lasts as a note value with a
-//! [`NoteModifier`].
-
 use tutti_units::{BeatDuration, Unit};
 #[cfg(doc)]
 use {
@@ -9,21 +5,20 @@ use {
     tutti_units::Beat,
 };
 
-/// How many notated beats are in a bar — the upper number of a time signature.
+/// The number of notated beats in a bar: the top number of a time signature, from 1 to 64.
 ///
-/// A separate type from [`NoteValue`] because the two are trivially transposable
-/// and the compiler should catch it: `TimeSignature::from_numbers(4, 8)` and `from_numbers(8, 4)`
-/// are both plausible-looking and only one is what you meant.
+/// It is also the position of a beat within a bar, counted from 1
+/// ([`BarPosition::beat_in_bar`]). [`new`](Self::new) returns `None` outside 1 to 64.
 ///
-/// Also serves as the 1-based ordinal of a beat *within* a bar
-/// ([`BarPosition::beat_in_bar`]) — the same `1..=MAX` domain, so comparing a position's
-/// beat against its signature's count is type-checked.
+/// # Examples
 ///
-/// The raw is the count itself: `new`, `TryFrom<u32>` and serde all take a `u32` in
-/// `1..=`[`BeatsPerBar::MAX`] (64, bounded because a ruler and a metronome both loop over
-/// the beats in a bar: an absurd numerator from a malformed document is refused, not looped
-/// over). Zero would make [`TimeSignature::bar_length`] zero and every downstream `bar_at`
-/// divide by it.
+/// ```
+/// use tutti_music::BeatsPerBar;
+///
+/// assert_eq!(BeatsPerBar::new(0), None);
+/// assert_eq!(BeatsPerBar::new(7).unwrap().get(), 7);
+/// assert_eq!(BeatsPerBar::new(65), None);
+/// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -31,12 +26,8 @@ use {
 pub struct BeatsPerBar(u32);
 
 impl BeatsPerBar {
-    /// The nearest legal numerator: `0` becomes 1 and anything above
-    /// [`BeatsPerBar::MAX`] becomes that.
-    ///
-    /// For a value computed to be in range (the beat index within a bar) where
-    /// a panic in real-time code is worse than a wrong beat. A document or
-    /// ABI value that should be refused goes through [`new`](Self::new).
+    /// The nearest legal count: `0` becomes 1 and anything above [`BeatsPerBar::MAX`] becomes
+    /// that. For a value computed to be in range, where a wrong beat is better than a panic.
     #[inline]
     pub(crate) const fn clamped(beats: u32) -> Self {
         Self(if beats == 0 {
@@ -62,16 +53,20 @@ impl core::fmt::Display for BeatsPerBar {
     }
 }
 
-/// Which note value gets the beat, named by its denominator — the lower number of
-/// a time signature. `NoteValue::EIGHTH` is 8.
+/// The bottom number of a time signature: the note that counts as one beat (4 for a quarter
+/// note, 8 for an eighth).
 ///
-/// Always a power of two from 1 to 64, enforced on construction: `x/5` is not a
-/// time signature, and a non-power-of-two here would break the
-/// [SMF exponent](Self::to_smf_exponent) round trip.
+/// It must be a power of two from 1 to 64; [`new`](Self::new) returns `None` otherwise.
 ///
-/// The raw is the denominator itself: `new`, `TryFrom<u32>` and
-/// serde all take a `u32`. Only the [SMF exponent](Self::to_smf_exponent) is a
-/// different raw, and it has its own constructor.
+/// # Examples
+///
+/// ```
+/// use tutti_music::NoteValue;
+///
+/// assert_eq!(NoteValue::new(8), Some(NoteValue::EIGHTH));
+/// assert_eq!(NoteValue::new(5), None);
+/// assert_eq!(NoteValue::EIGHTH.to_smf_exponent(), 3);
+/// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -100,17 +95,25 @@ impl NoteValue {
     /// A sixteenth note — `x/16`.
     pub const SIXTEENTH: Self = Self(16);
 
-    /// Returns this note value as a Standard MIDI File denominator exponent —
-    /// SMF stores `3` to mean an eighth note, not `8`.
+    /// Returns this note value as the exponent a Standard MIDI File stores: `3` means an eighth
+    /// note (2^3 = 8), not `8`.
     #[inline]
     #[must_use]
     pub const fn to_smf_exponent(self) -> u8 {
         self.0.trailing_zeros() as u8
     }
 
-    /// Converts a Standard MIDI File denominator exponent (`3` is an eighth),
-    /// if it is at most `6`, a sixty-fourth. A corrupt file's `7` or `200` is
-    /// refused.
+    /// Returns the note value for a Standard MIDI File denominator exponent (`3` is an eighth),
+    /// or `None` if the exponent is above `6` (a sixty-fourth).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::NoteValue;
+    ///
+    /// assert_eq!(NoteValue::from_smf_exponent(3), Some(NoteValue::EIGHTH));
+    /// assert_eq!(NoteValue::from_smf_exponent(7), None);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn from_smf_exponent(exponent: u8) -> Option<Self> {
@@ -135,13 +138,9 @@ impl core::fmt::Display for NoteValue {
     }
 }
 
-/// Integer conversions out of the two halves.
-///
-/// The formats each want a different width: CLAP takes `u16`, VST2 and
-/// VST3 take `i32`. Every value is at most 64, so each width holds it, and the
-/// conversion lives beside the type rather than being spelled (and mis-cast) at
-/// each boundary. `u32` is the raw itself, which the derive writes. There is no
-/// conversion the other way: a foreign number is checked through `TryFrom<u32>`.
+// Conversions to the integer widths plugin formats use (CLAP takes `u16`, VST2 and VST3 take
+// `i32`). Every value is at most 64, so each width holds it. A number read from a foreign
+// source goes the other way through `TryFrom<u32>`, which checks it.
 macro_rules! signature_conversions {
     ($($t:ty),*) => {$(
         impl From<BeatsPerBar> for $t {
@@ -161,7 +160,7 @@ macro_rules! signature_conversions {
 
 signature_conversions!(u16, i32);
 
-/// What a note value is lengthened or shortened by.
+/// How a note value is lengthened or shortened: not at all, by a dot, or as a triplet.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum NoteModifier {
@@ -175,13 +174,13 @@ pub enum NoteModifier {
 }
 
 /// The duration of a written note: a [`NoteValue`] (whole to sixty-fourth) with a
-/// [`NoteModifier`], as a tempo-synced delay or LFO names its time.
+/// [`NoteModifier`], such as a dotted eighth. A tempo-synced delay names its delay time this way.
 ///
-/// Every pair is a duration a score can write, so no value is refused: a third of a
-/// beat is a triplet eighth, and a fraction a note cannot be (1/5 of a whole note, a
-/// quintuplet) is not a `NoteDuration`. A quarter note is one beat
-/// ([`QUARTER`](Self::QUARTER)); the beats of any other are
+/// Every combination is a duration a score can write, so none is refused. A quarter note is
+/// one beat ([`QUARTER`](Self::QUARTER)); the length in beats of any other is
 /// [`to_beat_duration`](Self::to_beat_duration).
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_music::{NoteDuration, NoteValue};
@@ -201,7 +200,17 @@ impl NoteDuration {
     /// A quarter note, one beat.
     pub const QUARTER: Self = Self::new(NoteValue::QUARTER);
 
-    /// The note `value` as written ([`NoteModifier::Plain`]).
+    /// Creates the duration of the note `value` as written ([`NoteModifier::Plain`]).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{NoteDuration, NoteValue};
+    /// use tutti_units::BeatDuration;
+    ///
+    /// let half = NoteDuration::new(NoteValue::HALF);
+    /// assert_eq!(half.to_beat_duration(), BeatDuration::new(2.0));
+    /// ```
     #[inline]
     #[must_use]
     pub const fn new(value: NoteValue) -> Self {
@@ -211,8 +220,8 @@ impl NoteDuration {
         }
     }
 
-    /// This note value dotted: one and a half times as long. A note has one
-    /// modifier, so this replaces a [`triplet`](Self::triplet).
+    /// Returns this duration dotted: one and a half times as long. A note has one modifier, so
+    /// this replaces a [`triplet`](Self::triplet).
     #[inline]
     #[must_use]
     pub const fn dotted(mut self) -> Self {
@@ -220,8 +229,8 @@ impl NoteDuration {
         self
     }
 
-    /// This note value as a triplet: two thirds as long. A note has one
-    /// modifier, so this replaces a [`dotted`](Self::dotted).
+    /// Returns this duration as a triplet: two thirds as long. A note has one modifier, so this
+    /// replaces a [`dotted`](Self::dotted).
     #[inline]
     #[must_use]
     pub const fn triplet(mut self) -> Self {
@@ -229,26 +238,35 @@ impl NoteDuration {
         self
     }
 
-    /// The note value as written.
+    /// Returns the note value as written.
     #[inline]
     #[must_use]
     pub const fn value(self) -> NoteValue {
         self.value
     }
 
-    /// What the note value is modified by.
+    /// Returns how the note value is modified.
     #[inline]
     #[must_use]
     pub const fn modifier(self) -> NoteModifier {
         self.modifier
     }
 
-    /// This duration in beats, a quarter note being one: `4 / value`, times 3/2 for a dot
-    /// and 2/3 for a triplet. A whole note is 4 beats and a plain sixty-fourth 1/16.
+    /// Returns this duration in beats, a quarter note being one: `4 / value`, times 3/2 for a
+    /// dot and 2/3 for a triplet. A whole note is 4 beats and a plain sixty-fourth 1/16.
     ///
-    /// The beats are one division of exact integers, `4·num / (value·den)` for the
-    /// modifier's ratio `num/den`, so each is the correctly rounded fraction: a quarter
-    /// triplet is exactly `2.0 / 3.0` and a sixty-fourth triplet `1.0 / 24.0`.
+    /// The result is the correctly rounded fraction: a quarter-note triplet is exactly
+    /// `2.0 / 3.0`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{NoteDuration, NoteValue};
+    /// use tutti_units::BeatDuration;
+    ///
+    /// let triplet = NoteDuration::new(NoteValue::QUARTER).triplet();
+    /// assert_eq!(triplet.to_beat_duration(), BeatDuration::new(2.0 / 3.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_beat_duration(self) -> BeatDuration {

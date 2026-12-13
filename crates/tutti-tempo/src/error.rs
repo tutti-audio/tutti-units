@@ -1,8 +1,8 @@
-/// Why a [`TempoMap`](crate::TempoMap) was refused. An index is the position of
-/// the offending point in the list given.
+/// Why [`TempoMap::new`](crate::TempoMap::new) refused a list of points. An index is the
+/// position of the offending point in the list given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum TempoError {
-    /// No points.
+    /// The list has no points.
     #[error("a tempo map needs at least one point")]
     Empty,
     /// The first point is not at beat 0.
@@ -14,8 +14,7 @@ pub enum TempoError {
     /// The last point is a ramp, which has no next tempo to move to.
     #[error("the last tempo point cannot ramp: it has no next tempo")]
     RampWithoutEnd,
-    /// A segment whose duration cannot be held in an `f64` (a tempo or a span
-    /// so extreme that its square or its quotient overflows).
-    #[error("the segment from tempo point {0} is not representable")]
+    /// The time between this point and the next is too large or too small to be a finite `f64`.
+    #[error("the time from tempo point {0} to the next point cannot be computed")]
     Unrepresentable(usize),
 }

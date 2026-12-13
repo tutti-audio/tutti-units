@@ -4,16 +4,16 @@
 [![docs.rs](https://docs.rs/tutti-param/badge.svg)](https://docs.rs/tutti-param)
 [![license](https://img.shields.io/crates/l/tutti-param.svg)](#license)
 
-A parameter that one thread sets and audio code reads, with the value's type in its own: a `Param<Hz>` is a cutoff and cannot be given a decibel value. And the value a param holds and the typed key that addresses it.
+A value shared between a user interface and the audio callback, with its unit in its type: a `Param<Hz>` is a cutoff and cannot be given a decibel value.
 
-- `Param<V>` is a shared atomic `f64` holding a unit or a `Stepped` value (as its step index). `load` and `store` never lock, allocate or wait, so both are safe on the audio thread. Cloning shares the cell; `make_unique` stops sharing: it replaces the cell with a fresh private one holding the current value, and the other holders keep the old cell, for rendering a snapshot while the live knobs keep moving.
-- `ParamCell` is the same cell without its unit, read and written as `f64`, for code that holds parameters of mixed units in one table. `ParamCell::to_unshared` returns a fresh private cell holding the current value, as `make_unique` does for a `Param`.
-- `Param::to_cell` returns the shared cell as a `ParamCell`, which converts to and from an `atomic_float::AtomicF64`; this crate re-exports as `tutti_param::atomic_float`.
-- `Stepped` is a value that is one of a fixed number of steps (a `bool`, a `u8`, or an enum with `#[derive(Stepped)]`): a switch or a mode stored as its step index. The decode from an index is total, so a read on the audio thread cannot fail.
-- `ParamValue` is what a param's value is, a unit or a `Stepped` value, and how its cell's `f64` stands for it: `from_cell_checked` judges a write (a range-checked unit by its own `new`, a plain unit by being finite, a step by being whole) and `from_cell` reads a cell already held. `ParamValue::CIRCULAR` is true for a bearing. `DeclaredUnit` is the erased unit of a param.
-- `ParamKey<D, U>` is the typed address a type `D` declares for a param in the unit `U`: `const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`, with `at(i)` for the lane of a counted param and `id()` for the erased `ParamId`.
+- `Param<V>` holds one value that one thread can change while another reads it. The value is a unit or a `Stepped` value (held as its step index) in a shared atomic `f64`. `load` and `store` never lock, allocate or wait, so both are safe in the audio callback. Cloning shares the value; `make_unique` stops sharing: it gives this `Param` its own copy of the current value, and the other clones keep the old one, for rendering a snapshot while the live knobs keep moving.
+- `ParamCell` is the same shared value as a plain `f64`, with no unit type, for code that holds parameters of different units in one list. `ParamCell::to_unshared` returns a new private cell holding the current value, as `make_unique` does for a `Param`.
+- `Param::to_cell` returns the shared cell as a `ParamCell`, which converts to and from an `Arc<AtomicF64>`; this crate re-exports `atomic_float` as `tutti_param::atomic_float`.
+- `Stepped` is a value with a fixed number of states (a `bool`, a `u8`, or an enum with `#[derive(Stepped)]`): a switch or a mode stored as its step number. Reading a step never fails: an index past the end gives the last state.
+- `ParamValue` is a type that can be stored in a `Param`: a unit, or a `Stepped` value. `from_cell_checked` rejects an `f64` that is not a valid value, and `from_cell` reads any `f64`. `ParamValue::CIRCULAR` is true for an angle. `DeclaredUnit` describes the unit of a param without the unit as a type.
+- `ParamKey<D, U>` names one parameter of the type `D`, with its unit `U` in the type: `const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`, with `at(i)` for element `i` of an array of parameters and `id()` for the untyped `ParamId`.
 - It needs 64-bit atomics (`AtomicF64` is built on `AtomicU64`), so it does not build for targets without them.
-- It is `no_std` with `alloc` and `#![forbid(unsafe_code)]`; units come from [tutti-units](https://crates.io/crates/tutti-units).
+- It is `no_std` with `alloc` and has no `unsafe` code. Units come from [tutti-units](https://crates.io/crates/tutti-units), which the crate re-exports as `tutti_param::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version.
 
 ## Example
 
@@ -21,13 +21,13 @@ A parameter that one thread sets and audio code reads, with the value's type in 
 use tutti_param::{Param, ParamKey, ParamValue, Stepped};
 use tutti_units::Hz;
 
-// Setup thread: allocates the cell.
+// Setup thread: allocates the shared value.
 let cutoff = Param::new(Hz::new(1_000.0));
-let on_audio_thread = cutoff.clone();
+let in_callback = cutoff.clone();
 
-// A knob moves; the audio thread reads the new value on its next block.
+// A knob moves; the audio callback reads the new value on its next block.
 cutoff.store(Hz::new(2_000.0));
-assert_eq!(on_audio_thread.load(), Hz::new(2_000.0));
+assert_eq!(in_callback.load(), Hz::new(2_000.0));
 
 // A mode is one of a few steps, stored as its index.
 #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
@@ -41,7 +41,7 @@ let slope = Param::new(Slope::Gentle); // a mode is a param too
 slope.store(Slope::Steep);
 assert_eq!(slope.clone().load(), Slope::Steep);
 
-// A type declares a key per param; a write is judged by the unit.
+// A type declares a key per param; the unit decides which values are valid.
 struct Svf;
 impl Svf {
     const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff");

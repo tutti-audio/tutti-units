@@ -7,6 +7,7 @@ description = "A lock-free parameter cell typed by its unit: a control thread se
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
+exclude = ["tests/", "src/**/tests.rs"]
 keywords = ["audio", "parameter", "real-time", "lock-free", "no_std"]
 categories = ["multimedia::audio", "concurrency", "no-std"]
 

@@ -2,23 +2,19 @@ use tutti_units::{Normalized, Real};
 
 use crate::{Curvature, Exponent};
 
-/// How a piece moves from its start value to its end value: a function `g` of
-/// its progress `t` in `[0, 1]`, with `g(0) = 0` and `g(1) = 1`; the value is
-/// `from + (to - from) · g(t)`.
+/// The shape of a move from one value to another.
 ///
-/// A **closed set**, so a segment stays a `Copy` value a few words long that a
-/// real-time callback can evaluate, rather than an `Arc<dyn Curve>`. Every law is monotone between
-/// its endpoints, so a piece never leaves `[from, to]`.
+/// A law is a function `g` that takes the progress `t` (0 to 1) to a fraction `g(t)` (0 to 1) of
+/// the distance travelled, with `g(0) = 0` and `g(1) = 1`; the value is
+/// `from + (to - from) * g(t)`. Every law is monotone, so a value never leaves the range between
+/// its start and end. A law is a small `Copy` value, and evaluating it does not allocate.
+/// Results are bit for bit the same on every platform, because the powers and exponentials use a
+/// pure-Rust maths library.
 ///
-/// A variant's parameter is a checked type ([`Exponent`], [`Curvature`]) that
-/// refuses what the law cannot evaluate, so every `Law` is evaluable and never
-/// computes a NaN.
+/// A variant's parameter is a checked type ([`Exponent`], [`Curvature`]) that cannot hold a
+/// value the law cannot evaluate, so evaluating a law never gives NaN.
 ///
-/// **Platform figures.** `Linear`, `Hold`, `Smootherstep` and the power laws
-/// at exponents 0.5 and 1–5 evaluate with IEEE-exact operations
-/// (multiplication, `sqrt`). Other exponents and [`Exp`](Self::Exp) use
-/// `libm`'s pure-Rust `pow` and `expm1`, not the platform's C math library,
-/// so every law gives the same bits on every target.
+/// # Examples
 ///
 /// ```
 /// use tutti_curve::{Exponent, Law};
@@ -32,11 +28,11 @@ use crate::{Curvature, Exponent};
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Law {
-    /// `t`. The default.
+    /// `t`: a constant speed. The default.
     #[default]
     Linear,
-    /// `0` until the end, then `1`: the start value held, and a step onto the
-    /// end value on the piece's last frame.
+    /// `0` for every progress below 1 and `1` at progress 1: the value stays at the start and
+    /// jumps to the end value at the end.
     Hold,
     /// `t^p`: an ease-in. `p > 1` starts slow (`2` is a quadratic),
     /// `p < 1` starts fast (`0.5` is a square root).
@@ -53,38 +49,36 @@ pub enum Law {
     /// `k` near 0 is linear. `k = ln(to / from)` makes the value geometric (a
     /// frequency sweep linear in pitch).
     Exp(Curvature),
-    /// `t³(6t² - 15t + 10)`: Perlin's smootherstep, the fifth-order polynomial
-    /// with zero first and second derivatives at both ends, an S-curve that
-    /// meets its neighbours smoothly. (Named for the theory: "smoothstep"
-    /// is the third-order `3t² - 2t³`, and this is its successor.) It is
-    /// the amplitude law of [`FadeLaw::EqualAmplitude`](crate::FadeLaw::EqualAmplitude).
-    ///
-    /// Evaluated in a Horner form and pinned to `[0, 1]`.
+    /// `6t^5 - 15t^4 + 10t^3` (Ken Perlin's "smootherstep"): an S-curve with zero slope and zero
+    /// curvature at both ends. It is the amplitude law of
+    /// [`FadeLaw::EqualAmplitude`](crate::FadeLaw::EqualAmplitude).
     Smootherstep,
 }
 
 impl Law {
-    /// `g(t)`. Allocation-free, so a real-time callback can call it once per frame.
+    /// Returns `g(t)`.
     ///
-    /// The progress and the result are [`Normalized`]: a progress is a
-    /// position on `0..=1`, so an out-of-range or NaN progress is pinned where
-    /// it is built (`Normalized::clamped`), never inside the law. The result
-    /// is pinned onto `0..=1` once more, which trims the rounding overshoot of
-    /// the polynomial and exponential forms. It is [`eval_in`](Self::eval_in)
-    /// at `f64`.
+    /// A progress outside 0 to 1 cannot be built as a [`Normalized`] without being clamped, and
+    /// the result is clamped to 0 to 1 once more, which trims the rounding overshoot of the
+    /// polynomial and exponential forms.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_curve::Law;
+    /// use tutti_units::Normalized;
+    ///
+    /// let half = Normalized::new(0.5).unwrap();
+    /// assert_eq!(Law::Smootherstep.eval(half), half);
+    /// ```
     #[inline]
     #[must_use]
     pub fn eval(self, t: Normalized) -> Normalized {
         Normalized::clamped(self.eval_in(t.get()))
     }
 
-    /// The law over data of either width: a lane of `f32` or `f64` samples.
-    ///
-    /// `t` is pinned onto `0..=1` (a NaN is 0) and so is the result, which
-    /// trims the rounding overshoot of the polynomial and exponential forms.
-    /// This is the one copy of the maths; [`eval`](Self::eval) is its `f64`
-    /// instantiation, and an `f32` input computes in `f32` with no round trip
-    /// through `f64`.
+    /// Returns `g(t)` for plain floats of either width, `f32` or `f64`, computing in that width.
+    /// A `t` below 0 or NaN is treated as 0, and above 1 as 1; the result is clamped to 0 to 1.
     ///
     /// ```
     /// use tutti_curve::{Exponent, Law};
@@ -136,8 +130,8 @@ impl Law {
     }
 }
 
-/// `x^p` for `x` in `[0, 1]`: the integer exponents up to 5 and the square
-/// root by IEEE-exact operations, anything else through `Real::powf`.
+// `x^p` for `x` in `[0, 1]`: the integer exponents up to 5 and the square root by exact
+// operations, anything else through `Real::powf`.
 #[inline]
 fn pow<R: Real>(x: R, p: R) -> R {
     if p == R::lit(1.0) {

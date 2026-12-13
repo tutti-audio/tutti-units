@@ -1,10 +1,22 @@
 use tutti_units::{Normalized, SampleSpan, Samples};
 
-/// How far a move of `length` frames has got: a counter a glide steps.
+/// Counts how far through a move of a set number of frames you are.
 ///
-/// `length` is a fractional frame count (a glide of 1.5 frames arrives on the
-/// second frame). The move has arrived once `done` reaches `length`;
-/// [`get`](Self::get) is then 1.
+/// [`advance`](Self::advance) takes frames; [`get`](Self::get) returns the progress from 0 to 1.
+/// The length may be fractional: a move of 1.5 frames arrives on the second frame. The move has
+/// arrived once the frames taken reach the length, and [`get`](Self::get) is then 1.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_curve::FrameProgress;
+/// use tutti_units::{Normalized, SampleSpan, Samples};
+///
+/// let mut progress = FrameProgress::new(SampleSpan::from_samples(Samples::new(4)));
+/// assert_eq!(progress.advance(Samples::new(2)), Samples::new(2));
+/// assert_eq!(progress.get(), Normalized::new(0.5).unwrap());
+/// assert!(!progress.has_arrived());
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FrameProgress {
     done: SampleSpan,
@@ -12,7 +24,8 @@ pub struct FrameProgress {
 }
 
 impl FrameProgress {
-    /// A move of `length`, not started. A length of no frames is one frame long.
+    /// Creates a move of `length` that has not started. A length of no frames is taken as one
+    /// frame.
     #[must_use]
     pub fn new(length: SampleSpan) -> Self {
         Self {
@@ -25,21 +38,21 @@ impl FrameProgress {
         }
     }
 
-    /// The share of the move done, in `[0, 1]`.
+    /// Returns how much of the move is done, from 0 to 1.
     #[inline]
     #[must_use]
     pub fn get(self) -> Normalized {
         Normalized::clamped(self.done / self.length)
     }
 
-    /// Whether every frame of the move has been stepped.
+    /// Returns whether the whole length of the move has been advanced through.
     #[inline]
     #[must_use]
     pub fn has_arrived(self) -> bool {
         self.done >= self.length
     }
 
-    /// Steps up to `frames` frames, stopping at arrival, and returns how many
+    /// Advances by up to `frames` frames, stopping when the move arrives, and returns how many
     /// were taken: fewer than `frames` when the move arrived on the way.
     pub fn advance(&mut self, frames: Samples) -> Samples {
         let remaining =

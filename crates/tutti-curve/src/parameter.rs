@@ -1,13 +1,11 @@
-//! The parameters of the laws that take one: [`Exponent`] and [`Curvature`].
-//!
-//! Each refuses what its law cannot evaluate instead of falling back.
-
 use tutti_units::Unit;
 
-/// The exponent `p` of a power law (`t^p`): finite and above 0.
+/// The power `p` in the curve `t^p` of [`Law::PowerIn`](crate::Law::PowerIn) and its relatives:
+/// any finite number above 0. `2.0` is a quadratic, `0.5` a square root.
 ///
-/// `new` refuses anything else (NaN, infinity, zero, negatives) and never
-/// clamps. `2.0` is a quadratic, `0.5` a square root.
+/// [`new`](Self::new) returns `None` for anything else (NaN, infinity, zero, negatives).
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_curve::{Exponent, Law};
@@ -28,10 +26,12 @@ use tutti_units::Unit;
 ))]
 pub struct Exponent(f64);
 
-/// The curvature `k` of [`Law::Exp`](crate::Law::Exp): finite, `|k| <= 64`.
+/// The curvature `k` of [`Law::Exp`](crate::Law::Exp), the exponent in `e^(k t)`: a finite number
+/// from -64 to 64 inclusive. `k > 0` starts slow, `k < 0` starts fast, `0` is linear.
 ///
-/// `new` refuses anything else and never clamps. `k > 0` starts slow, `k < 0`
-/// starts fast, `0` is linear.
+/// [`new`](Self::new) returns `None` for anything else.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_curve::{Curvature, Law};

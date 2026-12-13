@@ -1,33 +1,40 @@
-//! Params: the cell a control thread sets and audio code reads, the value a param holds and
-//! the typed key that addresses it.
+//! A value shared between a user interface and the audio callback, with its unit in its type.
 //!
-//! # The cell
-//!
-//! [`Param<V>`] is a parameter one thread sets and audio code reads: a cutoff, a gain, a
-//! delay time, a switch, a mode. The value lives in a shared atomic, so the audio thread reads
-//! it without a lock, an allocation or a wait, and the value's type is in the param's, so a
-//! `Param<Hz>` cannot be given a `Param<Db>`'s value. `V` is any [`ParamValue`]: a unit, or a
+//! [`Param<V>`] holds one value, such as a filter cutoff in [`Hz`](tutti_units::Hz), that one
+//! thread can change while the audio callback reads it. Reading and writing never block or
+//! allocate, so both are safe to do inside the callback. `Param<Hz>` and `Param<Db>` are
+//! different types, so a cutoff cannot be given a level. `V` is any [`ParamValue`]: a unit, or a
 //! [`Stepped`] value, a switch or a mode that is one of a fixed number of steps
 //! (`#[derive(Stepped)]` writes it for an enum), held as its step index.
 //!
-//! Creating a cell allocates (`Param::new`, `Param::clone`, [`make_unique`](Param::make_unique)):
-//! do it on a control thread. Reads and writes never lock, allocate or wait.
-//! [`Param::to_cell`] returns the shared cell as a [`ParamCell`], which converts to and from an
-//! [`atomic_float::AtomicF64`], re-exported here as [`atomic_float`]. [`Param::make_unique`] and [`ParamCell::to_unshared`] both give a fresh
-//! private cell that holds the current value; the other holders keep the old one.
+//! The value is held in a shared atomic `f64` cell. [`Param::new`], [`Param::make_unique`] and
+//! [`ParamCell::to_unshared`] allocate a cell, so call them away from the audio callback.
+//! Cloning a `Param` does not allocate, but it changes a reference count, and dropping the last
+//! clone frees the cell, so do both outside the audio callback too. [`Param::to_cell`] returns
+//! the shared cell as a [`ParamCell`], which converts to and from an `Arc<AtomicF64>`
+//! ([`atomic_float::AtomicF64`], re-exported here as [`atomic_float`]).
+//! [`Param::make_unique`] and [`ParamCell::to_unshared`] both give a private copy of the cell
+//! that holds the current value; the other holders keep the old one.
 //!
 //! # What a param's value is
 //!
-//! - [`ParamValue`] is what a param's value is: a [`Unit`](tutti_units::Unit) or a [`Stepped`]
-//!   value, and how its cell's `f64` stands for it, a write judged
-//!   ([`from_cell_checked`](ParamValue::from_cell_checked)) apart from a cell already held
-//!   ([`from_cell`](ParamValue::from_cell)). A bearing is [circular](ParamValue::CIRCULAR).
-//! - [`DeclaredUnit`] is a param's unit, erased, for code that holds params of mixed units.
-//! - [`ParamKey<D, U>`](ParamKey) is the typed address a type `D` declares for a param in
-//!   the unit `U`, a const made from the param's name.
+//! - [`ParamValue`] is a type that can be stored in a [`Param`]: a [`Unit`](tutti_units::Unit)
+//!   or a [`Stepped`] value, with how it is stored as an `f64`. [`from_cell_checked`](ParamValue::from_cell_checked)
+//!   rejects an `f64` that is not a valid value; [`from_cell`](ParamValue::from_cell) reads any
+//!   `f64`. An angle is [circular](ParamValue::CIRCULAR).
+//! - [`DeclaredUnit`] describes the unit of a param without the unit as a type, for code that
+//!   holds params of different units in one list.
+//! - [`ParamKey<D, U>`](ParamKey) names one parameter of the type `D`, with its unit `U` in the
+//!   type.
 //!
 //! The crate needs 64-bit atomics (the cell is an atomic `f64`), is `no_std` with `alloc`
-//! (the cell is an `Arc`) and `#![forbid(unsafe_code)]`.
+//! (the cell is an `Arc`) and has no `unsafe` code.
+//!
+//! The unit types in this crate's signatures come from `tutti-units`, which this crate
+//! re-exports as [`tutti_units`], so you can name them without adding it to your own
+//! `Cargo.toml`. Use the same version if you do add it.
+//!
+//! # Examples
 //!
 //! ```
 //! use tutti_param::Param;
@@ -67,12 +74,13 @@ mod param;
 mod stepped;
 mod value;
 
-// `ParamCell`'s conversions name `atomic_float`'s type,
-// so the dependency is part of this crate's API.
+// `ParamCell`'s conversions name `atomic_float`'s type, so the dependency is part of this
+// crate's API.
 pub use atomic_float;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
 pub use stepped::Stepped;
+pub use tutti_units;
 pub use tutti_units_derive::Stepped;
 pub use value::{ByStep, ByUnit, DeclaredUnit, Encoding, ParamValue};
 

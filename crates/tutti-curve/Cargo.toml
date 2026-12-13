@@ -7,6 +7,7 @@ description = "Easing curves and automation: how a value moves between points ov
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
+exclude = ["tests/", "src/**/tests.rs"]
 keywords = ["audio", "automation", "easing", "curve", "no_std"]
 categories = ["multimedia::audio", "no-std"]
 

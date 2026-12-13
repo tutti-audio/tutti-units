@@ -5,31 +5,47 @@ use core::num::NonZeroU64;
 use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 
 impl TempoMap {
-    /// A [`TempoView`] over this map at `rate`: the frame queries, with a
-    /// lookup hint, for a reader that walks the map in order.
+    /// Returns a [`TempoView`] of this map at `rate`, for questions in frames.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// assert_eq!(view.frame_at_or_after(Beat::new(2.0)), Frame::new(48_000));
+    /// ```
     #[must_use]
     pub fn view(&self, rate: SampleRate) -> TempoView<'_> {
         TempoView::new(self, rate)
     }
 }
 
-/// A [`TempoMap`] read at one sample rate, with the lookup hint a reader that
-/// walks the map in order wants.
+/// A [`TempoMap`] together with a sample rate, for answering questions in frames.
 ///
-/// It is a borrow of the map, the rate and a lookup hint it owns:
-/// three words, made by [`TempoMap::view`], allocating nothing, so a render
-/// makes one per block. Audio asks for nearly monotone positions, so the
-/// segment found last time is nearly always the right one, and a stale hint
-/// costs one binary search and never changes an answer: every method returns
-/// what the same query on a fresh view would.
+/// A view remembers where the last answer was found, so a sequence of nearby questions (the
+/// usual case when rendering audio in order) is faster than the same questions asked of the map
+/// directly. The answers are identical either way. Making a view allocates nothing. A view
+/// borrows the map, so it cannot outlive it. Queries take `&mut self` because they update the
+/// remembered position. Frames are counted from beat 0 at the view's rate.
 ///
-/// **A view does not outlive the map it borrows**, and the map a block reads is
-/// lent for that block (a `Publisher` loan, which must not be parked), so a view
-/// lives for one block at most. The hint it loses between blocks is one binary
-/// search on the first query.
+/// # Examples
 ///
-/// The queries take `&mut self` because they move the hint. A frame is counted
-/// from beat 0 at the view's rate.
+/// ```
+/// use tutti_tempo::{TempoMap, TempoPoint};
+/// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+///
+/// let map = TempoMap::new([
+///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
+///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+/// ])?;
+/// let mut view = map.view(SampleRate::HZ_48000);
+/// assert_eq!(view.frame_at_or_after(Beat::new(4.0)), Frame::new(96_000));
+/// assert_eq!(view.beat_at_frame(Frame::new(96_000)), Beat::new(4.0));
+/// # Ok::<(), tutti_tempo::TempoError>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct TempoView<'a> {
     map: &'a TempoMap,
@@ -46,61 +62,73 @@ impl<'a> TempoView<'a> {
         }
     }
 
-    /// The map this reads.
+    /// Returns the map this view reads.
     #[must_use]
     pub fn map(&self) -> &'a TempoMap {
         self.map
     }
 
-    /// The rate frames are counted at.
+    /// Returns the sample rate frames are counted at.
     #[must_use]
     pub fn rate(&self) -> SampleRate {
         self.rate
     }
 
-    /// Time from beat 0 to `beat` ([`TempoMap::seconds_at`]).
+    /// Returns the time from beat 0 to `beat`, as [`TempoMap::seconds_at`] does.
     #[must_use]
     #[inline]
     pub fn seconds_at(&mut self, beat: Beat) -> Seconds {
         self.map.seconds_at_from(beat, &mut self.hint)
     }
 
-    /// The beat `seconds` from beat 0 ([`TempoMap::beat_at_seconds`]).
+    /// Returns the beat `seconds` after beat 0, as [`TempoMap::beat_at_seconds`] does.
     #[must_use]
     #[inline]
     pub fn beat_at_seconds(&mut self, seconds: Seconds) -> Beat {
         self.map.beat_at_seconds_from(seconds, &mut self.hint)
     }
 
-    /// The tempo at `beat` ([`TempoMap::tempo_at`]).
+    /// Returns the tempo at `beat`, as [`TempoMap::tempo_at`] does.
     #[must_use]
     #[inline]
     pub fn tempo_at(&mut self, beat: Beat) -> Bpm {
         self.map.tempo_at_from(beat, &mut self.hint)
     }
 
-    /// How fast the tempo moves from `from` to `to`, in BPM per second: the
-    /// difference of the two tempos over their distance, **held inside the
-    /// segment `from` is in**. The span stops where that segment ends, so a
-    /// point between the two never adds its jump (a step's change of tempo is
-    /// a transport event of its own, not a slope), and a ramp that ends in the
-    /// span is read to its end. Exact for a [`crate::Transition::RampTime`] ramp,
-    /// whose tempo is linear in time; a beat ramp's tempo is exponential in
-    /// time, and this is its chord over the span. `0.0` for a step, an empty
-    /// span, or a span that ends before it begins.
+    /// Returns the rate of change of the tempo between two times, in BPM per second.
     ///
-    /// A bare `f64` (BPM per second): no unit covers a tempo's slope. A reader
-    /// that wants a per-sample increment (CLAP's `tempo_inc`) divides it by the
-    /// rate.
+    /// The span is cut where the tempo point that contains `from` ends, so a sudden change of
+    /// tempo (a step) is never counted as a slope. The result is exact for
+    /// [`Transition::RampTime`](crate::Transition::RampTime); for
+    /// [`Transition::RampBeats`](crate::Transition::RampBeats) it is the average over the span.
+    /// It is zero for a step, an empty span or `to <= from`. Divide by the sample rate to get a
+    /// per-sample increment such as CLAP's `tempo_inc`.
+    ///
+    /// The result is a bare `f64` because no unit covers a tempo's rate of change.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm, SampleRate, Seconds};
+    ///
+    /// // 120 to 180 BPM over four beats: 1.6 s, so 37.5 BPM per second.
+    /// let map = TempoMap::new([
+    ///     TempoPoint::ramp_time(Beat::ZERO, Bpm::new(120.0).unwrap()),
+    ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+    /// ])?;
+    /// let slope = map.view(SampleRate::HZ_48000).tempo_slope(Seconds::ZERO, Seconds::new(1.6));
+    /// assert!((slope - 37.5).abs() < 1e-9);
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
     #[must_use]
     #[inline]
     pub fn tempo_slope(&mut self, from: Seconds, to: Seconds) -> f64 {
         self.map.tempo_slope_from(from, to, &mut self.hint)
     }
 
-    /// The tempo on `frame`: the curve's instantaneous tempo there, not a
-    /// cell's chord. The slope a reader wants over a stretch of frames is the
-    /// difference of two of these over their distance.
+    /// Returns the tempo at `frame`, exactly on the curve (not the average over a
+    /// [`TempoCell`]).
     #[must_use]
     #[inline]
     pub fn tempo_at_frame(&mut self, frame: Frame) -> Bpm {
@@ -108,7 +136,18 @@ impl<'a> TempoView<'a> {
         self.map.tempo_at_seconds_from(seconds, &mut self.hint)
     }
 
-    /// The beat on `frame`.
+    /// Returns the beat at `frame`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// assert_eq!(view.beat_at_frame(Frame::new(24_000)), Beat::new(1.0));
+    /// ```
     #[must_use]
     #[inline]
     pub fn beat_at_frame(&mut self, frame: Frame) -> Beat {
@@ -116,16 +155,27 @@ impl<'a> TempoView<'a> {
         self.beat_at_seconds(seconds)
     }
 
-    /// The first frame at or after `beat`, by the one placement rule
-    /// ([`first_frame_at_or_after`](crate::first_frame_at_or_after)): a
-    /// beat within `FRAME_TOLERANCE` of a frame is on it. A beat before frame 0
-    /// gives frame 0.
+    /// Returns the first frame at or after `beat`.
     ///
-    /// The tolerance is absolute (1e-6 frame) and an `f64` frame count carries
-    /// less than that only below 2^32 frames: 24.8 hours at 48 kHz, 6.2 hours
-    /// at 192 kHz. Past that a frame to beat to frame round trip can land a frame
-    /// off. The same limit is documented on `FRAME_TOLERANCE`; the map does not
-    /// scale it, because the rule is shared with every reader that places a beat.
+    /// A beat within [`FRAME_TOLERANCE`](crate::FRAME_TOLERANCE) of a frame is on it (see
+    /// [`first_frame_at_or_after`](crate::first_frame_at_or_after)), and a beat before frame 0
+    /// gives frame 0. The tolerance is an absolute figure in frames, so it can only separate
+    /// frames while the frame count is below 2^32 (about 24.8 hours at 48 kHz, 6.2 hours at
+    /// 192 kHz); after that the result can be one frame off. [`FRAME_TOLERANCE`](crate::FRAME_TOLERANCE)
+    /// gives a second limit, on the beat.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// assert_eq!(view.frame_at_or_after(Beat::new(1.0)), Frame::new(24_000));
+    /// // A beat a little after a frame falls on the next frame.
+    /// assert_eq!(view.frame_at_or_after(Beat::new(1.0001)), Frame::new(24_003));
+    /// ```
     #[must_use]
     #[inline]
     pub fn frame_at_or_after(&mut self, beat: Beat) -> Frame {
@@ -133,13 +183,24 @@ impl<'a> TempoView<'a> {
             .frame_at_or_after_from(beat, self.rate, &mut self.hint)
     }
 
-    /// The frames from `from` to `to`: the first frame at or after the span
-    /// the map's time between the two beats covers at the view's rate, by the
-    /// one placement rule
-    /// ([`first_frame_at_or_after`](crate::first_frame_at_or_after)).
-    /// Signed: negative when `to` is before `from`. A span within
-    /// `FRAME_TOLERANCE` past a whole frame counts as that frame. The tempo may
-    /// change anywhere in the span; it is integrated, not read at an end.
+    /// Returns the number of frames from beat `from` to beat `to`, negative when `to` is before
+    /// `from`.
+    ///
+    /// The result is the first whole frame at or after the span (see
+    /// [`first_frame_at_or_after`](crate::first_frame_at_or_after)). The tempo may change
+    /// anywhere in the span; it is integrated, not read at an end.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, SampleRate};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// assert_eq!(view.frames_between(Beat::ZERO, Beat::new(4.0)), 96_000);
+    /// assert_eq!(view.frames_between(Beat::new(4.0), Beat::ZERO), -96_000);
+    /// ```
     #[must_use]
     #[inline]
     pub fn frames_between(&mut self, from: Beat, to: Beat) -> i64 {
@@ -147,45 +208,69 @@ impl<'a> TempoView<'a> {
         crate::first_frame_at_or_after(ahead)
     }
 
-    /// The first frame at or after `frame` on which a point of the map starts
-    /// (a step, or the start or end of a ramp), or `None` when there is none
-    /// left. The first point, at beat 0, is not a change.
+    /// Returns the first frame at or after `frame` on which a tempo point of the map takes
+    /// effect (a step, or the start or end of a ramp), or `None` when there is none left.
     ///
-    /// A renderer cuts a block here: from this frame on the tempo is another
-    /// segment's, and the beat there is [`beat_at_frame`](Self::beat_at_frame)
-    /// (the map's own, so a step that falls between two frames lands on the
-    /// next one).
+    /// The first point, at beat 0, is not a change. A renderer can cut a block here, because
+    /// from this frame on the tempo is that of the next point. A point that falls between two
+    /// frames takes effect on the next one.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+    ///
+    /// let map = TempoMap::new([
+    ///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
+    ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+    /// ])?;
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// assert_eq!(view.next_change(Frame::ZERO), Some(Frame::new(96_000)));
+    /// assert_eq!(view.next_change(Frame::new(96_001)), None);
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
     #[must_use]
     #[inline]
     pub fn next_change(&mut self, frame: Frame) -> Option<Frame> {
         self.map.next_change_from(frame, self.rate, &mut self.hint)
     }
 
-    /// The cell holding `frame`.
+    /// Returns the stretch of frames around `frame` that can be played at one constant tempo.
     ///
-    /// TempoCell boundaries are the multiples of `grid` and the frames where the
-    /// map's points start ([`next_change`](Self::next_change)); a cell never
-    /// crosses either. After a point the cells go back to the same absolute
-    /// multiples: a cell that starts on a point ends on the next multiple, not
-    /// `grid` frames on.
+    /// The cell ends at the next multiple of `grid` frames or at the next tempo point
+    /// ([`next_change`](Self::next_change)), whichever comes first, and starts at the previous
+    /// multiple or the point's frame, whichever is later. After a point the cells go back to
+    /// the same multiples of `grid`.
     ///
-    /// A pure function of the map, the rate, `frame` and `grid`: where a
-    /// caller's blocks begin and end cannot change it (nor can the hint), so
-    /// the same map gives identical cells at identical absolute frames at any
-    /// buffer size. A reader that has to stop sooner (a command on a frame)
-    /// stops inside the cell and carries on with the same cell.
+    /// Inside a step the cell's tempo is exactly the step's tempo. During a ramp it is the
+    /// average tempo over the cell (the straight line between the ramp's beats at the two ends
+    /// of the cell), which differs from the true curve by a small fraction of a frame that
+    /// shrinks with the square of `grid` (about 0.04 frames for a ramp from 60 to 240 BPM over
+    /// 8 beats at a grid of 128).
     ///
-    /// A cell starts on the map's beat. A ramp cell ends on the map's beat too,
-    /// so the chord is the map's average tempo over the cell (a ramp segment
-    /// shorter than a frame gives a tempo between its ends' and the next
-    /// segment's). A step cell keeps its step's tempo to the bit, so one that
-    /// ends where the next segment starts ends on its own line, which is less
-    /// than one frame's beat from the map's beat at that frame, measured at the
-    /// larger of the two tempos; the next cell starts on the map's.
+    /// The result depends only on the map, the rate, `frame` and `grid`, never on where your
+    /// blocks begin and end, so the same frame gives the same cell at any buffer size. To stop
+    /// sooner (a command on a frame), stop inside the cell and carry on with the same cell.
     ///
-    /// Inside a ramp the chord differs from the curve by a fraction of a frame
-    /// that shrinks with the square of `grid` (about 0.04 frames for 60 to 240
-    /// BPM over 8 beats at 128).
+    /// # Examples
+    ///
+    /// ```
+    /// use core::num::NonZeroU64;
+    /// use tutti_tempo::{TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+    ///
+    /// let map = TempoMap::new([
+    ///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
+    ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+    /// ])?;
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// let cell = view.cell_at(Frame::new(95_000), NonZeroU64::new(7_000).unwrap());
+    /// // The grid would end the cell at 98 000; the tempo change at 96 000 comes first.
+    /// assert_eq!((cell.start, cell.end), (Frame::new(91_000), Frame::new(96_000)));
+    /// assert_eq!(cell.tempo, Bpm::new(120.0).unwrap());
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
     #[must_use]
     pub fn cell_at(&mut self, frame: Frame, grid: NonZeroU64) -> TempoCell {
         let rate = self.rate;

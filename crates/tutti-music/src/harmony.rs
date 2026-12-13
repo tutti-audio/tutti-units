@@ -1,20 +1,13 @@
-//! [`Chord`], [`Scale`], [`Key`] and [`Mode`]: the harmony a pitch-class set is read as.
-//!
-//! A chord and a scale are facts about pitch classes, so their root is a
-//! [`PitchClass`], not a [`Note`](crate::Note): where in the octaves a chord is
-//! voiced is a choice made where the notes are placed. The set a chord or a scale
-//! holds is **relative** to its root (bit 0 is the root, see [`PitchClassSet`]); the
-//! classes that sound are [`tones`](Chord::tones).
-
 use crate::{PitchClass, PitchClassSet};
 use core::fmt;
 
-/// A chord: a root, the bass it is played over, and the classes above the root.
+/// A chord: a root, a bass note (the root, unless the chord is a slash chord such as C/E) and
+/// the other pitch classes as offsets above the root.
 ///
-/// Any set over any root is a chord (a rootless voicing has bit 0 clear), so the
-/// fields are public. [`intervals`](Self::intervals) is relative to the root, so the
-/// same quality over another root is the same `intervals`. A chord has no name
-/// here: naming an arbitrary set is presentation text.
+/// The root is a [`PitchClass`], not a [`Note`](crate::Note): which octaves the chord is played
+/// in is not stored. [`intervals`](Self::intervals) is relative to the root (see
+/// [`PitchClassSet`]), so the same kind of chord over another root has the same `intervals`.
+/// Any set over any root is a chord, so the fields are public; a chord has no name.
 ///
 /// # Examples
 ///
@@ -40,7 +33,7 @@ pub struct Chord {
     pub root: PitchClass,
     /// The bass: the root in root position.
     pub bass: PitchClass,
-    /// The classes of the chord, relative to the root.
+    /// The pitch classes of the chord, as offsets above the root: bit 0 is the root itself.
     pub intervals: PitchClassSet,
 }
 
@@ -50,7 +43,17 @@ impl Chord {
     /// The classes of a minor triad above its root: root, minor third, fifth.
     const MINOR: PitchClassSet = PitchClassSet::masked(0b1000_1001);
 
-    /// Returns the chord of `intervals` above `root`, in root position.
+    /// Returns the chord of `intervals` above `root`, with the root as its bass.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{Chord, PitchClass, PitchClassSet};
+    ///
+    /// let power = PitchClassSet::new(0b1000_0001).unwrap(); // root and fifth
+    /// let chord = Chord::new(PitchClass::E, power);
+    /// assert_eq!(chord.bass, PitchClass::E);
+    /// ```
     #[must_use]
     pub const fn new(root: PitchClass, intervals: PitchClassSet) -> Self {
         Self {
@@ -60,37 +63,47 @@ impl Chord {
         }
     }
 
-    /// Returns this chord played over `bass`: a slash chord.
+    /// Returns this chord with a different bass note: a slash chord such as C/E.
     #[must_use]
     pub const fn over(mut self, bass: PitchClass) -> Self {
         self.bass = bass;
         self
     }
 
-    /// Returns the major triad on `root`.
+    /// Returns the major triad on `root`: the root, major third and fifth.
     #[must_use]
     pub const fn major(root: PitchClass) -> Self {
         Self::new(root, Self::MAJOR)
     }
 
-    /// Returns the minor triad on `root`.
+    /// Returns the minor triad on `root`: the root, minor third and fifth.
     #[must_use]
     pub const fn minor(root: PitchClass) -> Self {
         Self::new(root, Self::MINOR)
     }
 
-    /// Returns the classes that sound, absolute: [`intervals`](Self::intervals)
-    /// placed above the root.
+    /// Returns the pitch classes of the chord, now counted from C instead of from the root:
+    /// [`intervals`](Self::intervals) placed above the root.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{Chord, PitchClass};
+    ///
+    /// let tones = Chord::major(PitchClass::G).tones();
+    /// assert!(tones.contains(PitchClass::B));
+    /// assert!(!tones.contains(PitchClass::A));
+    /// ```
     #[must_use]
     pub const fn tones(self) -> PitchClassSet {
         self.intervals.above(self.root)
     }
 }
 
-/// A scale: a tonic and the classes above it.
+/// A scale: a tonic (its first note) and the other pitch classes as offsets above it.
 ///
-/// [`intervals`](Self::intervals) is relative to the tonic, so every major scale
-/// has the same `intervals`; [`tones`](Self::tones) is the absolute set.
+/// [`intervals`](Self::intervals) is relative to the tonic, so every major scale has the same
+/// `intervals`; [`tones`](Self::tones) is the set counted from C.
 ///
 /// # Examples
 ///
@@ -108,26 +121,36 @@ impl Chord {
 pub struct Scale {
     /// The tonic.
     pub tonic: PitchClass,
-    /// The classes of the scale, relative to the tonic.
+    /// The pitch classes of the scale, as offsets above the tonic: bit 0 is the tonic itself.
     pub intervals: PitchClassSet,
 }
 
 impl Scale {
     /// Returns the scale of `intervals` above `tonic`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{PitchClass, PitchClassSet, Scale};
+    ///
+    /// let major = PitchClassSet::new(0xAB5).unwrap();
+    /// let scale = Scale::new(PitchClass::C, major);
+    /// assert_eq!(scale.tones(), major);
+    /// ```
     #[must_use]
     pub const fn new(tonic: PitchClass, intervals: PitchClassSet) -> Self {
         Self { tonic, intervals }
     }
 
-    /// Returns the classes that sound, absolute: [`intervals`](Self::intervals)
-    /// placed above the tonic.
+    /// Returns the pitch classes of the scale, counted from C instead of from the tonic:
+    /// [`intervals`](Self::intervals) placed above the tonic.
     #[must_use]
     pub const fn tones(self) -> PitchClassSet {
         self.intervals.above(self.tonic)
     }
 }
 
-/// Major or minor.
+/// Whether a key is major or minor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Mode {
@@ -137,7 +160,7 @@ pub enum Mode {
     Minor,
 }
 
-/// A tonic and a mode, shown as `C# minor`.
+/// A key: a tonic pitch class and a [`Mode`], shown as `C# minor`.
 ///
 /// # Examples
 ///

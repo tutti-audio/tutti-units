@@ -1,5 +1,3 @@
-//! [`ParamValue`]: what a param's value is, and how its cell's `f64` stands for it.
-
 use alloc::sync::Arc;
 use core::any::{Any, TypeId};
 
@@ -9,22 +7,23 @@ use crate::Stepped;
 
 mod units;
 
-/// How a cell's `f64` stands for the values of one kind of type: the encoding a
-/// [`ParamValue`] names.
+/// How a [`ParamValue`] type is stored as an `f64`.
 ///
-/// [`ByUnit`] is for a [`Unit`] and [`ByStep`] for a [`Stepped`] value; the trait is sealed to
-/// them.
+/// Implemented only by [`ByUnit`] (units) and [`ByStep`] (stepped values); you name one in
+/// [`ParamValue::Encoding`].
 pub trait Encoding<T>: sealed::Sealed {
-    /// Whether the value is a position on a circle ([`ParamValue::CIRCULAR`]).
+    /// Whether the value is an angle ([`ParamValue::CIRCULAR`]).
     const CIRCULAR: bool;
 
-    /// The value as the `f64` the cell carries.
+    /// Returns the `f64` that stores `value`.
     fn to_cell(value: T) -> f64;
 
-    /// The value a cell's `f64` stands for: the inverse of [`to_cell`](Self::to_cell), total.
+    /// Returns the value stored as `cell`, the inverse of [`to_cell`](Self::to_cell). Every
+    /// `f64` gives a value: an out-of-range number is clamped.
     fn from_cell(cell: f64) -> T;
 
-    /// The value a cell's `f64` stands for when the type accepts it as a write.
+    /// Returns the value for `cell`, or `None` if `cell` is not a valid value (for example NaN,
+    /// or outside a unit's range).
     fn from_cell_checked(cell: f64) -> Option<T>;
 }
 
@@ -34,9 +33,9 @@ mod sealed {
     impl Sealed for super::ByStep {}
 }
 
-/// The [`Encoding`] of a [`Unit`]: the cell holds the unit's raw number, and a write is judged
-/// by [`Unit::from_raw_checked`] (a range-checked unit by its own `new`, a plain one by being
-/// finite).
+/// The [`Encoding`] of a [`Unit`]: the cell holds the unit's number, and a value is valid if
+/// [`Unit::from_raw_checked`] accepts it (a range-checked unit by its own `new`, a plain one by
+/// being finite).
 #[derive(Clone, Copy, Debug)]
 pub struct ByUnit;
 
@@ -57,8 +56,9 @@ impl<U: Unit> Encoding<U> for ByUnit {
 }
 
 /// The [`Encoding`] of a [`Stepped`] value: the cell holds the step index.
-/// [`from_cell`](Encoding::from_cell) rounds to the nearest step and holds at the last, and
-/// [`from_cell_checked`](Encoding::from_cell_checked) accepts a whole step only.
+/// [`from_cell`](Encoding::from_cell) rounds to the nearest step and gives the last step for
+/// anything past it, and [`from_cell_checked`](Encoding::from_cell_checked) accepts only a whole
+/// number that is a step.
 #[derive(Clone, Copy, Debug)]
 pub struct ByStep;
 
@@ -84,14 +84,15 @@ impl<S: Stepped> Encoding<S> for ByStep {
     }
 }
 
-/// What a param's value is: a [`Unit`] (a cutoff in `Hz`, a gain in `Db`) or a [`Stepped`]
-/// value (a switch, a mode: the cell holds the step index). Both live in the same `f64` cell.
+/// A type that can be stored in a [`Param`](crate::Param): a [`Unit`] from `tutti-units` (a
+/// cutoff in `Hz`, a gain in `Db`), or a [`Stepped`] value (a switch, a mode; the cell holds the
+/// step index).
 ///
-/// A `Stepped` type is a `ParamValue` through one blanket impl. A unit is one by an impl that
-/// names its [`Encoding`]: this crate writes it for the units a param can be in, and a crate's
-/// own unit is one line (`impl ParamValue for MyUnit { type Encoding = ByUnit; }`). Two
-/// blanket impls (over `Unit` and over `Stepped`) cannot both exist, since a type may be
-/// both as far as coherence can tell.
+/// Types that implement [`Stepped`] are `ParamValue`s automatically. To use your own unit as a
+/// parameter, add `impl ParamValue for MyUnit { type Encoding = ByUnit; }`; this crate does it
+/// for the units of `tutti-units`.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_param::ParamValue;
@@ -104,31 +105,31 @@ impl<S: Stepped> Encoding<S> for ByStep {
 /// assert_eq!(<bool as ParamValue>::from_cell(1.0), true);
 /// ```
 pub trait ParamValue: Copy + PartialEq + Send + Sync + 'static {
-    /// How the cell's `f64` stands for this type: [`ByUnit`] or [`ByStep`].
+    /// How this type is stored as an `f64`: [`ByUnit`] or [`ByStep`].
     type Encoding: Encoding<Self>;
 
-    /// Whether the value is a position on a circle (a bearing): a move between two values
-    /// takes the shorter way round, and a value past the canonical range wraps. True only for
-    /// a unit that lists the `Circular` ability ([`Unit::CIRCULAR`]).
+    /// `true` for an angle (such as a compass bearing), where 359 degrees is next to 1 degree.
+    /// A move between two such values takes the short way round, and values outside the usual
+    /// range wrap. See [`Unit::CIRCULAR`].
     const CIRCULAR: bool = <Self::Encoding as Encoding<Self>>::CIRCULAR;
 
-    /// The value as the `f64` the param's cell carries: the unit's raw, or the step index.
+    /// Returns the `f64` that stores this value: the unit's number, or the step index.
     #[must_use]
     fn to_cell(self) -> f64 {
         <Self::Encoding as Encoding<Self>>::to_cell(self)
     }
 
-    /// The value a cell's `f64` stands for: the inverse of [`to_cell`](Self::to_cell). It is
-    /// the saturating read of a cell already written; every `f64` has a value.
+    /// Returns the value stored as `cell`, the inverse of [`to_cell`](Self::to_cell). Every
+    /// `f64` gives a value: an out-of-range number is clamped to the nearest valid value.
     #[must_use]
     fn from_cell(cell: f64) -> Self {
         <Self::Encoding as Encoding<Self>>::from_cell(cell)
     }
 
-    /// The value a cell's `f64` stands for when the type accepts it, `None` when it refuses: a
-    /// range-checked unit by its own `new`, every other unit by being finite, a stepped value
-    /// by being a whole step. [`from_cell`](Self::from_cell) is the read of a cell already
-    /// written; this is the judgement of a write.
+    /// Returns the value for `cell`, or `None` if `cell` is not a valid value: a range-checked
+    /// unit accepts what its own `new` accepts, another unit any finite number, and a stepped
+    /// value a whole number that is a step. Use it to check a number someone wants to write;
+    /// [`from_cell`](Self::from_cell) reads a cell that is already stored.
     #[must_use]
     fn from_cell_checked(cell: f64) -> Option<Self> {
         <Self::Encoding as Encoding<Self>>::from_cell_checked(cell)
@@ -139,8 +140,12 @@ impl<S: Stepped> ParamValue for S {
     type Encoding = ByStep;
 }
 
-/// The unit a param's value is in, erased: how code that reaches a param by address names a
-/// cell's `f64` as the value of the unit the param is declared in.
+/// A description of the unit of a parameter, without the unit as a type parameter: whether an
+/// `f64` is a valid value ([`accepts`](Self::accepts)), what value it is
+/// ([`value`](Self::value)) and whether the unit is circular
+/// ([`is_circular`](Self::is_circular)). Build one with [`DeclaredUnit::of`].
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_param::DeclaredUnit;
@@ -162,7 +167,7 @@ pub struct DeclaredUnit {
 }
 
 impl DeclaredUnit {
-    /// The unit `U`.
+    /// Describes the unit `U`.
     #[must_use]
     pub const fn of<U: ParamValue>() -> Self {
         Self {
@@ -173,26 +178,27 @@ impl DeclaredUnit {
         }
     }
 
-    /// The unit's value for a cell's `f64`: a `U` behind the pointer. Allocates.
+    /// Returns the value that `cell` stands for, as a `U` in an `Arc<dyn Any>`; downcast it with
+    /// `downcast_ref::<U>()`. Allocates.
     #[must_use]
     pub fn value(self, cell: f64) -> Arc<dyn Any + Send + Sync> {
         (self.value)(cell)
     }
 
-    /// Whether the unit accepts `cell` as a write.
+    /// Returns whether `cell` is a valid value of the unit.
     #[must_use]
     pub fn accepts(self, cell: f64) -> bool {
         (self.accepts)(cell)
     }
 
-    /// Whether the unit is a position on a circle ([`ParamValue::CIRCULAR`]).
+    /// Returns whether the unit is an angle ([`ParamValue::CIRCULAR`]).
     #[must_use]
     pub const fn is_circular(self) -> bool {
         self.circular
     }
 }
 
-/// Two declarations of one unit `U`.
+// Two descriptions are equal if they describe the same unit type.
 impl PartialEq for DeclaredUnit {
     fn eq(&self, other: &Self) -> bool {
         (self.type_id)() == (other.type_id)()

@@ -1,19 +1,16 @@
-//! [`BarNumber`] and [`BarCount`]: a bar's number in the piece and a number of bars, an
-//! affine pair of integer quantities like `Beat` and `BeatDuration`.
-
 use core::fmt;
 use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
-/// A bar's number in the piece.
+/// A bar's number in the piece, counted from 1: bar 1 is the first bar.
 ///
-/// **1-based**: bar 1 is the first bar, which is what every display and every musician means.
-/// Bar 0 and below are legal and describe pre-roll: a count-in sits at negative beats.
+/// Bar 0 and below are legal and describe a pre-roll (a count-in at negative beats). Plugin
+/// APIs such as CLAP number bars from 0; use [`index`](Self::index) and
+/// [`from_index`](Self::from_index) to convert.
 ///
-/// CLAP's `bar_number` is **0-based** ("bar at song pos 0 has the number 0", `events.h`), so a
-/// caller converts at that edge with [`index`](Self::index).
+/// A bar number is a position, not a count, so two cannot be added (as with `Beat`), but
+/// subtracting one from another gives a [`BarCount`].
 ///
-/// A position, not a count: `BarNumber + BarNumber` has no meaning without an origin, exactly as
-/// `Beat + Beat` does not. Subtracting two gives a [`BarCount`].
+/// # Examples
 ///
 /// ```
 /// use tutti_music::{BarCount, BarNumber};
@@ -37,7 +34,7 @@ impl BarNumber {
     /// The first bar of the piece.
     pub const FIRST: Self = Self(1);
 
-    /// Wraps a **1-based** bar number. For a 0-based index use
+    /// Creates a bar number from a number counted from 1. For a number counted from 0, use
     /// [`from_index`](Self::from_index).
     #[inline]
     #[must_use]
@@ -45,25 +42,33 @@ impl BarNumber {
         Self(n)
     }
 
-    /// Returns the 1-based bar number as displayed. Signed, so a pickup bar before bar 1 is
-    /// representable.
+    /// Returns the bar number as displayed, counted from 1. It is signed, so a pre-roll bar
+    /// before bar 1 can be written.
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {
         self.0
     }
 
-    /// Returns how many whole bars precede this one: `BarNumber::new(1)` yields `0`.
+    /// Returns how many whole bars precede this one, counting bar 1 as 0: the number counted
+    /// from 0.
     ///
-    /// The 1-based/0-based conversion, in one place, so callers indexing from a bar number do
-    /// not each re-derive the off-by-one.
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::BarNumber;
+    ///
+    /// assert_eq!(BarNumber::new(1).index(), 0);
+    /// assert_eq!(BarNumber::from_index(0), BarNumber::FIRST);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn index(self) -> i64 {
         self.0 - 1
     }
 
-    /// Creates a bar number from a 0-based index, the inverse of [`index`](Self::index).
+    /// Creates a bar number from a number counted from 0, the inverse of
+    /// [`index`](Self::index).
     #[inline]
     #[must_use]
     pub const fn from_index(index: i64) -> Self {
@@ -72,14 +77,14 @@ impl BarNumber {
 }
 
 impl BarCount {
-    /// Wraps a signed displacement in bars. Negative counts run backwards.
+    /// Creates a count of bars. A negative count goes backwards.
     #[inline]
     #[must_use]
     pub const fn new(n: i64) -> Self {
         Self(n)
     }
 
-    /// Returns the raw displacement in bars.
+    /// Returns the number of bars, negative for backwards.
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {
@@ -195,9 +200,8 @@ impl Mul<BarCount> for i64 {
     }
 }
 
-// A bar number is built from an `i64` with `new` and read with `get`. The plugin ABIs that
-// carry bar numbers as `i32` get the impls below: a widening the ABI hands over by
-// construction, and its narrowing back, which refuses a bar outside `i32`.
+// Plugin APIs that carry bar numbers as `i32` convert with the impls below: widening always
+// works, and narrowing back refuses a bar outside `i32`.
 impl From<i32> for BarNumber {
     #[inline]
     fn from(n: i32) -> Self {

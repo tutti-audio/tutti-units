@@ -1,6 +1,8 @@
-//! Musical vocabulary for audio code: notes, note values, time signatures and meter maps, bar
-//! numbers, harmony and SMPTE timecode, so a note, a bar, a chord and a timecode are each their
-//! own type.
+//! Notes, chords, scales, time signatures, bar numbers and SMPTE timecode, each as its own Rust
+//! type.
+//!
+//! Positions are measured in quarter-note beats ([`tutti_units::Beat`]). To turn beats into
+//! seconds or frames, use `tutti-tempo`.
 //!
 //! ```
 //! use tutti_music::{BarNumber, BeatsPerBar, MeterChange, MeterMap, Note, PitchClass, TimeSignature};
@@ -23,7 +25,7 @@
 //! assert_eq!(position.beat_in_bar, BeatsPerBar::new(3).unwrap());
 //! ```
 //!
-//! A chord is a root and a pitch-class set relative to it:
+//! A chord is a root and the pitch classes above it:
 //!
 //! ```
 //! use tutti_music::{Chord, PitchClass};
@@ -46,40 +48,29 @@
 //! To place those bars in time, build a tempo map with `tutti-tempo`: its crate docs show a
 //! beat of this crate's meter at a frame of a tempo map.
 //!
-//! ## What this is
+//! # What is in it
 //!
-//! The vocabulary of written music, over the unit newtypes of `tutti-units`: a
-//! note, a duration, a time signature and the bar a beat falls in, a chord, a timecode.
-//! It holds no audio and no clock, so a score editor or a sequencer that never
-//! renders can use it alone. What is in it:
+//! - **Notes**: [`Note`] and [`PitchClass`], twelve-tone equal temperament in scientific pitch
+//!   notation (middle C is C4), ordered by pitch. A MIDI note number is not part of them.
+//! - **Harmony**: [`PitchClassSet`], a set of the twelve pitch classes, and the [`Chord`],
+//!   [`Scale`] and [`Key`] (with its [`Mode`]) built on it. A root is a [`PitchClass`], not a
+//!   [`Note`]: no octave is stored.
+//! - **Durations**: [`NoteDuration`], a note value with a plain, dotted or triplet
+//!   [`NoteModifier`], converted to beats.
+//! - **Meter**: [`TimeSignature`] and the [`MeterMap`] of changes of signature, each turning a
+//!   position in beats into a bar and a beat within it, with [`BarNumber`] and [`BarCount`] for
+//!   the bars. A beat is always a quarter note: in 7/8 a bar is 3.5 beats long and the notated
+//!   beat is an eighth, 0.5 beats.
+//! - **Timecode**: [`SmpteFrameRate`], the eleven common video and audio rates, and the
+//!   [`SmpteTimecode`] position it counts, drop-frame labels included.
 //!
-//! - **Notes**: `Note` and `PitchClass`, twelve-tone equal temperament in
-//!   scientific pitch notation, ordered by pitch. A MIDI note number is a
-//!   conversion a MIDI crate writes, not this crate's.
-//! - **Harmony**: `PitchClassSet`, twelve bits read from a root, and the `Chord`,
-//!   `Scale` and `Key` (with its `Mode`) built on it. A root is a `PitchClass`, not a
-//!   `Note`: no octave is stored.
-//! - **Durations**: `NoteDuration`, a note value with a plain, dotted or triplet
-//!   `NoteModifier`, converted to beats.
-//! - **Meter**: `TimeSignature` and the `MeterMap` of changes keyed by beat, each
-//!   turning a `Beat` into a bar and a beat within it, with `BarNumber` and
-//!   `BarCount` for the bars. Pure musical math, so it layers *over* a playhead
-//!   rather than living inside one.
-//! - **Timecode**: `SmpteFrameRate`, every rate VST3 and VST2 name, and the
-//!   `SmpteTimecode` position it counts, drop-frame labels included.
+//! Everything is re-exported at the crate root. The crate holds no audio and no clock, so a
+//! score editor or a sequencer that never renders can use it alone. It is `no_std` with `alloc`
+//! and has no `unsafe` code.
 //!
-//! **The root is the API.** Every name is re-exported there, so
-//! `tutti_music::Note` resolves directly: import from the root, the modules are
-//! private.
-//!
-//! ## What this crate does not own
-//!
-//! Where a beat falls in time. A tempo map, a frame clock and a loop range are
-//! `tutti-tempo`'s, and the two crates do not name each other. Nor does it
-//! render, decode, share state between threads or open a device. It names only
-//! `tutti-units` among the workspace crates (its outside dependencies are `libm`
-//! and `thiserror`, plus `serde` behind its feature), is `no_std` with `alloc`,
-//! and is `#![forbid(unsafe_code)]`.
+//! The unit types in this crate's signatures come from `tutti-units`, which this crate
+//! re-exports as [`tutti_units`], so you can name them without adding it to your own
+//! `Cargo.toml`. Use the same version if you do add it.
 //!
 //! ## Features
 //!
@@ -96,8 +87,6 @@
 
 extern crate alloc;
 
-// Private: everything public in these is re-exported at the root below, so the
-// module path would be a second name for a type that already has one.
 mod bars;
 mod harmony;
 mod meter;
@@ -105,6 +94,8 @@ mod pitch;
 mod pitch_set;
 mod rhythm;
 mod timecode;
+
+pub use tutti_units;
 
 pub use bars::{BarCount, BarNumber};
 pub use harmony::{Chord, Key, Mode, Scale};
