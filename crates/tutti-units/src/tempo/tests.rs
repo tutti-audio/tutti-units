@@ -102,8 +102,8 @@ fn rem_euclid_wraps_negative_overshoot_inside_the_span() {
 #[test]
 fn bpm_differs_from_ignores_ulp_noise() {
     let a = Bpm::new(120.0).unwrap();
-    assert!(!a.is_apart_by_more_than(Bpm::new(120.000_000_1).unwrap(), Bpm::new(0.001).unwrap()));
-    assert!(a.is_apart_by_more_than(Bpm::new(140.0).unwrap(), Bpm::new(0.001).unwrap()));
+    assert!(a.abs_diff(Bpm::new(120.000_000_1).unwrap()) <= 0.001);
+    assert!(a.abs_diff(Bpm::new(140.0).unwrap()) > 0.001);
 }
 
 /// **A beat of half a second is exactly 120 bpm, and a beat of no length has no tempo.**

@@ -88,7 +88,7 @@ impl From<Beat> for At {
 /// # Arithmetic
 ///
 /// `Bpm` can be compared. It has no `-`, because the difference of two tempos is not a tempo
-/// (use [`is_apart_by_more_than`](Bpm::is_apart_by_more_than) to test whether a tempo moved), and
+/// (use [`abs_diff`](Bpm::abs_diff) to measure how far a tempo moved), and
 /// no `*` or negation, because the result could be zero, negative or not finite. It is not a
 /// [`Unit`] and has no `From<f64>`: scale the number with `get` and call `new`, which returns
 /// `None` if the result is not a tempo.
@@ -190,14 +190,21 @@ impl Bpm {
         FramesPerBeat::new(rate.get() * 60.0 / self.0)
     }
 
-    /// Returns `true` if this tempo and `other` differ by more than `epsilon` beats per minute.
+    /// Returns the distance between this tempo and `other` in beats per minute.
     ///
-    /// Use it to decide whether a tempo has moved, instead of comparing floats for equality.
-    /// `epsilon` is a tolerance, not a tempo that is played.
+    /// Use it to decide whether a tempo has moved, instead of comparing floats for equality:
+    /// compare the result with a tolerance. The result is a plain number, not a tempo.
+    ///
+    /// ```
+    /// use tutti_units::Bpm;
+    /// let a = Bpm::new(120.0).unwrap();
+    /// assert_eq!(a.abs_diff(Bpm::new(140.0).unwrap()), 20.0);
+    /// assert_eq!(Bpm::new(140.0).unwrap().abs_diff(a), 20.0);
+    /// ```
     #[inline]
     #[must_use]
-    pub fn is_apart_by_more_than(self, other: Bpm, epsilon: Bpm) -> bool {
-        (self.0 - other.0).abs() > epsilon.0
+    pub fn abs_diff(self, other: Bpm) -> f64 {
+        (self.0 - other.0).abs()
     }
 }
 
