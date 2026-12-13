@@ -453,3 +453,12 @@ fn an_offset_stops_at_the_ends_and_a_nan_moves_nothing() {
     let odd = ReadPosition::new(77);
     assert_eq!(odd.saturating_add_frames(f64::NAN), odd);
 }
+
+#[test]
+fn a_negative_offset_moves_back_by_that_many_counts() {
+    let base = ReadPosition::new((10_u64 << 32) + 5);
+    assert_eq!(
+        base.saturating_add_frames(-2.5).get(),
+        (7_u64 << 32) + (1 << 31) + 5
+    );
+}
