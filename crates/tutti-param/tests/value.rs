@@ -98,7 +98,7 @@ fn a_range_checked_unit_refuses_a_write_outside_its_range() {
     assert_eq!(Normalized::from_cell(-3.0), Normalized::new(0.0).unwrap());
     assert_eq!(Amplitude::from_cell(-3.0), Amplitude::SILENT);
     assert_eq!(Q::from_cell(-3.0).get(), f64::MIN_POSITIVE);
-    assert_eq!(Q::from_cell(f64::NAN), Q::BUTTERWORTH);
+    assert_eq!(Q::from_cell(f64::NAN), Q::MIN);
 }
 
 /// A plain unit accepts every finite number: no range to refuse by.

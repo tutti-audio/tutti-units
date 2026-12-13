@@ -126,39 +126,12 @@ impl Db {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(what = "not negative and finite", valid = |raw| raw >= 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(min = 0.0, max = f64::MAX), Atomic)]
 pub struct Amplitude(f64);
 // NOT `Additive`: cascading two gain stages MULTIPLIES them. Summing
 // amplitudes is what mixing two signals does, and that is the signals' job,
 // not the gains'.
 // NOT `Scalable`: a negative factor makes a wrong amplitude.
-
-impl PartialOrd for Amplitude {
-    #[inline]
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.partial_cmp(&other.0)
-    }
-}
-
-impl core::fmt::Display for Amplitude {
-    #[inline]
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt(&self.0, f)
-    }
-}
-
-impl Unit for Amplitude {
-    /// Returns [`Amplitude::clamped`] of `v`.
-    #[inline]
-    fn from_raw(v: f64) -> Self {
-        Amplitude::clamped(v)
-    }
-
-    #[inline]
-    fn from_raw_checked(v: f64) -> Option<Self> {
-        Amplitude::new(v)
-    }
-}
 
 /// Returns the amplitude of two gain stages in series, at most `Amplitude::MAX`.
 impl core::ops::Mul for Amplitude {
@@ -188,22 +161,9 @@ impl core::iter::Product for Amplitude {
 
 impl Amplitude {
     /// The amplitude 0.0, which silences a signal.
-    pub const SILENT: Amplitude = Amplitude(0.0);
-    /// The largest amplitude, `f64::MAX`.
-    pub const MAX: Amplitude = Amplitude(f64::MAX);
+    pub const SILENT: Amplitude = Amplitude::MIN;
     /// The amplitude 1.0, which leaves a signal unchanged.
     pub const UNITY: Amplitude = Amplitude(1.0);
-
-    /// Returns `v` limited to `0.0..=f64::MAX`, with NaN giving [`SILENT`](Self::SILENT).
-    #[inline]
-    #[must_use]
-    pub fn clamped(v: f64) -> Amplitude {
-        if v.is_nan() {
-            Amplitude::SILENT
-        } else {
-            Amplitude(v.clamp(0.0, f64::MAX))
-        }
-    }
 
     /// Returns the amplitude `t` of the way from `self` to `to`: `self` at 0.0 and `to` at 1.0.
     #[inline]
@@ -211,31 +171,6 @@ impl Amplitude {
     pub fn lerp(self, to: Amplitude, t: crate::Normalized) -> Amplitude {
         // Rounding can step a hair outside the two ends; the result is held in the range.
         Amplitude::clamped(self.0 + (to.0 - self.0) * t.get())
-    }
-
-    /// Returns the smaller of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn min(self, other: Self) -> Self {
-        Self(f64::min(self.0, other.0))
-    }
-
-    /// Returns the larger of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn max(self, other: Self) -> Self {
-        Self(f64::max(self.0, other.0))
-    }
-
-    /// Returns `self` limited to `min..=max`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `min > max`, like `f64::clamp`.
-    #[inline]
-    #[must_use]
-    pub fn clamp(self, min: Self, max: Self) -> Self {
-        Self(f64::clamp(self.0, min.0, max.0))
     }
 }
 

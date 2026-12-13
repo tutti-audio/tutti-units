@@ -31,15 +31,17 @@ mod q_range {
         check_range_serde(&c);
     }
 
-    /// `from_raw` and `clamped` hold the range: the ends saturate and a NaN reads Butterworth.
+    /// `from_raw` and `clamped` hold the range: the ends saturate and a NaN reads the smallest Q.
     #[test]
-    fn from_raw_saturates_and_a_nan_reads_butterworth() {
+    fn from_raw_saturates_and_a_nan_reads_the_smallest_q() {
         for clamp in [Q::from_raw, Q::clamped] {
             assert_eq!(clamp(0.0).get(), f64::MIN_POSITIVE);
             assert_eq!(clamp(-3.0).get(), f64::MIN_POSITIVE);
             assert_eq!(clamp(f64::NEG_INFINITY).get(), f64::MIN_POSITIVE);
             assert_eq!(clamp(f64::INFINITY).get(), f64::MAX);
-            assert_eq!(clamp(f64::NAN), Q::BUTTERWORTH);
+            assert_eq!(clamp(f64::NAN), Q::MIN);
+            assert_eq!(Q::MIN.get(), f64::MIN_POSITIVE);
+            assert_eq!(Q::MAX.get(), f64::MAX);
             assert_eq!(clamp(4.0).get(), 4.0);
         }
         assert_eq!(Q::from_raw_checked(0.0), None);

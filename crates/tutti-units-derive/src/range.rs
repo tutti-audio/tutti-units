@@ -64,8 +64,7 @@ impl Bound {
         if input.peek(Ident) {
             let path = input.parse::<syn::Path>()?;
             let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
-            if path.leading_colon.is_some()
-                || path.segments.iter().any(|s| !s.arguments.is_empty())
+            if path.leading_colon.is_some() || path.segments.iter().any(|s| !s.arguments.is_empty())
             {
                 return Err(syn::Error::new(
                     path.span(),
@@ -400,9 +399,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
         }
     });
     let interval = match &range {
-        Range::Interval { min, max, neutral } => {
-            Some(interval(ty, min, max, neutral.as_ref()))
-        }
+        Range::Interval { min, max, neutral } => Some(interval(ty, min, max, neutral.as_ref())),
         _ => None,
     };
     let span = match &range {
@@ -532,8 +529,14 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: Option<&Bound>) -> To
     let min_doc = format!("The smallest value, {}.", min.words);
     let max_doc = format!("The largest value, {}.", max.words);
     let (nan, nan_doc) = match neutral {
-        Some(n) => (quote!(Self::NEUTRAL), format!("the neutral value, {}", n.words)),
-        None => (quote!(Self::MIN), format!("the smallest value, {}", min.words)),
+        Some(n) => (
+            quote!(Self::NEUTRAL),
+            format!("the neutral value, {}", n.words),
+        ),
+        None => (
+            quote!(Self::MIN),
+            format!("the smallest value, {}", min.words),
+        ),
     };
     let clamped_doc = format!(
         "Returns `raw` limited to `{}..={}`.\n\nNaN gives {nan_doc}. An infinity gives the nearer end.",

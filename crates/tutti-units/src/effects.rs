@@ -11,7 +11,7 @@ use crate::{Radians, Unit};
 /// filter. Larger values give a narrower, more pronounced peak. A `Q` is always finite and
 /// above zero: [`new`](Q::new) returns `None` for zero, a negative value, NaN and the
 /// infinities, and so does `TryFrom<f64>`. [`clamped`](Q::clamped) limits a value to the range
-/// instead, and so does [`Unit::from_raw`].
+/// instead (NaN gives `Q::MIN`, the smallest `Q`), and so does [`Unit::from_raw`].
 ///
 /// # Arithmetic
 ///
@@ -31,78 +31,14 @@ use crate::{Radians, Unit};
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct Q(f64);
 // NOT `Additive`: two Q values do not sum into a third.
 // NOT `Scalable`: a negative factor makes a wrong `Q`.
 
-impl PartialOrd for Q {
-    #[inline]
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.partial_cmp(&other.0)
-    }
-}
-
-impl core::fmt::Display for Q {
-    #[inline]
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt(&self.0, f)
-    }
-}
-
-impl Unit for Q {
-    /// Returns [`Q::clamped`] of `v`.
-    #[inline]
-    fn from_raw(v: f64) -> Self {
-        Q::clamped(v)
-    }
-
-    #[inline]
-    fn from_raw_checked(v: f64) -> Option<Self> {
-        Q::new(v)
-    }
-}
-
 impl Q {
     /// The quality factor `1/sqrt(2)`, which gives a Butterworth response (the flattest passband).
     pub const BUTTERWORTH: Q = Q(core::f64::consts::FRAC_1_SQRT_2);
-
-    /// Returns `v` limited to the range: at least `f64::MIN_POSITIVE` and at most `f64::MAX`,
-    /// with NaN giving [`BUTTERWORTH`](Self::BUTTERWORTH).
-    #[inline]
-    #[must_use]
-    pub fn clamped(v: f64) -> Q {
-        if v.is_nan() {
-            Q::BUTTERWORTH
-        } else {
-            Q(v.clamp(f64::MIN_POSITIVE, f64::MAX))
-        }
-    }
-
-    /// Returns the smaller of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn min(self, other: Self) -> Self {
-        Self(f64::min(self.0, other.0))
-    }
-
-    /// Returns the larger of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn max(self, other: Self) -> Self {
-        Self(f64::max(self.0, other.0))
-    }
-
-    /// Returns `self` limited to `min..=max`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `min > max`, like `f64::clamp`.
-    #[inline]
-    #[must_use]
-    pub fn clamp(self, min: Self, max: Self) -> Self {
-        Self(f64::clamp(self.0, min.0, max.0))
-    }
 }
 
 /// The resonance of a ladder filter, from 0.0 to 1.0.

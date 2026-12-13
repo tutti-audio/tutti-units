@@ -75,7 +75,10 @@ fn an_interval_without_a_neutral_has_no_default() {
         #[unit(range(min = 0.0, max = 1.0, neutral = 0.5))]
         struct S(f64);
     });
-    assert!(with.contains("Default for S") && with.contains("NEUTRAL"), "{with}");
+    assert!(
+        with.contains("Default for S") && with.contains("NEUTRAL"),
+        "{with}"
+    );
 }
 
 /// The `bits` form adds `MIN`, `MAX` and `masked`, and its width assert.
