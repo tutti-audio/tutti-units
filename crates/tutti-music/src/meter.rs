@@ -355,7 +355,7 @@ impl MeterChange {
 
 /// Why [`MeterMap::new`] refused a list of changes: the first fault found in it.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
-pub enum TryFromMeterMapError {
+pub enum MeterMapError {
     /// A change's beat is NaN or infinite.
     #[error("the meter change at index {index} has a beat that is not finite: {}", .beat.get())]
     NotFinite {
@@ -390,7 +390,7 @@ pub enum TryFromMeterMapError {
     },
 }
 
-/// The first change's beat as text, for [`TryFromMeterMapError::NoChangeAtOrigin`].
+/// The first change's beat as text, for [`MeterMapError::NoChangeAtOrigin`].
 fn display_first(first: Option<Beat>) -> alloc::string::String {
     match first {
         Some(beat) => alloc::format!("beat {}", beat.get()),
@@ -457,7 +457,7 @@ pub struct MeterMap {
 
 // A map is written as its change list alone and read back through `MeterMap::new`, so a list
 // that is unsorted, repeats a beat, has no change at beat 0 or holds a non-finite beat fails to
-// read with the text of the `TryFromMeterMapError`. The bar numbers are worked out again on
+// read with the text of the `MeterMapError`. The bar numbers are worked out again on
 // reading, so a file cannot contradict itself.
 #[cfg(feature = "serde")]
 mod meter_map_serde {
@@ -488,24 +488,24 @@ impl MeterMap {
     /// # Examples
     ///
     /// ```
-    /// use tutti_music::{MeterChange, MeterMap, TimeSignature, TryFromMeterMapError};
+    /// use tutti_music::{MeterChange, MeterMap, TimeSignature, MeterMapError};
     /// use tutti_units::Beat;
     ///
     /// let four_four = TimeSignature::from_numbers(4, 4).unwrap();
     /// assert!(MeterMap::new([MeterChange::new(Beat::ZERO, four_four)]).is_ok());
     /// assert!(matches!(
     ///     MeterMap::new([MeterChange::new(Beat::new(8.0), four_four)]),
-    ///     Err(TryFromMeterMapError::NoChangeAtOrigin { first: Some(_) })
+    ///     Err(MeterMapError::NoChangeAtOrigin { first: Some(_) })
     /// ));
     /// ```
     ///
     /// # Errors
     ///
-    /// A [`TryFromMeterMapError`] for the first fault found: a non-finite beat is reported
+    /// A [`MeterMapError`] for the first fault found: a non-finite beat is reported
     /// before an ordering fault, and a missing change at beat 0 is reported last.
     pub fn new(
         changes: impl IntoIterator<Item = MeterChange>,
-    ) -> Result<Self, TryFromMeterMapError> {
+    ) -> Result<Self, MeterMapError> {
         let changes: Vec<MeterChange> = changes.into_iter().collect();
         // A NaN compares false against everything, so it is refused before any comparison.
         if let Some((index, change)) = changes
@@ -513,7 +513,7 @@ impl MeterMap {
             .enumerate()
             .find(|(_, c)| !c.beat.get().is_finite())
         {
-            return Err(TryFromMeterMapError::NotFinite {
+            return Err(MeterMapError::NotFinite {
                 index,
                 beat: change.beat,
             });
@@ -521,13 +521,13 @@ impl MeterMap {
         for (index, pair) in changes.windows(2).enumerate() {
             let (previous, beat) = (pair[0].beat, pair[1].beat);
             if beat == previous {
-                return Err(TryFromMeterMapError::Duplicate {
+                return Err(MeterMapError::Duplicate {
                     index: index + 1,
                     beat,
                 });
             }
             if beat < previous {
-                return Err(TryFromMeterMapError::Unsorted {
+                return Err(MeterMapError::Unsorted {
                     index: index + 1,
                     previous,
                     beat,
@@ -536,7 +536,7 @@ impl MeterMap {
         }
         let first = changes.first().map(|c| c.beat);
         if first != Some(Beat::ZERO) {
-            return Err(TryFromMeterMapError::NoChangeAtOrigin { first });
+            return Err(MeterMapError::NoChangeAtOrigin { first });
         }
         let starts = Self::bar_starts(&changes);
         Ok(Self { changes, starts })
@@ -640,13 +640,13 @@ impl MeterMap {
     ///
     /// # Errors
     ///
-    /// A [`TryFromMeterMapError`] when `at` is not a beat a change can take: not
+    /// A [`MeterMapError`] when `at` is not a beat a change can take: not
     /// finite, or before beat 0.
     pub fn with_change_at(
         &self,
         at: Beat,
         signature: TimeSignature,
-    ) -> Result<Option<Self>, TryFromMeterMapError> {
+    ) -> Result<Option<Self>, MeterMapError> {
         if self.signature_at(at) == signature && self.changes.last().is_some_and(|c| c.beat <= at) {
             return Ok(None);
         }

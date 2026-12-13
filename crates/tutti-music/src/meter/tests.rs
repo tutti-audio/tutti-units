@@ -353,7 +353,7 @@ fn map_refuses_an_unsorted_list() {
     ]);
     assert_eq!(
         refused,
-        Err(TryFromMeterMapError::Unsorted {
+        Err(MeterMapError::Unsorted {
             index: 2,
             previous: Beat::new(16.0),
             beat: Beat::new(4.0),
@@ -367,7 +367,7 @@ fn map_refuses_an_unsorted_list() {
 fn map_refuses_a_list_with_no_change_at_the_origin() {
     assert_eq!(
         MeterMap::new([]),
-        Err(TryFromMeterMapError::NoChangeAtOrigin { first: None })
+        Err(MeterMapError::NoChangeAtOrigin { first: None })
     );
     for first in [4.0, -4.0] {
         assert_eq!(
@@ -375,7 +375,7 @@ fn map_refuses_a_list_with_no_change_at_the_origin() {
                 MeterChange::new(Beat::new(first), TimeSignature::default()),
                 MeterChange::new(Beat::new(16.0), seven_eight()),
             ]),
-            Err(TryFromMeterMapError::NoChangeAtOrigin {
+            Err(MeterMapError::NoChangeAtOrigin {
                 first: Some(Beat::new(first))
             }),
             "first change at {first}"
@@ -392,7 +392,7 @@ fn map_refuses_two_changes_at_one_beat() {
                 MeterChange::new(Beat::ZERO, TimeSignature::default()),
                 MeterChange::new(Beat::ZERO, second),
             ]),
-            Err(TryFromMeterMapError::Duplicate {
+            Err(MeterMapError::Duplicate {
                 index: 1,
                 beat: Beat::ZERO
             })
@@ -425,7 +425,7 @@ fn map_accepts_a_sorted_list_from_the_origin_and_keeps_it() {
 /// The refusal says which change and why, in words a person can act on.
 #[test]
 fn a_meter_map_refusal_reads_as_what_is_wrong() {
-    let text = TryFromMeterMapError::Unsorted {
+    let text = MeterMapError::Unsorted {
         index: 2,
         previous: Beat::new(16.0),
         beat: Beat::new(4.0),
@@ -436,11 +436,11 @@ fn a_meter_map_refusal_reads_as_what_is_wrong() {
         "the meter change at index 2 (beat 4) comes before the one ahead of it (beat 16)"
     );
     assert_eq!(
-        TryFromMeterMapError::NoChangeAtOrigin { first: None }.to_string(),
+        MeterMapError::NoChangeAtOrigin { first: None }.to_string(),
         "the first meter change must be at beat 0, not an empty list"
     );
     assert_eq!(
-        TryFromMeterMapError::NoChangeAtOrigin {
+        MeterMapError::NoChangeAtOrigin {
             first: Some(Beat::new(4.0))
         }
         .to_string(),
@@ -545,7 +545,7 @@ fn map_refuses_non_finite_beats() {
             MeterChange::new(Beat::new(bad), seven_eight()),
             MeterChange::new(Beat::new(8.0), seven_eight()),
         ]);
-        let Err(TryFromMeterMapError::NotFinite { index: 1, beat }) = refused else {
+        let Err(MeterMapError::NotFinite { index: 1, beat }) = refused else {
             panic!("{bad}: {refused:?}");
         };
         assert_eq!(beat.get().to_bits(), bad.to_bits());
@@ -558,13 +558,13 @@ fn with_change_at_refuses_a_beat_a_change_cannot_take() {
     let map = MeterMap::default();
     assert_eq!(
         map.with_change_at(Beat::new(-4.0), seven_eight()),
-        Err(TryFromMeterMapError::NoChangeAtOrigin {
+        Err(MeterMapError::NoChangeAtOrigin {
             first: Some(Beat::new(-4.0))
         })
     );
     assert!(matches!(
         map.with_change_at(Beat::new(f64::NAN), seven_eight()),
-        Err(TryFromMeterMapError::NotFinite { index: 0, .. })
+        Err(MeterMapError::NotFinite { index: 0, .. })
     ));
 }
 
@@ -632,7 +632,7 @@ fn the_derived_cache_is_not_on_the_wire() {
 /// invariant instead of bypassing them — the same argument
 /// [`deserialization_refuses_hostile_values`] makes one level down.
 ///
-/// Each fault is refused with the text of its [`TryFromMeterMapError`]: unsorted, repeated at a
+/// Each fault is refused with the text of its [`MeterMapError`]: unsorted, repeated at a
 /// beat, missing an origin change, empty. A derived `Deserialize` would accept all of them
 /// verbatim.
 ///
