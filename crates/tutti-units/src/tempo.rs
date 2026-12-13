@@ -1,50 +1,58 @@
-//! Tempo, beat position, and the rates a clip is read at.
+//! `Beat`, `BeatDuration`, `Bpm`, `FramesPerBeat`, `BeatsPerCycle`, `PlaybackRate` and `LoopRange`.
 
 use crate::{At, OutOfRange, SampleRate, Seconds, Unit};
 
-/// A position in beats from the start of the piece.
+/// A position in music, counted in beats from the start of a piece: beat 0.0 is the start and
+/// beat 4.0 is where the fifth beat starts.
 ///
-/// A *position*, not a duration — beat 4.0 is where the fifth beat starts,
-/// not "four beats long". Distinct from [`Bpm`], which is a rate.
+/// The distance between two beats is a [`BeatDuration`], and a tempo is a [`Bpm`]. It is stored
+/// as an `f64`, because an `f32` cannot resolve sub-beat detail past about beat 16384.
 ///
-/// `f64`-backed for the same reason as `Bpm`: an `f32` cannot resolve
-/// sub-beat detail past ~beat 16384 (its ULP exceeds 0.002 beats), which is
-/// audible as automation stair-stepping in a long project.
+/// # Arithmetic
+///
+/// A `Beat` can be compared, moved by a [`BeatDuration`] (`beat + duration`, `beat - duration`),
+/// and subtracted from another `Beat` to give a `BeatDuration`. It has no `Beat + Beat`, because
+/// adding two positions has no meaning without an origin; no `*`, because scaling a position
+/// depends on where zero is (scale the duration and add it); and no `%`, because `beat % len`
+/// assumes the cycle starts at beat 0 (write `(beat - start) % len + start`).
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Beat, BeatDuration};
+///
+/// let later = Beat::new(1.0) + BeatDuration::new(2.5);
+/// assert_eq!(later, Beat::new(3.5));
+/// assert_eq!(later - Beat::new(1.0), BeatDuration::new(2.5));
+/// assert_eq!(later.floor(), Beat::new(3.0));
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
 #[unit(Default, Ordered, Bounded, Affine(BeatDuration), Atomic)]
 pub struct Beat(f64);
 
-// NOT `Additive`: `Beat + Beat` has no meaning without an origin.
-// NOT `Scalable`: scaling a position depends on where zero is — scale the
-// duration and add it.
-// NOT `Modular`: `beat % len` silently assumes the cycle starts at beat 0,
-// which invites an off-by-a-loop-start bug. The real operation is
-// `(beat - start) % len + start`, where the origin is explicit.
 impl Beat {
-    /// The checked constructor for a beat entering from outside (a file, the
-    /// wire, an app list): `None` for NaN and the infinities, which
-    /// [`new`](Self::new) takes unchecked.
+    /// Creates a `Beat`, or returns `None` if `raw` is NaN or infinite. [`Beat::new`] accepts any
+    /// value.
     #[inline]
     #[must_use]
     pub fn finite(raw: f64) -> Option<Beat> {
         raw.is_finite().then_some(Beat(raw))
     }
 
-    /// The start of the beat this position falls in.
+    /// Returns this position rounded down to a whole beat.
     #[inline]
     #[must_use]
     pub fn floor(self) -> Beat {
         Beat(libm::floor(self.0))
     }
 
-    /// How far into the current beat this position is — a *displacement* from
-    /// [`floor`](Self::floor), not a position. In `[0, 1)` for every finite
-    /// position; NaN and the infinities give NaN.
+    /// Returns the distance from [`floor`](Self::floor) to this position, in `[0, 1)` for every
+    /// finite position. NaN and the infinities give NaN.
     ///
-    /// A position a hair under a whole beat (`-1e-20`) is within rounding of
-    /// the next beat; it gives the largest value under 1 rather than 1.
+    /// A position just below a whole beat (`-1e-20`) gives the largest value below 1.0 and not
+    /// 1.0.
     #[inline]
     #[must_use]
     pub fn fract(self) -> BeatDuration {
@@ -52,13 +60,10 @@ impl Beat {
         BeatDuration(if f >= 1.0 { 1.0_f64.next_down() } else { f })
     }
 
-    /// Returns where this beat falls on a beat-synced clock of `span`, in
-    /// unwrapped cycles: the beat divided by the span, in `f64`. The one place
-    /// a beat span is interpreted.
+    /// Returns `self / span`: the number of cycles of length `span` that fit in this position.
     ///
-    /// The divisor is a span, not a frequency: doubling it makes the clock
-    /// slower. Unwrapped, so a stepped shape reads its cycle index off the
-    /// integer part.
+    /// A cycle is `span` beats long, so a larger `span` gives a slower clock. The result is not
+    /// wrapped; its fractional part is the position within the current cycle.
     #[inline]
     #[must_use]
     pub fn to_cycles(self, span: BeatsPerCycle) -> f64 {
@@ -66,30 +71,29 @@ impl Beat {
     }
 }
 
-// ── Playback rates ──────────────────────────────────────────────────────────
-
 impl From<Beat> for At {
-    /// [`At::Beat`].
+    /// Converts a `Beat` to `At::Beat(beat)`.
     fn from(beat: Beat) -> Self {
         Self::Beat(beat)
     }
 }
 
-/// Tempo in beats per minute: finite and at least the smallest normal `f64`.
+/// A tempo in beats per minute.
 ///
-/// [`new`](Self::new) refuses NaN, the infinities, zero, negative numbers and subnormals;
-/// there is no musical ceiling or floor here (a UI limit such as 20 to 999 is
-/// the caller's). Distinct from `Hz`: beats/minute, not cycles/second.
+/// A `Bpm` is finite and greater than zero (strictly, at least `f64::MIN_POSITIVE`):
+/// [`new`](Bpm::new) returns `None` otherwise. It does not limit the tempo to a musical range;
+/// an application may want 20 to 999. It is stored as an `f64`, because beat arithmetic is done
+/// in `f64`.
 ///
-/// `f64`-backed because every real consumer widens tempo to f64 for beat math
-/// (beats ↔ seconds conversions with sample-accurate precision), and f32 BPM
-/// would silently round-trip through the widening conversion at every read.
+/// # Arithmetic
 ///
-/// There is no `Unit` impl and no `From<f64>`: both would be an unchecked
-/// constructor.
+/// `Bpm` can be compared. It has no `-`, because the difference of two tempos is not a tempo
+/// (use [`is_apart_by_more_than`](Bpm::is_apart_by_more_than) to test whether a tempo moved), and
+/// no `*` or negation, because the result could be zero, negative or not finite. It is not a
+/// [`Unit`] and has no `From<f64>`: scale the number with `get` and call `new`, which returns
+/// `None` if the result is not a tempo.
 ///
-/// [`get`](Self::get) is for a boundary the unit types do not cross (C ABI,
-/// IPC, WIT) or for beat math.
+/// # Examples
 ///
 /// ```
 /// use tutti_units::Bpm;
@@ -104,40 +108,34 @@ impl From<Beat> for At {
 #[unit(range(what = "finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
 pub struct Bpm(f64);
 
-// NOT `Additive`: the difference of two tempos is not a tempo, and
-// returning `Bpm` would let it be fed to a beat-rate calculation. Use
-// `is_apart_by_more_than` for the "did the tempo move?" test.
-// NOT `Scalable`, and no `Neg`: a scaled or negated tempo can leave the range
-// (a negative factor, an overflow). Scale the raw number and call `new`.
 impl Bpm {
-    /// Returns the smaller of the two, in this unit.
+    /// Returns the smaller of `self` and `other`.
     #[inline]
     #[must_use]
     pub fn min(self, other: Bpm) -> Bpm {
         Bpm(self.0.min(other.0))
     }
 
-    /// Returns the larger of the two, in this unit.
+    /// Returns the larger of `self` and `other`.
     #[inline]
     #[must_use]
     pub fn max(self, other: Bpm) -> Bpm {
         Bpm(self.0.max(other.0))
     }
 
-    /// Clamps into `min..=max`, in this unit.
+    /// Returns `self` limited to `min..=max`.
     ///
     /// # Panics
     ///
-    /// Panics if `min > max`, matching `f64::clamp`.
+    /// Panics if `min > max`, like `f64::clamp`.
     #[inline]
     #[must_use]
     pub fn clamp(self, min: Bpm, max: Bpm) -> Bpm {
         Bpm(self.0.clamp(min.0, max.0))
     }
 
-    /// The tempo of a beat that lasts `period`: 60 over its seconds. `None`
-    /// when `period` is zero, negative or not finite (no tempo has such a beat), or so
-    /// short that 60 over it overflows `Bpm`'s range.
+    /// Returns the tempo at which one beat lasts `period`, or `None` if `period` is zero,
+    /// negative or not finite, or so short that the tempo is too large to represent.
     ///
     /// ```
     /// use tutti_units::{Bpm, Seconds};
@@ -149,10 +147,10 @@ impl Bpm {
         Bpm::new(60.0 / period.get())
     }
 
-    /// How long one beat lasts at this tempo: 60 over its beats per minute,
-    /// the inverse of [`from_beat_period`](Self::from_beat_period). A tempo
-    /// below about `3.3e-307` has an infinite period, which
-    /// `from_beat_period` answers with `None`.
+    /// Returns how long one beat lasts at this tempo, `60 / bpm`. It is the inverse of
+    /// [`from_beat_period`](Self::from_beat_period).
+    ///
+    /// A tempo below about `3.3e-307` has an infinite period.
     ///
     /// ```
     /// use tutti_units::{Bpm, Seconds};
@@ -164,8 +162,8 @@ impl Bpm {
         Seconds::new(60.0 / self.0)
     }
 
-    /// The beats that pass over `span` at this tempo: its beats per minute
-    /// times `span` over 60. A negative span gives a negative duration.
+    /// Returns the number of beats in `span` at this tempo. A negative span gives a negative
+    /// duration.
     ///
     /// ```
     /// use tutti_units::{BeatDuration, Bpm, Seconds};
@@ -177,9 +175,8 @@ impl Bpm {
         BeatDuration::new(span.get() * self.0 / 60.0)
     }
 
-    /// The frames one beat spans at this tempo and `rate`: `rate` times 60
-    /// over the beats per minute. `None` when the count is not finite (a tempo
-    /// too slow for an `f64` count of frames, such as the smallest `Bpm`).
+    /// Returns the number of frames in one beat at this tempo and `rate`, or `None` if it is
+    /// not finite (a tempo too slow for an `f64` count of frames, such as the smallest `Bpm`).
     ///
     /// ```
     /// use tutti_units::{Bpm, SampleRate};
@@ -193,13 +190,10 @@ impl Bpm {
         FramesPerBeat::new(rate.get() * 60.0 / self.0)
     }
 
-    /// Whether this tempo differs from `other` by more than `epsilon`, a
-    /// tolerance in beats per minute (the unit is the tolerance's, not a tempo
-    /// that is played).
+    /// Returns `true` if this tempo and `other` differ by more than `epsilon` beats per minute.
     ///
-    /// A caller that derives a per-frame beat increment from the tempo does so only when
-    /// the tempo actually moved; comparing floats for equality would re-derive
-    /// on every block from ULP noise.
+    /// Use it to decide whether a tempo has moved, instead of comparing floats for equality.
+    /// `epsilon` is a tolerance, not a tempo that is played.
     #[inline]
     #[must_use]
     pub fn is_apart_by_more_than(self, other: Bpm, epsilon: Bpm) -> bool {
@@ -207,7 +201,7 @@ impl Bpm {
     }
 }
 
-/// 120 BPM, the tempo a new transport runs at.
+/// Returns 120 beats per minute.
 impl Default for Bpm {
     #[inline]
     fn default() -> Bpm {
@@ -215,6 +209,7 @@ impl Default for Bpm {
     }
 }
 
+/// Formats the number of beats per minute.
 impl core::fmt::Display for Bpm {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -222,11 +217,11 @@ impl core::fmt::Display for Bpm {
     }
 }
 
-/// A span of beats on the beat axis.
+/// A length of music in beats, such as the distance between two [`Beat`]s. It can be negative.
 ///
-/// Distinct from [`Beat`]: subtracting one position from another
-/// yields a duration, not a position. `f64`-backed to match beat-position
-/// precision.
+/// Durations can be compared, added, subtracted, negated, scaled by an `f64`, divided by another
+/// duration to give an `f64`, and `%` gives a remainder with the sign of the dividend; use
+/// [`rem_euclid`](BeatDuration::rem_euclid) to wrap a negative duration into a span.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -234,20 +229,11 @@ impl core::fmt::Display for Bpm {
     Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Atomic
 )]
 pub struct BeatDuration(f64);
-// `dur / dur -> f64` answers "how many of these fit", which is how a beat span
-// converts to a sample count against a per-sample span.
-
 impl BeatDuration {
-    /// This span in seconds at `tempo`.
+    /// Returns how long this many beats last at `tempo`, in seconds.
     ///
-    /// For *duration* readouts — a clip length, a time display. It is
-    /// deliberately **not** the conversion between beats and frames:
-    /// that is [`FramesPerBeat`] (`rate * 60 / tempo`, from
-    /// [`Bpm::to_frames_per_beat`]), the one spelling every reader placing a beat in
-    /// a block multiplies or divides by (the two groupings round differently,
-    /// and readers must agree). Routing those sites through this method would
-    /// silently re-associate the arithmetic. Two conversions, two call sites,
-    /// on purpose.
+    /// Use it for a readout such as the length of a clip. To convert beats to frames, use
+    /// [`FramesPerBeat`], which rounds consistently.
     #[inline]
     #[must_use]
     pub fn to_seconds(self, tempo: Bpm) -> Seconds {
@@ -258,22 +244,19 @@ impl BeatDuration {
         Seconds::new(self.0 * 60.0 / tempo.get())
     }
 
-    /// Magnitude, discarding direction.
+    /// Returns the absolute value.
     #[inline]
     #[must_use]
     pub fn abs(self) -> BeatDuration {
         BeatDuration(self.0.abs())
     }
 
-    /// The remainder in `[0, |rhs|)`, for a finite `self` and a finite non-zero
-    /// `rhs`. A zero `rhs` or a NaN gives NaN. An infinite `rhs` is outside
-    /// that contract: a negative `self` gives `f64::MAX` there, and a non-negative
-    /// one is returned unchanged, as before.
+    /// Returns the remainder of dividing `self` by `rhs`, in `[0, |rhs|)`, so that -1 beat
+    /// modulo 4 beats is 3 beats.
     ///
-    /// `%` on floats keeps the sign of the dividend, so a negative overshoot
-    /// would wrap *outside* the span. This is the wrapping-safe form. A
-    /// negative `self` a hair under a whole span rounds up to the span itself
-    /// in `f64::rem_euclid`; it gives the largest value under the span instead.
+    /// A zero `rhs` or NaN gives NaN. For an infinite `rhs` the result is not specified. A
+    /// negative `self` just below a whole span gives the largest value below the span, not the
+    /// span itself.
     #[inline]
     #[must_use]
     pub fn rem_euclid(self, rhs: BeatDuration) -> BeatDuration {
@@ -283,17 +266,21 @@ impl BeatDuration {
     }
 }
 
-/// How many frames one beat spans at a tempo and a rate: finite and above
-/// zero, so a tempo too slow for a finite count of frames has none (the
-/// clock does not move).
+/// The number of audio frames in one beat, at a given tempo and sample rate
+/// (`rate * 60 / bpm`).
 ///
-/// The one conversion between a span of beats and a count of frames: a
-/// reader placing a beat in a block multiplies a [`BeatDuration`] by it
-/// ([`to_frames`](Self::to_frames)), and one stepping back from frames
-/// divides by it ([`to_beats`](Self::to_beats)), so every reader groups
-/// the arithmetic the same way and lands a beat on the same frame.
+/// It is finite and greater than zero; a tempo too slow for a finite number of frames has none.
+/// Create one with [`Bpm::to_frames_per_beat`], then convert between [`BeatDuration`] and frames
+/// with [`to_frames`](FramesPerBeat::to_frames) and [`to_beats`](FramesPerBeat::to_beats), so that
+/// every reader groups the arithmetic the same way and puts a beat on the same frame.
 ///
-/// Made from a tempo with [`Bpm::to_frames_per_beat`].
+/// # Arithmetic
+///
+/// `FramesPerBeat` can be compared. It has no `+` or `*`, and `BeatDuration * FramesPerBeat` is
+/// not implemented: a scaled or summed rate is a different tempo, made with
+/// [`Bpm::to_frames_per_beat`].
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{BeatDuration, Bpm, FramesPerBeat, SampleRate};
@@ -310,22 +297,16 @@ impl BeatDuration {
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FramesPerBeat(f64);
 
-// NOT `Additive` or `Scalable`: a rate between two measures composes only by
-// converting through them, which `to_frames` and `to_beats` name.
 impl FramesPerBeat {
-    /// The frames `span` covers, `span` times this: fractional, and negative
-    /// for a negative span. A bare `f64` because no unit holds a signed
-    /// fractional count of frames; `first_frame_at_or_after` and its kin take
-    /// it.
+    /// Returns the number of frames in `span`, which may be fractional or negative.
     #[inline]
     #[must_use]
     pub fn to_frames(self, span: BeatDuration) -> f64 {
         span.get() * self.0
     }
 
-    /// The beats `frames` span, `frames` over this: the inverse of
-    /// [`to_frames`](Self::to_frames), over the same bare count of frames. `to_beats(1.0)` is
-    /// one frame's span of beats.
+    /// Returns the length in beats of `frames` frames. It is the inverse of
+    /// [`to_frames`](Self::to_frames).
     #[inline]
     #[must_use]
     pub fn to_beats(self, frames: f64) -> BeatDuration {
@@ -333,11 +314,11 @@ impl FramesPerBeat {
     }
 }
 
-/// A cycle's length in beats, for a clock that follows the transport: finite
-/// and above zero, so a cycle position is always the beat divided by it.
+/// The length of one cycle of a tempo-synced effect (such as an LFO), in beats.
 ///
-/// A larger span is slower. `new` takes beats, and serde reads and writes
-/// the bare `f64` and refuses what `new` refuses.
+/// It is finite and greater than zero: [`new`](BeatsPerCycle::new) returns `None` otherwise. A
+/// larger length gives a slower cycle. It is not an [`Hz`](crate::Hz): the two are inverse, so
+/// doubling the length halves the rate. [`Beat::to_cycles`] converts a position to cycles.
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -345,7 +326,7 @@ impl FramesPerBeat {
 pub struct BeatsPerCycle(f64);
 
 impl BeatsPerCycle {
-    /// Returns the span as a [`BeatDuration`].
+    /// Returns the length as a [`BeatDuration`].
     #[inline]
     #[must_use]
     pub const fn span(self) -> BeatDuration {
@@ -353,6 +334,12 @@ impl BeatsPerCycle {
     }
 }
 
+/// Converts a duration to a cycle length.
+///
+/// # Errors
+///
+/// Returns an [`OutOfRange`] holding the duration's number if it is not finite and greater than
+/// zero.
 impl TryFrom<BeatDuration> for BeatsPerCycle {
     type Error = OutOfRange<BeatsPerCycle>;
 
@@ -362,19 +349,20 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
     }
 }
 
-/// Varispeed: how fast a clip plays relative to its recorded rate.
+/// How fast a recording plays compared with its original speed: 1.0 is normal speed and 2.0 is
+/// twice as fast.
 ///
-/// **Couples pitch to speed**, exactly like changing a turntable's speed —
-/// 2.0 plays twice as fast an octave up. When pitch must stay put, that is a
-/// time-stretch, a different operation with different DSP.
+/// Changing the rate also changes the pitch, as with a turntable (2.0 plays an octave higher); it
+/// does not time-stretch. The range is 0.25 to 4.0: [`new`](PlaybackRate::new) returns `None`
+/// outside it and for NaN, and so does `TryFrom<f64>`; [`clamped`](PlaybackRate::clamped) limits
+/// the value instead.
 ///
-/// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
-/// anything outside [`MIN`](Self::MIN)..=[`MAX`](Self::MAX) (`0.25..=4.0`, a
-/// resampler limit), and so do `TryFrom<f64>` and serde, so no backend setter
-/// can accept a speed another rejects.
-/// [`clamped`](Self::clamped) is the one saturating constructor, for a value
-/// that arrives from a knob or a document; [`Unit::from_raw`] is it too, since
-/// a parameter cell holds any float. A NaN rate cannot exist.
+/// # Arithmetic
+///
+/// `PlaybackRate` can be compared. It has no `+` or `*`: rates compose by multiplication, and
+/// scaling by a bare number is how different kinds of rate get multiplied together unnoticed.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::PlaybackRate;
@@ -389,11 +377,8 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
 #[unit(range(min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
 pub struct PlaybackRate(f64);
 
-// NOT `Additive`: 2× plus 2× is not 4× — rates compose by multiplication.
-// NOT `Scalable`: scaling by a bare `f64` is how rate kinds get multiplied
-// together unnoticed; a consumer composes a playback rate with its other rates by name.
 impl PlaybackRate {
-    /// Normal speed.
+    /// The rate 1.0, the original speed.
     pub const UNITY: Self = Self::NEUTRAL;
 }
 
@@ -488,16 +473,13 @@ impl PlaybackRate {
 #[cfg(doctest)]
 struct OmittedTempoOperators;
 
-/// A loop region of beats: `start..end`, guaranteed finite, non-empty
-/// and correctly ordered.
+/// A section of a piece that repeats, from `start` (included) to `end` (not included) in beats.
 ///
-/// It is the region of beats a playhead wraps at; the range a control value is held to, which
-/// may be unbounded, is a [`LineRange`](crate::LineRange).
+/// A `LoopRange` is always finite and has a length greater than zero. Create one with
+/// [`LoopRange::new`], or with `TryFrom<Range<Beat>>`, which says why a range was refused. For a
+/// range of control values that may be unbounded, see [`LineRange`](crate::LineRange).
 ///
-/// The check lives in the constructor ([`TryFrom<Range<Beat>>`], which names
-/// the reason a region is refused as a [`TryFromLoopRangeError`]; [`new`](Self::new)
-/// is the same check as an `Option`), so a consumer holding one of these needs
-/// no `end > start` guard of its own, and `wrap` relies on exactly that.
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{Beat, LoopRange};
@@ -514,15 +496,15 @@ pub struct LoopRange {
     end: Beat,
 }
 
-/// Why a [`LoopRange`] was refused. A beat is the raw the region was given.
+/// The error returned when a range of beats cannot be a [`LoopRange`].
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum TryFromLoopRangeError {
     /// A bound is NaN or infinite.
     #[error("a loop's bounds must be finite beats, not {}..{}", .start.get(), .end.get())]
     NotFinite {
-        /// The start given.
+        /// The start that was given.
         start: Beat,
-        /// The end given.
+        /// The end that was given.
         end: Beat,
     },
     /// The end is the start: a loop of no length.
@@ -534,13 +516,19 @@ pub enum TryFromLoopRangeError {
     /// The end is before the start.
     #[error("a loop's end ({}) must come after its start ({})", .end.get(), .start.get())]
     Reversed {
-        /// The start given.
+        /// The start that was given.
         start: Beat,
-        /// The end given.
+        /// The end that was given.
         end: Beat,
     },
 }
 
+/// Creates a loop from `start..end`.
+///
+/// # Errors
+///
+/// Returns a [`TryFromLoopRangeError`] if a bound is not finite, or if the end is not after the
+/// start.
 impl TryFrom<core::ops::Range<Beat>> for LoopRange {
     type Error = TryFromLoopRangeError;
 
@@ -563,14 +551,21 @@ mod loop_range_serde {
     use super::{Beat, LoopRange};
     use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
-    /// A region crosses as its `(start, end)` pair and is read back through
-    /// `TryFrom<Range<Beat>>`, so a document cannot name a region the type refuses.
+    /// Serializes as a `(start, end)` pair.
+    #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
     impl Serialize for LoopRange {
         fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
             (self.start, self.end).serialize(s)
         }
     }
 
+    /// Deserializes a `(start, end)` pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input is not a pair of beats, or if the range is refused by
+    /// `TryFrom<Range<Beat>>`.
+    #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
     impl<'de> Deserialize<'de> for LoopRange {
         fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
             let (start, end) = <(Beat, Beat)>::deserialize(d)?;
@@ -580,8 +575,8 @@ mod loop_range_serde {
 }
 
 impl LoopRange {
-    /// Creates a region, or returns `None` if it is not finite, empty or
-    /// inverted. [`TryFrom<Range<Beat>>`] is the same check with the reason.
+    /// Creates a loop from `start` to `end`, or returns `None` if it is not finite, empty or
+    /// reversed. `TryFrom<Range<Beat>>` is the same check, and says why.
     pub fn new(start: Beat, end: Beat) -> Option<Self> {
         Self::try_from(start..end).ok()
     }
@@ -605,35 +600,35 @@ impl LoopRange {
         self.end - self.start
     }
 
-    /// Returns whether `beat` falls in `[start, end)`.
-    ///
-    /// The end beat is *not* contained: it is the first beat of the next pass.
+    /// Returns `true` if `start <= beat < end`.
     #[inline]
     #[must_use]
     pub fn contains(self, beat: Beat) -> bool {
         beat >= self.start && beat < self.end
     }
 
-    /// Returns where a playhead that moved forward from `from` to `to` lands
-    /// under this loop: wrapped back into the region when the move crossed the
-    /// end, and **unchanged when `from` was already at or past the end**.
+    /// Returns where a playhead lands after moving from `from` to `to` while this loop is
+    /// active.
     ///
-    /// Arming a loop whose end is at or behind the playhead does not jump
-    /// (the usual sequencer behaviour): the loop takes
-    /// effect once the playhead is inside it, by a seek or by playing into it
-    /// from before `start`. `tutti-tempo`'s `FrameClock::advance` reads a loop the same way (a
-    /// playhead at or past the loop end is not looping), so the two agree.
+    /// If the move crosses the end of the loop, the result wraps back into the loop, keeping the
+    /// overshoot. If `from` is already at or past the end, the loop is not active yet and `to`
+    /// is returned unchanged: turning on a loop that ends behind the playhead does not make the
+    /// playhead jump.
+    ///
+    /// ```
+    /// use tutti_units::{Beat, LoopRange};
+    /// let region = LoopRange::new(Beat::new(4.0), Beat::new(8.0)).unwrap();
+    /// assert_eq!(region.advance(Beat::new(7.5), Beat::new(8.5)), Beat::new(4.5));
+    /// assert_eq!(region.advance(Beat::new(9.0), Beat::new(9.5)), Beat::new(9.5));
+    /// ```
     #[inline]
     pub fn advance(self, from: Beat, to: Beat) -> Beat {
         if from < self.end { self.wrap(to) } else { to }
     }
 
-    /// Wraps `beat` back into the region, preserving overshoot.
+    /// Returns `beat` wrapped back into the loop, keeping any overshoot past the end.
     ///
     /// A beat below the end is returned unchanged.
-    ///
-    /// The remainder needs no zero guard because `length()` is positive by
-    /// construction.
     #[inline]
     pub fn wrap(self, beat: Beat) -> Beat {
         if beat < self.end {
