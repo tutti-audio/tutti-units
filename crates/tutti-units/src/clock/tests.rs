@@ -41,15 +41,15 @@ fn since_is_checked() {
 }
 
 #[test]
-fn align_to_yields_the_gap() {
-    assert_eq!(Samples(100).align_to(Samples(512)), Samples(412));
-    assert_eq!(Samples(512).align_to(Samples(512)), Samples(0));
+fn the_gap_to_a_target_is_the_target_saturating_sub_self() {
+    assert_eq!(Samples(512).saturating_sub(Samples(100)), Samples(412));
+    assert_eq!(Samples(512).saturating_sub(Samples(512)), Samples(0));
 }
 
 #[test]
-fn align_to_saturates_when_already_late() {
+fn the_gap_to_a_target_saturates_when_already_late() {
     // A signal arriving later than the target needs no delay.
-    assert_eq!(Samples(900).align_to(Samples(512)), Samples(0));
+    assert_eq!(Samples(512).saturating_sub(Samples(900)), Samples(0));
 }
 
 #[test]
@@ -90,14 +90,14 @@ fn add_saturates_rather_than_wrapping() {
 }
 
 #[test]
-fn remaining_after_and_align_to_are_mirror_images() {
+fn saturating_sub_is_the_gap_in_either_direction() {
     let buffer = Samples(512);
     assert_eq!(buffer.saturating_sub(Samples(100)), Samples(412));
-    assert_eq!(Samples(100).align_to(buffer), Samples(412));
+    assert_eq!(buffer.saturating_sub(Samples(100)), Samples(412));
 
     // Both saturate rather than wrap, in their own direction.
     assert_eq!(buffer.saturating_sub(Samples(900)), Samples::ZERO);
-    assert_eq!(Samples(900).align_to(buffer), Samples::ZERO);
+    assert_eq!(buffer.saturating_sub(Samples(900)), Samples::ZERO);
 }
 
 #[test]

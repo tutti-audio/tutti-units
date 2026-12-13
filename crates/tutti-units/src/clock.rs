@@ -283,8 +283,7 @@ impl From<Frame> for At {
 ///
 /// `Samples - Samples`: an unsigned count has no safe `-`, because wrapping gives a huge count
 /// and stopping at zero hides the mistake of an order that is the wrong way round. Use
-/// [`align_to`](Samples::align_to), [`saturating_sub`](Samples::saturating_sub) or
-/// [`checked_sub`](Samples::checked_sub) instead.
+/// [`saturating_sub`](Samples::saturating_sub) or [`checked_sub`](Samples::checked_sub) instead.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Samples;
@@ -314,22 +313,6 @@ impl From<Frame> for At {
 pub struct Samples(usize);
 
 impl Samples {
-    /// Returns `target - self`, or zero if `self` is later than `target`.
-    ///
-    /// Use it to find the delay that brings a signal that arrives at `self` into line with one
-    /// that arrives at `target`.
-    ///
-    /// ```
-    /// use tutti_units::Samples;
-    /// assert_eq!(Samples::new(64).align_to(Samples::new(100)), Samples::new(36));
-    /// assert_eq!(Samples::new(100).align_to(Samples::new(64)), Samples::ZERO);
-    /// ```
-    #[inline]
-    #[must_use]
-    pub const fn align_to(self, target: Samples) -> Samples {
-        Samples(target.0.saturating_sub(self.0))
-    }
-
     /// Returns `self - taken`, or zero if `taken` is larger.
     ///
     /// ```

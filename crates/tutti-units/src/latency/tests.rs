@@ -8,8 +8,8 @@ fn latencies_cascade_merge_and_compensate() {
     let b = Latency::new(Samples::new(64));
     assert_eq!(a + b, Latency::new(Samples::new(192)));
     assert_eq!(a.max(b), a);
-    assert_eq!(b.gap_to(a), Samples::new(64));
-    assert_eq!(a.gap_to(b), Samples::ZERO);
+    assert_eq!(a.samples().saturating_sub(b.samples()), Samples::new(64));
+    assert_eq!(b.samples().saturating_sub(a.samples()), Samples::ZERO);
     assert!(Latency::ZERO.is_zero());
 }
 

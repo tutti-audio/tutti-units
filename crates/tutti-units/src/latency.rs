@@ -17,8 +17,8 @@ use crate::{SampleRate, Samples, Seconds};
 ///
 /// Latencies add when effects are chained (`+`), and can be compared, so `max` gives the worst
 /// of several paths. There is no `-`, because the difference of two latencies is not a latency
-/// but the delay one path needs to line up with the other: [`gap_to`](Latency::gap_to) returns
-/// that as a [`Samples`].
+/// but the delay one path needs to line up with the other: subtract the two
+/// [`samples`](Latency::samples) with [`Samples::saturating_sub`], which is a [`Samples`].
 ///
 /// ```compile_fail
 /// use tutti_units::{Latency, Samples};
@@ -35,7 +35,7 @@ use crate::{SampleRate, Samples, Seconds};
 /// let lookahead = Latency::new(Samples::new(128));
 /// let fft = Latency::new(Samples::new(64));
 /// assert_eq!(lookahead + fft, Latency::new(Samples::new(192))); // cascade
-/// assert_eq!(fft.gap_to(lookahead), Samples::new(64)); // compensation delay
+/// assert_eq!(lookahead.samples().saturating_sub(fft.samples()), Samples::new(64)); // compensation delay
 /// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -66,14 +66,6 @@ impl Latency {
     #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0.is_zero()
-    }
-
-    /// Returns the number of frames of delay that a path with latency `self` needs to line up
-    /// with a path with latency `later`, or zero if `self` is already the larger.
-    #[inline]
-    #[must_use]
-    pub const fn gap_to(self, later: Latency) -> Samples {
-        self.0.align_to(later.0)
     }
 }
 
