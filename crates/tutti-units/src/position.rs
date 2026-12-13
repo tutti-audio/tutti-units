@@ -361,6 +361,49 @@ impl ReadPosition {
         Samples::new((self.0 >> Self::FRACTION_BITS) as usize)
     }
 
+    /// Returns the fraction of a frame as a 64-bit binary fraction: the `2^-32` counts in the
+    /// top 32 bits, so `2^63` is half a frame and the value is the fraction times `2^64`. It is
+    /// never `2^64`, so the fraction stays below one frame.
+    ///
+    /// ```
+    /// use tutti_units::{ReadPosition, Samples};
+    ///
+    /// let p = ReadPosition::new((7_u64 << 32) | (1 << 31));
+    /// assert_eq!(p.frames(), Samples::new(7));
+    /// assert_eq!(p.fraction_bits(), 1 << 63);
+    /// ```
+    #[inline]
+    #[must_use]
+    pub const fn fraction_bits(self) -> u64 {
+        self.0 << Self::FRACTION_BITS
+    }
+
+    /// Returns the position `frames` frames after this one (before it if `frames` is negative).
+    ///
+    /// The offset is rounded to the nearest `2^-32` frame, with ties away from zero. The result
+    /// stops at [`ZERO`](Self::ZERO) and [`MAX`](Self::MAX) instead of wrapping, an infinite
+    /// offset goes to the matching end, and a NaN offset returns `self`.
+    ///
+    /// ```
+    /// use tutti_units::ReadPosition;
+    ///
+    /// let p = ReadPosition::new(10_u64 << 32);
+    /// assert_eq!(p.saturating_add_frames(0.5).get(), (10_u64 << 32) + (1 << 31));
+    /// assert_eq!(p.saturating_add_frames(-11.0), ReadPosition::ZERO);
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn saturating_add_frames(self, frames: f64) -> ReadPosition {
+        let counts = frames * Self::COUNTS_PER_FRAME;
+        // `as` saturates at the `u64` range and maps NaN to 0.
+        let moved = libm::round(counts.abs()) as u64;
+        ReadPosition(if counts >= 0.0 {
+            self.0.saturating_add(moved)
+        } else {
+            self.0.saturating_sub(moved)
+        })
+    }
+
     /// Returns the position `frames` frames earlier, or [`ZERO`](Self::ZERO) if that is before
     /// the start.
     #[inline]

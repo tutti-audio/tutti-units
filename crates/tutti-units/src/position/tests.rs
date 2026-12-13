@@ -366,3 +366,90 @@ fn sample_position_survives_a_long_file() {
         Samples::new(172_800_000 + 8192)
     );
 }
+
+/// The fraction word is the `2^-32` counts in the top 32 bits: `2^63` is half a frame, a whole
+/// frame is zero, and the largest position is all ones above a zero low half.
+#[test]
+fn fraction_bits_is_the_fraction_of_a_frame_as_a_64_bit_binary_fraction() {
+    let at = ReadPosition::new;
+    assert_eq!(at((7_u64 << 32) | (1 << 31)).fraction_bits(), 1 << 63);
+    assert_eq!(at(7_u64 << 32).fraction_bits(), 0);
+    assert_eq!(at((7_u64 << 32) | 1).fraction_bits(), 1 << 32);
+    assert_eq!(at((7_u64 << 32) | (1 << 30)).fraction_bits(), 1 << 62);
+    assert_eq!(ReadPosition::MAX.fraction_bits(), u64::MAX << 32);
+    assert!(ReadPosition::MAX.fraction_bits() < u64::MAX);
+    assert_eq!(ReadPosition::MAX.frames(), Samples::new(u32::MAX as usize));
+}
+
+/// A dyadic offset moves exactly that many `2^-32` counts, including half a frame.
+#[test]
+fn an_offset_of_a_dyadic_frame_count_moves_exactly_that_many_counts() {
+    let base = ReadPosition::new(1_000_u64 << 32);
+    assert_eq!(
+        base.saturating_add_frames(0.5).get(),
+        (1_000_u64 << 32) + (1 << 31)
+    );
+    assert_eq!(
+        base.saturating_add_frames(0.125).get(),
+        (1_000_u64 << 32) + (1 << 29)
+    );
+    assert_eq!(
+        base.saturating_add_frames(-0.093_75).get(),
+        (1_000_u64 << 32) - 3 * (1 << 27)
+    );
+    assert_eq!(
+        base.saturating_add_frames(2f64.powi(-32)).get(),
+        (1_000_u64 << 32) + 1
+    );
+    assert_eq!(
+        base.saturating_add_frames(-(2f64.powi(-32))).get(),
+        (1_000_u64 << 32) - 1
+    );
+    let back = ReadPosition::new((10_u64 << 32) + 5);
+    assert_eq!(
+        back.saturating_add_frames(-2.5).get(),
+        (7_u64 << 32) + (1 << 31) + 5
+    );
+}
+
+/// An offset rounds to the nearest count, and a tie goes away from zero in both directions.
+#[test]
+fn an_offset_rounds_to_the_nearest_count_ties_away_from_zero() {
+    let base = ReadPosition::new(1_000);
+    assert_eq!(base.saturating_add_frames(0.4 * 2f64.powi(-32)), base);
+    assert_eq!(
+        base.saturating_add_frames(0.6 * 2f64.powi(-32)).get(),
+        1_001
+    );
+    let half = 2f64.powi(-33);
+    assert_eq!(base.saturating_add_frames(half).get(), 1_001);
+    assert_eq!(base.saturating_add_frames(-half).get(), 999);
+    assert_eq!(base.saturating_add_frames(-1.5 * 2f64.powi(-32)).get(), 998);
+}
+
+/// An offset stops at ZERO and at MAX; an infinity goes to the matching end; NaN moves nothing.
+#[test]
+fn an_offset_stops_at_the_ends_and_a_nan_moves_nothing() {
+    let base = ReadPosition::new(5_u64 << 32);
+    assert_eq!(base.saturating_add_frames(-6.0), ReadPosition::ZERO);
+    assert_eq!(
+        base.saturating_add_frames(f64::NEG_INFINITY),
+        ReadPosition::ZERO
+    );
+    assert_eq!(
+        base.saturating_add_frames(4.0e9).get(),
+        base.get() + (4_000_000_000_u64 << 32)
+    );
+    assert_eq!(
+        ReadPosition::MAX.saturating_add_frames(1.0),
+        ReadPosition::MAX
+    );
+    assert_eq!(base.saturating_add_frames(f64::INFINITY), ReadPosition::MAX);
+    assert_eq!(base.saturating_add_frames(1e30), ReadPosition::MAX);
+    assert_eq!(
+        ReadPosition::ZERO.saturating_add_frames(-1.0),
+        ReadPosition::ZERO
+    );
+    let odd = ReadPosition::new(77);
+    assert_eq!(odd.saturating_add_frames(f64::NAN), odd);
+}
