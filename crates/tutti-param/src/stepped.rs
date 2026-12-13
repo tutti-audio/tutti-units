@@ -1,11 +1,13 @@
-//! [`Stepped`]: a value that is one of a fixed number of steps.
-
-/// A value that is one of a fixed number of steps: what a switch or a mode is, so a
-/// parameter can store it as its step index in the same `f64` cell as a continuous one.
+/// A value with a fixed number of possible states, numbered from 0: a `bool`, a small integer,
+/// or an enum with `#[derive(Stepped)]`.
 ///
-/// A `bool` has two steps, an enum its variants in declaration order
-/// (`#[derive(Stepped)]`), a `u8` or `u16` its values. The decode is total, so a read on the
-/// audio thread cannot fail: an index past the last step holds at the last.
+/// A `Param` stores such a value as its number (the step) in the same `f64` cell as a
+/// continuous value. A `bool` has two steps, an enum one for each variant in the order
+/// written, and a `u8` or `u16` one for each value. [`from_step`](Self::from_step) never
+/// fails: an index past the end gives the last state, so a read in the audio callback cannot
+/// fail.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_param::Stepped;
@@ -15,15 +17,14 @@
 /// assert_eq!(u8::from_step(300), 255); // holds at the last step
 /// ```
 pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
-    /// How many steps there are: at least one.
+    /// The number of steps, at least one.
     const COUNT: u32;
 
-    /// This value's step, below [`COUNT`](Self::COUNT).
+    /// Returns this value's step, below [`COUNT`](Self::COUNT).
     fn to_step(self) -> u32;
 
-    /// The value at `index`, holding at the last step for any index at or
-    /// past [`COUNT`](Self::COUNT): a total decode, so an audio-thread read
-    /// cannot fail.
+    /// Returns the value at step `index`, or the last value if `index` is
+    /// [`COUNT`](Self::COUNT) or more.
     fn from_step(index: u32) -> Self;
 }
 
