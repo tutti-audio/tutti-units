@@ -53,7 +53,7 @@ mod trajectory;
 
 pub use tutti_units;
 
-pub use fade::{DECLICK, FadeLaw, declick_frames};
+pub use fade::{FADE_DURATION, FadeLaw, fade_frames};
 pub use frame_progress::FrameProgress;
 pub use law::Law;
 pub use parameter::{Curvature, Exponent};

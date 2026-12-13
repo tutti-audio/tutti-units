@@ -3,24 +3,24 @@ use tutti_units::{Amplitude, Normalized, SampleRate, Samples, Seconds};
 use crate::Law;
 
 /// The length of the short fade used to avoid an audible click when a signal is switched on or
-/// off or replaced: 5 ms, so it sounds the same at every sample rate. [`declick_frames`] gives
+/// off or replaced: 5 ms, so it sounds the same at every sample rate. [`fade_frames`] gives
 /// it in frames at a sample rate.
-pub const DECLICK: Seconds = Seconds::new(0.005);
+pub const FADE_DURATION: Seconds = Seconds::new(0.005);
 
-/// Returns the number of frames in [`DECLICK`] at `rate`, never less than 1.
+/// Returns the number of frames in [`FADE_DURATION`] at `rate`, never less than 1.
 ///
 /// # Examples
 ///
 /// ```
-/// use tutti_curve::declick_frames;
+/// use tutti_curve::fade_frames;
 /// use tutti_units::{SampleRate, Samples};
 ///
-/// assert_eq!(declick_frames(SampleRate::HZ_48000), Samples::new(240));
+/// assert_eq!(fade_frames(SampleRate::HZ_48000), Samples::new(240));
 /// ```
 #[inline]
 #[must_use]
-pub fn declick_frames(rate: SampleRate) -> Samples {
-    DECLICK.to_samples(rate).max(Samples::new(1))
+pub fn fade_frames(rate: SampleRate) -> Samples {
+    FADE_DURATION.to_samples(rate).max(Samples::new(1))
 }
 
 /// How the gains of an outgoing and an incoming signal change during a crossfade.

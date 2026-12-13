@@ -97,7 +97,7 @@ fn equal_power_is_the_cosine_sine_pair_of_the_smootherstep() {
 #[test]
 fn no_frame_of_a_fade_is_wholly_old_or_wholly_new() {
     for rate in [44_100.0, 48_000.0, 96_000.0] {
-        let n = declick_frames(SampleRate::new(rate).unwrap()).get();
+        let n = fade_frames(SampleRate::new(rate).unwrap()).get();
         for law in [FadeLaw::EqualAmplitude, FadeLaw::EqualPower] {
             let (out0, in0) = law.gains(Samples::ZERO, Samples::new(n));
             let (out_last, in_last) = law.gains(Samples::new(n - 1), Samples::new(n));
@@ -113,10 +113,10 @@ fn no_frame_of_a_fade_is_wholly_old_or_wholly_new() {
     }
 }
 
-/// `DECLICK` is 5 ms: `round(rate * 0.005)` frames, at least one.
+/// `FADE_DURATION` is 5 ms: `round(rate * 0.005)` frames, at least one.
 #[test]
-fn declick_is_five_milliseconds_in_frames_at_least_one() {
-    assert_eq!(DECLICK, Seconds::new(0.005));
+fn fade_duration_is_five_milliseconds_in_frames_at_least_one() {
+    assert_eq!(FADE_DURATION, Seconds::new(0.005));
     for (rate, frames) in [
         (44_100.0, 221),
         (48_000.0, 240),
@@ -126,7 +126,7 @@ fn declick_is_five_milliseconds_in_frames_at_least_one() {
         (1.0, 1),
     ] {
         assert_eq!(
-            declick_frames(SampleRate::new(rate).unwrap()),
+            fade_frames(SampleRate::new(rate).unwrap()),
             Samples::new(frames),
             "{rate}"
         );
