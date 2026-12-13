@@ -10,7 +10,7 @@ A value shared between a user interface and the audio callback, with its unit in
 - `ParamCell` is the same shared value as a plain `f64`, with no unit type, for code that holds parameters of different units in one list. `ParamCell::to_unshared` returns a new private cell holding the current value, as `make_unique` does for a `Param`.
 - `Param::to_cell` returns the shared cell as a `ParamCell`, which converts to and from an `Arc<AtomicF64>`; this crate re-exports `atomic_float` as `tutti_param::atomic_float`.
 - `Stepped` is a value with a fixed number of states (a `bool`, a `u8`, or an enum with `#[derive(Stepped)]`): a switch or a mode stored as its step number. Reading a step never fails: an index past the end gives the last state.
-- `ParamValue` is a type that can be stored in a `Param`: a unit, or a `Stepped` value. `from_cell_checked` rejects an `f64` that is not a valid value, and `from_cell` reads any `f64`. `ParamValue::CIRCULAR` is true for an angle. `DeclaredUnit` describes the unit of a param without the unit as a type.
+- `ParamValue` is a type that can be stored in a `Param`: a unit, or a `Stepped` value. `checked_from_cell` rejects an `f64` that is not a valid value, and `from_cell` reads any `f64`. `ParamValue::CIRCULAR` is true for an angle. `DeclaredUnit` describes the unit of a param without the unit as a type.
 - `ParamKey<D, U>` names one parameter of the type `D`, with its unit `U` in the type: `const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`, with `at(i)` for element `i` of an array of parameters and `id()` for the untyped `ParamId`.
 - It needs 64-bit atomics (`AtomicF64` is built on `AtomicU64`), so it does not build for targets without them.
 - It is `no_std` with `alloc` and has no `unsafe` code. Units come from [tutti-units](https://crates.io/crates/tutti-units), which the crate re-exports as `tutti_param::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version.
@@ -47,8 +47,8 @@ impl Svf {
     const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff");
 }
 assert_eq!(Svf::CUTOFF.id(), tutti_units::ParamId::from_name("cutoff"));
-assert_eq!(Hz::from_cell_checked(f64::NAN), None);
-assert_eq!(Slope::from_cell_checked(1.0), Some(Slope::Steep));
+assert_eq!(Hz::checked_from_cell(f64::NAN), None);
+assert_eq!(Slope::checked_from_cell(1.0), Some(Slope::Steep));
 ```
 
 Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.

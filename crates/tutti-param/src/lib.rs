@@ -19,7 +19,7 @@
 //! # What a param's value is
 //!
 //! - [`ParamValue`] is a type that can be stored in a [`Param`]: a [`Unit`](tutti_units::Unit)
-//!   or a [`Stepped`] value, with how it is stored as an `f64`. [`from_cell_checked`](ParamValue::from_cell_checked)
+//!   or a [`Stepped`] value, with how it is stored as an `f64`. [`checked_from_cell`](ParamValue::checked_from_cell)
 //!   rejects an `f64` that is not a valid value; [`from_cell`](ParamValue::from_cell) reads any
 //!   `f64`. An angle is [circular](ParamValue::CIRCULAR).
 //! - [`DeclaredUnit`] describes the unit of a param without the unit as a type, for code that

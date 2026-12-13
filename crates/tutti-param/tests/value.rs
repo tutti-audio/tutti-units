@@ -20,7 +20,7 @@ enum Wave {
 fn refuses_what_is_not_a_number<U: ParamValue + std::fmt::Debug>() {
     for cell in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert_eq!(
-            U::from_cell_checked(cell),
+            U::checked_from_cell(cell),
             None,
             "{} refuses {cell}",
             std::any::type_name::<U>()
@@ -28,10 +28,10 @@ fn refuses_what_is_not_a_number<U: ParamValue + std::fmt::Debug>() {
     }
 }
 
-/// A cell a unit accepts reads back as the same cell: `to_cell` inverts `from_cell_checked`.
+/// A cell a unit accepts reads back as the same cell: `to_cell` inverts `checked_from_cell`.
 fn accepted_cells_round_trip<U: ParamValue + std::fmt::Debug>(probes: &[f64]) {
     for &cell in probes {
-        if let Some(value) = U::from_cell_checked(cell) {
+        if let Some(value) = U::checked_from_cell(cell) {
             assert_eq!(value.to_cell(), cell, "{}", std::any::type_name::<U>());
             assert_eq!(U::from_cell(cell), value);
         }
@@ -80,18 +80,18 @@ fn every_listed_unit_refuses_non_finite_writes_and_round_trips_what_it_accepts()
 /// a held read of the same cell saturates.
 #[test]
 fn a_range_checked_unit_refuses_a_write_outside_its_range() {
-    assert_eq!(Pan::from_cell_checked(-1.0), Some(Pan::MIN));
-    assert_eq!(Pan::from_cell_checked(1.0), Some(Pan::MAX));
-    assert_eq!(Pan::from_cell_checked(1.0001), None);
-    assert_eq!(Normalized::from_cell_checked(-0.0001), None);
-    assert_eq!(Feedback::from_cell_checked(0.995), None);
-    assert_eq!(BitDepth::from_cell_checked(0.0), None);
-    assert_eq!(Metres::from_cell_checked(-1.0), None);
-    assert_eq!(Amplitude::from_cell_checked(-0.5), None);
-    assert_eq!(Amplitude::from_cell_checked(2.0), Amplitude::new(2.0));
-    assert_eq!(Q::from_cell_checked(0.0), None);
-    assert_eq!(Q::from_cell_checked(-1.0), None);
-    assert_eq!(Q::from_cell_checked(0.5), Q::new(0.5));
+    assert_eq!(Pan::checked_from_cell(-1.0), Some(Pan::MIN));
+    assert_eq!(Pan::checked_from_cell(1.0), Some(Pan::MAX));
+    assert_eq!(Pan::checked_from_cell(1.0001), None);
+    assert_eq!(Normalized::checked_from_cell(-0.0001), None);
+    assert_eq!(Feedback::checked_from_cell(0.995), None);
+    assert_eq!(BitDepth::checked_from_cell(0.0), None);
+    assert_eq!(Metres::checked_from_cell(-1.0), None);
+    assert_eq!(Amplitude::checked_from_cell(-0.5), None);
+    assert_eq!(Amplitude::checked_from_cell(2.0), Amplitude::new(2.0));
+    assert_eq!(Q::checked_from_cell(0.0), None);
+    assert_eq!(Q::checked_from_cell(-1.0), None);
+    assert_eq!(Q::checked_from_cell(0.5), Q::new(0.5));
     // The held read: every cell has a value, a NaN is the neutral.
     assert_eq!(Pan::from_cell(7.0), Pan::MAX);
     assert_eq!(Pan::from_cell(f64::NAN), Pan::NEUTRAL);
@@ -105,13 +105,13 @@ fn a_range_checked_unit_refuses_a_write_outside_its_range() {
 #[test]
 fn a_plain_unit_accepts_any_finite_write() {
     for cell in [-1e300, -20.0, 0.0, 1e300] {
-        assert_eq!(Hz::from_cell_checked(cell), Some(Hz::new(cell)));
-        assert_eq!(Db::from_cell_checked(cell), Some(Db::new(cell)));
+        assert_eq!(Hz::checked_from_cell(cell), Some(Hz::new(cell)));
+        assert_eq!(Db::checked_from_cell(cell), Some(Db::new(cell)));
     }
     // Every unit a param can be in that has no range of its own.
     fn takes_any_finite<U: ParamValue>() {
         for cell in [-1e300, -20.0, 0.0, 1e300] {
-            assert!(U::from_cell_checked(cell).is_some());
+            assert!(U::checked_from_cell(cell).is_some());
         }
     }
     takes_any_finite::<Azimuth>();
@@ -130,9 +130,9 @@ fn a_plain_unit_accepts_any_finite_write() {
 #[test]
 fn a_stepped_value_is_its_step_index() {
     assert_eq!(Wave::Square.to_cell(), 2.0);
-    assert_eq!(Wave::from_cell_checked(1.0), Some(Wave::Saw));
+    assert_eq!(Wave::checked_from_cell(1.0), Some(Wave::Saw));
     for refused in [-1.0, 0.5, 1.5, 3.0, f64::NAN, f64::INFINITY] {
-        assert_eq!(Wave::from_cell_checked(refused), None, "{refused}");
+        assert_eq!(Wave::checked_from_cell(refused), None, "{refused}");
     }
     assert_eq!(Wave::from_cell(1.4), Wave::Saw);
     assert_eq!(Wave::from_cell(1.5), Wave::Square);
@@ -140,10 +140,10 @@ fn a_stepped_value_is_its_step_index() {
     assert_eq!(Wave::from_cell(-4.0), Wave::Sine);
     assert_eq!(Wave::from_cell(f64::NAN), Wave::Sine);
     assert_eq!(true.to_cell(), 1.0);
-    assert_eq!(<bool as ParamValue>::from_cell_checked(1.0), Some(true));
-    assert_eq!(<bool as ParamValue>::from_cell_checked(2.0), None);
-    assert_eq!(<u8 as ParamValue>::from_cell_checked(255.0), Some(255));
-    assert_eq!(<u8 as ParamValue>::from_cell_checked(256.0), None);
+    assert_eq!(<bool as ParamValue>::checked_from_cell(1.0), Some(true));
+    assert_eq!(<bool as ParamValue>::checked_from_cell(2.0), None);
+    assert_eq!(<u8 as ParamValue>::checked_from_cell(255.0), Some(255));
+    assert_eq!(<u8 as ParamValue>::checked_from_cell(256.0), None);
     assert_eq!(<u16 as ParamValue>::from_cell(1e9), u16::MAX);
 }
 
@@ -180,8 +180,8 @@ fn a_crates_own_unit_is_one_impl_away() {
         type Encoding = ByUnit;
     }
     assert!(circular::<Heading>());
-    assert_eq!(Heading::from_cell_checked(90.0), Some(Heading::new(90.0)));
-    assert_eq!(Heading::from_cell_checked(f64::NAN), None);
+    assert_eq!(Heading::checked_from_cell(90.0), Some(Heading::new(90.0)));
+    assert_eq!(Heading::checked_from_cell(f64::NAN), None);
 }
 
 /// A declared unit answers for the unit it was made of: equality is the unit's type, `accepts`

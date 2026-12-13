@@ -24,7 +24,7 @@ pub trait Encoding<T>: sealed::Sealed {
 
     /// Returns the value for `cell`, or `None` if `cell` is not a valid value (for example NaN,
     /// or outside a unit's range).
-    fn from_cell_checked(cell: f64) -> Option<T>;
+    fn checked_from_cell(cell: f64) -> Option<T>;
 }
 
 mod sealed {
@@ -50,14 +50,14 @@ impl<U: Unit> Encoding<U> for ByUnit {
         U::from_raw(cell)
     }
 
-    fn from_cell_checked(cell: f64) -> Option<U> {
+    fn checked_from_cell(cell: f64) -> Option<U> {
         U::from_raw_checked(cell)
     }
 }
 
 /// The [`Encoding`] of a [`Stepped`] value: the cell holds the step index.
 /// [`from_cell`](Encoding::from_cell) rounds to the nearest step and gives the last step for
-/// anything past it, and [`from_cell_checked`](Encoding::from_cell_checked) accepts only a whole
+/// anything past it, and [`checked_from_cell`](Encoding::checked_from_cell) accepts only a whole
 /// number that is a step.
 #[derive(Clone, Copy, Debug)]
 pub struct ByStep;
@@ -76,7 +76,7 @@ impl<S: Stepped> Encoding<S> for ByStep {
         S::from_step((cell + 0.5) as u32)
     }
 
-    fn from_cell_checked(cell: f64) -> Option<S> {
+    fn checked_from_cell(cell: f64) -> Option<S> {
         const { assert!(S::COUNT >= 1) };
         // A whole number below `COUNT` is exactly a `u32`, and a NaN fails every comparison.
         let step = cell >= 0.0 && cell < f64::from(S::COUNT) && f64::from(cell as u32) == cell;
@@ -99,8 +99,8 @@ impl<S: Stepped> Encoding<S> for ByStep {
 /// use tutti_units::{Hz, Pan};
 ///
 /// assert_eq!(Hz::new(440.0).to_cell(), 440.0);
-/// assert_eq!(Pan::from_cell_checked(0.5), Pan::new(0.5));
-/// assert_eq!(Pan::from_cell_checked(2.0), None); // the unit refuses the write
+/// assert_eq!(Pan::checked_from_cell(0.5), Pan::new(0.5));
+/// assert_eq!(Pan::checked_from_cell(2.0), None); // the unit refuses the write
 /// assert_eq!(Pan::from_cell(2.0), Pan::MAX); // a held cell saturates
 /// assert_eq!(<bool as ParamValue>::from_cell(1.0), true);
 /// ```
@@ -131,8 +131,8 @@ pub trait ParamValue: Copy + PartialEq + Send + Sync + 'static {
     /// value a whole number that is a step. Use it to check a number someone wants to write;
     /// [`from_cell`](Self::from_cell) reads a cell that is already stored.
     #[must_use]
-    fn from_cell_checked(cell: f64) -> Option<Self> {
-        <Self::Encoding as Encoding<Self>>::from_cell_checked(cell)
+    fn checked_from_cell(cell: f64) -> Option<Self> {
+        <Self::Encoding as Encoding<Self>>::checked_from_cell(cell)
     }
 }
 
@@ -172,7 +172,7 @@ impl DeclaredUnit {
     pub const fn of<U: ParamValue>() -> Self {
         Self {
             value: |cell| Arc::new(U::from_cell(cell)),
-            accepts: |cell| U::from_cell_checked(cell).is_some(),
+            accepts: |cell| U::checked_from_cell(cell).is_some(),
             circular: U::CIRCULAR,
             type_id: TypeId::of::<U>,
         }
