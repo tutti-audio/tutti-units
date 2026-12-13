@@ -4,11 +4,15 @@
 [![docs.rs](https://docs.rs/tutti-units-derive/badge.svg)](https://docs.rs/tutti-units-derive)
 [![license](https://img.shields.io/crates/l/tutti-units-derive.svg)](#license)
 
-`#[derive(Unit)]` for a unit of measure: a one-field tuple struct whose `#[unit(..)]` lists the algebra it has and nothing more. An `f64` quantity gets `new`, `get`, `Quantity`, `Unit` and `Display`, and each ability it names (`Ordered`, `Bounded`, `Additive`, `Signed`, `Scalable`, `Ratio`, `Modular`, `Affine(Dur)`, `Default`, `Serde`, `Atomic`; several `#[unit(..)]` attributes merge, so `#[cfg_attr(feature = "serde", unit(Serde))]` gates one). An integer count gets `Display` and `Counted`, `Saturating` and `Atomic` where it lists them. With `range(..)` it is a range-checked value type instead: `new` refuses a raw it cannot hold instead of clamping, and the derive writes `get`, `TryFrom<Raw>`, `From<Self> for Raw` and `RangeChecked`, which names the raw and the range for `tutti_units::OutOfRange<Self>`, the one error that carries the refused raw. An integer range (`min = 1, max = 8`, or `bits = W`) also writes `MIN` and `MAX`. For a closed `f64` interval it writes `MIN`, `MAX`, a saturating `clamped`, ordering, `Display` and `Default`.
+`#[derive(Unit)]` derives a unit-of-measure type from a tuple struct with one field, such as `struct Hz(f64)`. You choose the operators it supports with `#[unit(..)]`; operators you do not list do not exist. Every unit type in `tutti-units` is written with it.
 
-`#[derive(Stepped)]` for a fieldless enum that is a switch or a mode: its steps are its variants in declaration order, whatever their discriminants, and decoding an index past the end gives the last variant, so reading it on the audio thread cannot fail.
+- An `f64` quantity gets `new`, `get`, `Quantity`, `Unit` and `Display`, and what it lists: `Ordered` (`<`), `Bounded` (`min`, `max`, `clamp`), `Additive` (`+` and `-`), `Signed` (unary `-`), `Scalable` (`*` and `/` by an `f64`), `Ratio` (a unit divided by the same unit gives an `f64`), `Modular` (`%`), `Affine(Dur)` (a position minus a position is a duration `Dur`), `Default` (zero), `Circular` (an angle on a circle), `Serde` (serialization) and `Atomic` (storage in an atomic cell). Several `#[unit(..)]` attributes merge, so `#[cfg_attr(feature = "serde", unit(Serde))]` can make one depend on a feature.
+- An integer count gets `Display`, and `Counted` (`ZERO`, `new` and `get`), `Saturating` (`+` that stops at the largest value instead of overflowing) and `Atomic` where it lists them.
+- With `range(..)` the type holds only the values of a range: `new` returns `None` for a value outside it instead of clamping, and the derive also generates `get`, `TryFrom`, `From<Self>` for the field's type and `RangeChecked`, whose `tutti_units::OutOfRange<Self>` error carries the rejected value. An integer range (`min = 1, max = 8`, or `bits = W`) also generates `MIN` and `MAX`. A closed `f64` interval also generates `MIN`, `MAX`, `clamped`, ordering, `Display` and `Default`.
 
-Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports `Unit`, or [`tutti-param`](https://crates.io/crates/tutti-param), which re-exports `Stepped`, and do not depend on this crate directly: the code `Unit` writes names `::tutti_units`, so the deriving crate needs only `tutti-units`, and the code `Stepped` writes names `::tutti_param`. A shape `Unit` cannot write (an enum, a generic type, a public field, an unknown ability, an ability that does not fit the raw) is a compile error that names the type and the reason.
+`#[derive(Stepped)]` derives `tutti_param::Stepped` for an enum whose variants have no fields, such as a switch or a mode: variant `n` in the order written (not its discriminant) is step `n`, and any index at or past the end gives the last variant.
+
+Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports `Unit`, or [`tutti-param`](https://crates.io/crates/tutti-param), which re-exports `Stepped`, and do not depend on this crate directly: the code `Unit` writes names `::tutti_units`, so the crate that uses it needs only `tutti-units`, and the code `Stepped` writes names `::tutti_param`. The derive refuses, with an error that names the type and the reason, anything that is not a tuple struct with one private field, a generic type, an unknown ability, and an ability that does not fit the field's type.
 
 ## Example
 
@@ -23,11 +27,11 @@ pub struct Tilt(f64);
 assert_eq!(Tilt::new(2.0), None); // refused, never clamped
 assert_eq!(Tilt::try_from(2.0), Err(OutOfRange::<Tilt>(2.0)));
 assert_eq!(Tilt::new(0.5).unwrap().get(), 0.5);
-// `Unit::from_raw` saturates: a NaN reads the neutral, an infinity the nearer end.
+// `Unit::from_raw` limits the value: NaN gives the neutral value and an infinity the nearer end.
 assert_eq!(Tilt::from_raw(f64::NAN), Tilt::default());
 assert_eq!(Tilt::from_raw(f64::INFINITY), Tilt::MAX);
 
-/// Frequency in Hertz.
+/// A number of cycles.
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio)]
 pub struct Cycles(f64);
@@ -35,7 +39,7 @@ pub struct Cycles(f64);
 assert_eq!(Cycles::new(440.0) / Cycles::new(220.0), 2.0);
 ```
 
-See the [documentation](https://docs.rs/tutti-units) of the re-export for the whole attribute grammar.
+See the documentation of [`Unit`](https://docs.rs/tutti-units/latest/tutti_units/derive.Unit.html), as re-exported by `tutti-units`, for the whole attribute grammar.
 
 ### Stepped
 
