@@ -123,6 +123,8 @@ fn the_three_ratios_have_disjoint_ranges() {
     assert!(Q::clamped(0.0).get() > 0.0);
     assert!(Q::clamped(-5.0).get() > 0.0);
     assert_eq!(Q::clamped(10.0), Q(10.0));
+    assert_eq!(Q::new(10.0), Some(Q(10.0)));
+    assert_eq!(Q::new(0.0), None);
 
     // The sharp case: 1.0 means "mild bell" as a Q and "self-oscillating"
     // as a ladder resonance. Same number, different instrument.

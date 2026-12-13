@@ -8,43 +8,100 @@ use crate::{Radians, Unit};
 /// The quality factor of a filter: how sharply it resonates at its cutoff.
 ///
 /// [`Q::BUTTERWORTH`] (1/sqrt(2), about 0.707) gives the flattest passband for a second-order
-/// filter. Larger values give a narrower, more pronounced peak. `Q` must be above zero;
-/// [`clamped`](Q::clamped) limits a value to that.
+/// filter. Larger values give a narrower, more pronounced peak. A `Q` is always finite and
+/// above zero: [`new`](Q::new) returns `None` for zero, a negative value, NaN and the
+/// infinities, and so does `TryFrom<f64>`. [`clamped`](Q::clamped) limits a value to the range
+/// instead, and so does [`Unit::from_raw`].
 ///
 /// # Arithmetic
 ///
-/// `Q` can be compared and multiplied or divided by an `f64`. It has no `+`, because two
-/// quality factors do not sum into a third.
+/// `Q` can be compared. It has no `+` or `*`, because the result could leave the range (a
+/// negative factor would make a negative `Q`): build the new value with [`Q::new`] or
+/// [`Q::clamped`].
 ///
 /// # Examples
 ///
 /// ```
 /// use tutti_units::Q;
 ///
-/// assert!(Q::new(4.0) > Q::BUTTERWORTH);
+/// assert!(Q::new(4.0).unwrap() > Q::BUTTERWORTH);
+/// assert_eq!(Q::new(-1.0), None);
 /// assert_eq!(Q::clamped(-1.0).get(), f64::MIN_POSITIVE);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(Ordered, Bounded, Scalable, Atomic)]
+#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct Q(f64);
 // NOT `Additive`: two Q values do not sum into a third.
+// NOT `Scalable`: a negative factor makes a wrong `Q`.
+
+impl PartialOrd for Q {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.0.partial_cmp(&other.0)
+    }
+}
+
+impl core::fmt::Display for Q {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl Unit for Q {
+    /// Returns [`Q::clamped`] of `v`.
+    #[inline]
+    fn from_raw(v: f64) -> Self {
+        Q::clamped(v)
+    }
+
+    #[inline]
+    fn from_raw_checked(v: f64) -> Option<Self> {
+        Q::new(v)
+    }
+}
 
 impl Q {
     /// The quality factor `1/sqrt(2)`, which gives a Butterworth response (the flattest passband).
     pub const BUTTERWORTH: Q = Q(core::f64::consts::FRAC_1_SQRT_2);
 
-    /// Returns `v` limited to values above zero (at least `f64::MIN_POSITIVE`). A NaN is
-    /// returned unchanged.
+    /// Returns `v` limited to the range: at least `f64::MIN_POSITIVE` and at most `f64::MAX`,
+    /// with NaN giving [`BUTTERWORTH`](Self::BUTTERWORTH).
     #[inline]
     #[must_use]
     pub fn clamped(v: f64) -> Q {
-        Q(if v < f64::MIN_POSITIVE {
-            f64::MIN_POSITIVE
+        if v.is_nan() {
+            Q::BUTTERWORTH
         } else {
-            v
-        })
+            Q(v.clamp(f64::MIN_POSITIVE, f64::MAX))
+        }
+    }
+
+    /// Returns the smaller of `self` and `other`.
+    #[inline]
+    #[must_use]
+    pub fn min(self, other: Self) -> Self {
+        Self(f64::min(self.0, other.0))
+    }
+
+    /// Returns the larger of `self` and `other`.
+    #[inline]
+    #[must_use]
+    pub fn max(self, other: Self) -> Self {
+        Self(f64::max(self.0, other.0))
+    }
+
+    /// Returns `self` limited to `min..=max`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `min > max`, like `f64::clamp`.
+    #[inline]
+    #[must_use]
+    pub fn clamp(self, min: Self, max: Self) -> Self {
+        Self(f64::clamp(self.0, min.0, max.0))
     }
 }
 

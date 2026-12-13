@@ -1,5 +1,62 @@
 //! The `effects` domain's value tests: range contracts and trait impls, one module per concern.
 
+mod q_range {
+    //! `Q` keeps the range-checked contract: `new`, `TryFrom` and serde agree, and
+    //! `Unit::from_raw` saturates.
+
+    #[cfg(feature = "serde")]
+    use crate::range_contract::check_range_serde;
+    use crate::range_contract::{RangeContract, check_range_contract};
+    use tutti_units::{Q, Unit};
+
+    /// A Q is finite and above zero: zero, a negative, NaN and the infinities are refused.
+    #[test]
+    fn a_q_is_finite_and_above_zero() {
+        let c = RangeContract {
+            new: Q::new,
+            get: Q::get,
+            valid: &[f64::MIN_POSITIVE, 0.5, 0.707, 12.0, f64::MAX],
+            invalid: &[
+                0.0,
+                -0.0,
+                -f64::MIN_POSITIVE,
+                -1.0,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NAN,
+            ],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+    }
+
+    /// `from_raw` and `clamped` hold the range: the ends saturate and a NaN reads Butterworth.
+    #[test]
+    fn from_raw_saturates_and_a_nan_reads_butterworth() {
+        for clamp in [Q::from_raw, Q::clamped] {
+            assert_eq!(clamp(0.0).get(), f64::MIN_POSITIVE);
+            assert_eq!(clamp(-3.0).get(), f64::MIN_POSITIVE);
+            assert_eq!(clamp(f64::NEG_INFINITY).get(), f64::MIN_POSITIVE);
+            assert_eq!(clamp(f64::INFINITY).get(), f64::MAX);
+            assert_eq!(clamp(f64::NAN), Q::BUTTERWORTH);
+            assert_eq!(clamp(4.0).get(), 4.0);
+        }
+        assert_eq!(Q::from_raw_checked(0.0), None);
+        assert_eq!(Q::from_raw_checked(4.0), Q::new(4.0));
+    }
+
+    /// `min`, `max` and `clamp` stay in the type and in the range.
+    #[test]
+    fn min_max_and_clamp_stay_in_the_type() {
+        let (low, high) = (Q::new(0.5).unwrap(), Q::new(8.0).unwrap());
+        assert_eq!(low.min(high), low);
+        assert_eq!(low.max(high), high);
+        assert_eq!(Q::BUTTERWORTH.clamp(low, high), Q::BUTTERWORTH);
+        assert_eq!(Q::new(20.0).unwrap().clamp(low, high), high);
+    }
+}
+
 mod modulation_index_range {
     //! `ModulationIndex` keeps the range-checked contract: `new` refuses, `TryFrom` and serde agree with it,
     //! and `Unit::from_raw` saturates.

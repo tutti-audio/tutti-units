@@ -87,10 +87,15 @@ fn a_range_checked_unit_refuses_a_write_outside_its_range() {
     assert_eq!(Feedback::from_cell_checked(0.995), None);
     assert_eq!(BitDepth::from_cell_checked(0.0), None);
     assert_eq!(Metres::from_cell_checked(-1.0), None);
+    assert_eq!(Q::from_cell_checked(0.0), None);
+    assert_eq!(Q::from_cell_checked(-1.0), None);
+    assert_eq!(Q::from_cell_checked(0.5), Q::new(0.5));
     // The held read: every cell has a value, a NaN is the neutral.
     assert_eq!(Pan::from_cell(7.0), Pan::MAX);
     assert_eq!(Pan::from_cell(f64::NAN), Pan::NEUTRAL);
     assert_eq!(Normalized::from_cell(-3.0), Normalized::new(0.0).unwrap());
+    assert_eq!(Q::from_cell(-3.0).get(), f64::MIN_POSITIVE);
+    assert_eq!(Q::from_cell(f64::NAN), Q::BUTTERWORTH);
 }
 
 /// A plain unit accepts every finite number: no range to refuse by.
@@ -112,7 +117,6 @@ fn a_plain_unit_accepts_any_finite_write() {
     takes_any_finite::<CompressionRatio>();
     takes_any_finite::<Drive>();
     takes_any_finite::<Gain>();
-    takes_any_finite::<Q>();
     takes_any_finite::<Seconds>();
     takes_any_finite::<Semitones>();
     assert_eq!(Hz::new(440.0).to_cell(), 440.0);

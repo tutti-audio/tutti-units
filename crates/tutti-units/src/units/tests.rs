@@ -3,8 +3,8 @@ use super::*;
 #[cfg(feature = "serde")]
 use crate::Seconds;
 use crate::{
-    Amplitude, Azimuth, Beat, BeatDuration, Cents, CompressionRatio, Db, Hz, Mix, Phase, Q,
-    Radians, SamplePosition, Samples, Semitones,
+    Amplitude, Azimuth, Beat, BeatDuration, Cents, CompressionRatio, Db, Hz, Mix, Phase, Radians,
+    SamplePosition, Samples, Semitones,
 };
 
 // Each domain's omitted operators are `compile_fail` examples beside the domain's
@@ -71,10 +71,8 @@ fn every_clamped_passes_nan_and_saturates_infinity() {
         1.0,
         f64::INFINITY,
     );
-    check("Q", Q::clamped, f64::MIN_POSITIVE, f64::INFINITY);
     // In-range values pass untouched.
     assert_eq!(CompressionRatio::clamped(4.0), CompressionRatio::new(4.0));
-    assert_eq!(Q::clamped(0.7), Q::new(0.7));
 }
 
 /// Tiny negatives are within rounding of a whole cycle below zero, and the
