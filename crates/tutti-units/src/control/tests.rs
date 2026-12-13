@@ -59,6 +59,10 @@ fn velocity_scales_by_name_and_stays_in_range() {
     assert_eq!(Velocity(0.8).scaled(4.0), Velocity::MAX);
     assert_eq!(Velocity(0.8).scaled(-1.0), Velocity::SILENT);
     assert_eq!(Velocity::clamped(1.7), Velocity::MAX);
+    // A NaN product (`0 * inf`) is the softest velocity, not a NaN velocity.
+    assert_eq!(Velocity(0.0).scaled(f64::INFINITY), Velocity::SILENT);
+    assert_eq!(Velocity(0.8).scaled(f64::NAN), Velocity::SILENT);
+    assert_eq!(Velocity(0.8).scaled(f64::INFINITY), Velocity::MAX);
 }
 
 /// The MIDI 2.0 center code is mezzo-forte, not "half as loud".

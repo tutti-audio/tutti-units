@@ -1,5 +1,45 @@
 //! The `control` domain's value tests: range contracts and trait impls, one module per concern.
 
+mod velocity_range {
+    //! `Velocity` keeps the range-checked contract: `new`, `TryFrom` and serde agree, and
+    //! `Unit::from_raw` saturates.
+
+    #[cfg(feature = "serde")]
+    use crate::range_contract::check_range_serde;
+    use crate::range_contract::{RangeContract, check_range_contract};
+    use tutti_units::{Unit, Velocity};
+
+    /// A velocity is within `0..=1`, both ends included.
+    #[test]
+    fn a_velocity_is_within_zero_and_one() {
+        let c = RangeContract {
+            new: Velocity::new,
+            get: Velocity::get,
+            valid: &[0.0, f64::MIN_POSITIVE, 0.5, 1.0],
+            invalid: &[
+                -f64::MIN_POSITIVE,
+                1.0_f64.next_up(),
+                127.0,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NAN,
+            ],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+    }
+
+    /// `from_raw` and `clamped` hold the range: a NaN reads the softest velocity.
+    #[test]
+    fn from_raw_saturates_and_a_nan_reads_silent() {
+        assert_eq!(Velocity::from_raw(1.5), Velocity::MAX);
+        assert_eq!(Velocity::from_raw(f64::NEG_INFINITY), Velocity::SILENT);
+        assert_eq!(Velocity::from_raw(f64::NAN), Velocity::SILENT);
+        assert_eq!(Velocity::clamped(f64::NAN), Velocity::SILENT);
+    }
+}
+
 mod bipolar_range {
     //! `Bipolar` keeps the range-checked contract: `new`, `TryFrom` and serde agree.
     #![cfg(feature = "serde")]

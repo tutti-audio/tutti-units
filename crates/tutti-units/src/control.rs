@@ -12,25 +12,29 @@ use crate::{Quantity, Unit};
 /// velocity is up to the instrument. It is not an [`Amplitude`], a [`Mix`] or a [`Bipolar`]
 /// either.
 ///
-/// `new` accepts any `f64`; [`clamped`](Velocity::clamped) limits a value to `0.0..=1.0`.
+/// A `Velocity` is always within `0.0..=1.0`. [`new`](Velocity::new) returns `None` for a value
+/// outside it, NaN and the infinities included, and so does `TryFrom<f64>`;
+/// [`clamped`](Velocity::clamped) limits the value instead (NaN gives 0.0), and so does
+/// [`Unit::from_raw`].
 ///
 /// # Arithmetic
 ///
 /// `Velocity` can be compared. It has no `*` or `+`: use [`scaled`](Velocity::scaled) to make a
-/// whole take softer or harder.
+/// whole take softer or harder; it limits the result to the range.
 ///
 /// # Examples
 ///
 /// ```
 /// use tutti_units::Velocity;
 ///
-/// assert_eq!(Velocity::new(0.5), Velocity::CENTER);
+/// assert_eq!(Velocity::new(0.5), Some(Velocity::CENTER));
+/// assert_eq!(Velocity::new(1.5), None);
 /// assert!(Velocity::SILENT < Velocity::MAX);
 /// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(Ordered, Bounded, Atomic)]
+#[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Velocity(f64);
 // NOT `Scalable`: `velocity * 0.5` reads as "half as loud", which is
 // exactly the amplitude confusion this type exists to prevent — the mapping
@@ -40,27 +44,21 @@ pub struct Velocity(f64);
 
 impl Velocity {
     /// The softest velocity, 0.0. A note-on with this velocity is a note-off by MIDI convention.
-    pub const SILENT: Velocity = Velocity(0.0);
-    /// The hardest velocity, 1.0.
-    pub const MAX: Velocity = Velocity(1.0);
+    pub const SILENT: Velocity = Velocity::MIN;
     /// The middle velocity, 0.5, which MIDI 2.0 encodes as `0x8000`.
     pub const CENTER: Velocity = Velocity(0.5);
 
-    /// Returns `v` limited to `0.0..=1.0`. A NaN is returned unchanged.
-    #[inline]
-    #[must_use]
-    pub fn clamped(v: f64) -> Velocity {
-        Velocity(v).clamp(Self::SILENT, Self::MAX)
-    }
-
-    /// Returns this velocity multiplied by `factor`, limited to `0.0..=1.0`.
+    /// Returns this velocity multiplied by `factor`, limited to `0.0..=1.0`: a product past
+    /// either end is that end, and a NaN product is 0.0.
     ///
     /// Use it to make a whole take softer or harder.
     ///
     /// ```
     /// use tutti_units::Velocity;
-    /// assert_eq!(Velocity::new(0.8).scaled(0.5), Velocity::new(0.4));
-    /// assert_eq!(Velocity::new(0.8).scaled(2.0), Velocity::MAX);
+    /// let loud = Velocity::new(0.8).unwrap();
+    /// assert_eq!(loud.scaled(0.5), Velocity::new(0.4).unwrap());
+    /// assert_eq!(loud.scaled(2.0), Velocity::MAX);
+    /// assert_eq!(loud.scaled(f64::NAN), Velocity::SILENT);
     /// ```
     #[inline]
     #[must_use]

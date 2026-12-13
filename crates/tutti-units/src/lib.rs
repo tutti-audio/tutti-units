@@ -67,9 +67,10 @@
 //!
 //! # Checked types
 //!
-//! Most types accept any `f64`: `Velocity::new(-3.0)` is allowed even though a velocity is
-//! documented as 0.0 to 1.0, and `Velocity::clamped` limits a value to that range. Types such
-//! as [`SampleRate`] and [`Pan`] only hold values in a range: their `new` returns `None` for a
+//! A type whose documentation states a domain holds only values in it, in every constructor and
+//! every operator. A quantity with an open algebra, such as [`Hz`] or [`Db`], accepts any `f64`
+//! and states no domain. Types such as [`SampleRate`], [`Pan`] and [`Velocity`] only hold
+//! values in a range: their `new` returns `None` for a
 //! value outside it (and for NaN), and never changes the value. These types are the ones whose
 //! docs say that `new` returns `None`. Many of them also have a `clamped` function that limits
 //! the value to the range instead, and [`Unit::from_raw`] does the same for them, with NaN

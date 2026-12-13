@@ -4,7 +4,7 @@ use super::*;
 use crate::Seconds;
 use crate::{
     Amplitude, Azimuth, Beat, BeatDuration, Cents, CompressionRatio, Db, Hz, Mix, Phase, Q,
-    Radians, SamplePosition, Samples, Semitones, Velocity,
+    Radians, SamplePosition, Samples, Semitones,
 };
 
 // Each domain's omitted operators are `compile_fail` examples beside the domain's
@@ -64,7 +64,6 @@ fn every_clamped_passes_nan_and_saturates_infinity() {
         assert_eq!(clamped(f64::INFINITY).get(), hi, "{name}");
         assert_eq!(clamped(f64::NEG_INFINITY).get(), lo, "{name}");
     }
-    check("Velocity", Velocity::clamped, 0.0, 1.0);
     // The unbounded side stays infinite.
     check(
         "CompressionRatio",
