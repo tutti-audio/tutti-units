@@ -34,7 +34,7 @@ use crate::{Quantity, Unit};
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
-#[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+#[unit(range(what = "within 0..=1", valid = |raw| raw >= 0.0 && raw <= 1.0), Atomic)]
 pub struct Velocity(f64);
 // NOT `Scalable`: `velocity * 0.5` reads as "half as loud", which is
 // exactly the amplitude confusion this type exists to prevent — the mapping
@@ -42,11 +42,51 @@ pub struct Velocity(f64);
 // performance is `Velocity::scaled`, which says what it does.
 // NOT `Additive`: two velocities do not sum into a third.
 
+impl PartialOrd for Velocity {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.0.partial_cmp(&other.0)
+    }
+}
+
+impl core::fmt::Display for Velocity {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl Unit for Velocity {
+    /// Returns [`Velocity::clamped`] of `v`.
+    #[inline]
+    fn from_raw(v: f64) -> Self {
+        Velocity::clamped(v)
+    }
+
+    #[inline]
+    fn from_raw_checked(v: f64) -> Option<Self> {
+        Velocity::new(v)
+    }
+}
+
 impl Velocity {
     /// The softest velocity, 0.0. A note-on with this velocity is a note-off by MIDI convention.
-    pub const SILENT: Velocity = Velocity::MIN;
+    pub const SILENT: Velocity = Velocity(0.0);
+    /// The hardest velocity, 1.0.
+    pub const MAX: Velocity = Velocity(1.0);
     /// The middle velocity, 0.5, which MIDI 2.0 encodes as `0x8000`.
     pub const CENTER: Velocity = Velocity(0.5);
+
+    /// Returns `v` limited to `0.0..=1.0`, with NaN giving [`SILENT`](Self::SILENT).
+    #[inline]
+    #[must_use]
+    pub fn clamped(v: f64) -> Velocity {
+        if v.is_nan() {
+            Velocity::SILENT
+        } else {
+            Velocity(v.clamp(0.0, 1.0))
+        }
+    }
 
     /// Returns this velocity multiplied by `factor`, limited to `0.0..=1.0`: a product past
     /// either end is that end, and a NaN product is 0.0.
@@ -64,6 +104,31 @@ impl Velocity {
     #[must_use]
     pub fn scaled(self, factor: f64) -> Velocity {
         Velocity::clamped(self.0 * factor)
+    }
+
+    /// Returns the smaller of `self` and `other`.
+    #[inline]
+    #[must_use]
+    pub fn min(self, other: Self) -> Self {
+        Self(f64::min(self.0, other.0))
+    }
+
+    /// Returns the larger of `self` and `other`.
+    #[inline]
+    #[must_use]
+    pub fn max(self, other: Self) -> Self {
+        Self(f64::max(self.0, other.0))
+    }
+
+    /// Returns `self` limited to `min..=max`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `min > max`, like `f64::clamp`.
+    #[inline]
+    #[must_use]
+    pub fn clamp(self, min: Self, max: Self) -> Self {
+        Self(f64::clamp(self.0, min.0, max.0))
     }
 }
 
