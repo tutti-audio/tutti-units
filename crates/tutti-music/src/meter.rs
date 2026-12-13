@@ -407,8 +407,28 @@ fn display_first(first: Option<Beat>) -> alloc::string::String {
 ///
 /// # A change always begins a bar
 ///
-/// If a change's beat falls mid-bar, the bar before it is short. Bar numbering therefore stays
-/// whole however many changes precede a position: no fractional bar accumulates.
+/// A change's beat is the start of a bar, whatever bar the previous signature was in. If it
+/// falls mid-bar, the bar before it is cut short there and the new bar starts at the change, as
+/// notation software does. [`MeterMap::new`] therefore has no bar-line check: any distinct
+/// increasing beats are accepted. Bar numbering stays whole however many changes precede a
+/// position: no fractional bar accumulates.
+///
+/// ```
+/// use tutti_music::{BarNumber, MeterChange, MeterMap, TimeSignature};
+/// use tutti_units::Beat;
+///
+/// // 4/4, then 3/4 from beat 6, two beats into the second bar.
+/// let map = MeterMap::new([
+///     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
+///     MeterChange::new(Beat::new(6.0), TimeSignature::from_numbers(3, 4).unwrap()),
+/// ])
+/// .unwrap();
+///
+/// // Bar 2 ran from beat 4 to beat 6 (two beats), and bar 3 starts at the change.
+/// assert_eq!(map.bar_at(Beat::new(5.0)).bar, BarNumber::new(2));
+/// assert_eq!(map.bar_start(BarNumber::new(3)), Beat::new(6.0));
+/// assert_eq!(map.bar_at(Beat::new(6.0)).bar, BarNumber::new(3));
+/// ```
 ///
 /// # Examples
 ///
