@@ -1,37 +1,41 @@
-//! `#[derive(Unit)]`, re-exported by [`tutti-units`](https://docs.rs/tutti-units), and
-//! `#[derive(Stepped)]`, re-exported by [`tutti-param`](https://docs.rs/tutti-param).
+//! `#[derive(Unit)]`, re-exported by `tutti-units`, and `#[derive(Stepped)]`, re-exported by
+//! `tutti-param`.
 //!
 //! Add `tutti-units` and derive through it; do not depend on this crate directly. The code the
-//! `Unit` derive writes names `::tutti_units` and `::core`, so the deriving crate needs only
+//! `Unit` derive writes names `::tutti_units` and `::core`, so the crate that uses it needs only
 //! `tutti-units` (named exactly that). The code the `Stepped` derive writes names `::tutti_param`,
 //! so a crate that derives it depends on `tutti-param` (named exactly that).
 //!
-//! The grammar of `#[unit(..)]` is documented on the derive, which `tutti-units` re-exports as
-//! [`tutti_units::Unit`](https://docs.rs/tutti-units/latest/tutti_units/derive.Unit.html).
+//! The `#[unit(..)]` attribute is documented on the derive, which `tutti-units` re-exports as
+//! `tutti_units::Unit`.
 #![forbid(unsafe_code)]
 
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 
-/// Writes a unit's impls from its `#[unit(..)]` list: a quantity's `new`, `get`, [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html),
-/// [`Unit`](https://docs.rs/tutti-units/latest/tutti_units/trait.Unit.html) and `Display` and the algebra it names, a count's `ZERO` and saturating sum, or, with
-/// `range(..)`, a range-checked type's constructor and `RangeChecked` impl. Every type of this
-/// crate is written with it.
+/// Derives the constructor, accessors and operators of a tuple struct that wraps one number.
+///
+/// The `#[unit(..)]` attribute lists what to generate: operators for a quantity of `f64`, a
+/// saturating sum for an integer count, or a `range(..)` for a type that refuses values outside
+/// it. Every type of `tutti-units` is written with it.
 ///
 /// It is written on a tuple struct `Name(Raw)` with one private field and no generics. The
-/// struct lists the derives it has beside `Unit`: `Clone`, `Copy`, `Debug` and `PartialEq` (a
-/// derive cannot add derives to the struct it is written on, and the list keeps the struct honest
-/// about what it is), and for an integer raw also `Default`, `Eq`, `PartialOrd`, `Ord` and `Hash`
-/// and `serde(transparent)` behind the type's own `serde` gate. A struct, a union, an enum with named
-/// fields, a generic type, a public field, a repeated or unknown attribute item and an ability
-/// that does not fit the raw are compile errors that name the type and the reason.
+/// struct must also derive `Clone`, `Copy`, `Debug` and `PartialEq` (a derive cannot add derives
+/// to the struct it is written on), and for an integer field also `Default`, `Eq`,
+/// `PartialOrd`, `Ord` and `Hash`. Add `serde(transparent)` behind the type's own `serde` feature
+/// if the integer is to be serialized.
+///
+/// The derive refuses, with an error that names the type and the reason, anything that is not a
+/// tuple struct with exactly one private field, a generic type, a repeated or unknown
+/// `#[unit(..)]` item, and an ability that does not fit the field's type.
 ///
 /// # The attribute
 ///
-/// `#[unit(item, ..)]`, whose items are abilities and `range(..)`. A type may carry several
-/// `#[unit(..)]` attributes: they merge, and an ability or a `range(..)` repeated across them is
-/// refused as it is within one. That is how a crate gates an ability behind a feature of its own:
+/// Each item of `#[unit(..)]` is either the name of an ability (a group of impls to generate,
+/// such as `Ordered` or `Additive`) or `range(..)`. A type may carry several `#[unit(..)]`
+/// attributes: they merge, and an ability or a `range(..)` repeated across them is refused as it
+/// is within one. That is how a crate makes an ability depend on a feature of its own:
 ///
 /// ```text
 /// #[cfg_attr(feature = "serde", unit(Serde))]
@@ -41,79 +45,100 @@ use quote::quote;
 /// ```text
 /// #[unit(Ordered, Bounded, Affine(Dur), Serde, Atomic)]          // a quantity over f64
 /// #[unit(Counted, Saturating, Atomic)]                           // a count over an integer
-/// #[unit(range(what = "..", valid = |raw| expr))]   // a checked raw
-/// #[unit(range(min = a, max = b))]                  // a checked integer interval
-/// #[unit(range(min = a, max = b, neutral = n))]     // a checked f64 interval
-/// #[unit(range(bits = W))]                          // a checked unsigned integer
+/// #[unit(range(what = "..", valid = |raw| expr))]   // a range given by a test
+/// #[unit(range(min = a, max = b))]                  // an integer interval
+/// #[unit(range(min = a, max = b, neutral = n))]     // an f64 interval
+/// #[unit(range(bits = W))]                          // an unsigned integer of W bits
 /// ```
 ///
 /// ## A quantity over `f64`
 ///
-/// The raw is `f64` and there is no `range(..)`. The derive writes `new`, `get`, [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html),
-/// [`Unit`](https://docs.rs/tutti-units/latest/tutti_units/trait.Unit.html), `Display` and `finite_or`; there is no `From<f64>` and no `From<Self> for f64`, so a
-/// bare number becomes a unit by `new` and leaves by `get`. The unit has exactly the operators
-/// the abilities name:
+/// The field is an `f64` and there is no `range(..)`. The derive generates `new`, `get`,
+/// `finite_or`, and the impls of `Quantity`, `Unit` and `Display`. There is no `From<f64>` and
+/// no `From<Self> for f64`: a number becomes a unit with `new` and leaves it with `get`. The
+/// type has the operators that its abilities name and no others:
 ///
-/// | Ability | Writes |
+/// | Ability | Generates |
 /// | --- | --- |
-/// | `Default` | `ZERO` and `Default`, zero: listed only where zero is the type's obvious resting value |
-/// | `Ordered` | `PartialOrd` by magnitude |
-/// | `Bounded` | `min`, `max` and `clamp` in the unit's own type |
-/// | `Additive` | `Add`, `Sub`, `AddAssign`, `SubAssign` and `Sum` from zero |
+/// | `Default` | the constant `ZERO` and `Default`; list it only where zero is the natural starting value |
+/// | `Ordered` | `PartialOrd`, comparing the numbers |
+/// | `Bounded` | `min`, `max` and `clamp`, taking and returning the type |
+/// | `Additive` | `Add`, `Sub`, `AddAssign`, `SubAssign` and `Sum` (starting from zero) |
 /// | `Signed` | `Neg` |
-/// | `Scalable` | `Mul<f64>`, `Div<f64>` and their assigns; never for a logarithmic unit |
-/// | `Ratio` | `Div<Self> -> f64` |
+/// | `Scalable` | multiplication and division by an `f64`, with the `*Assign` forms; do not use it for a logarithmic quantity such as decibels, where multiplying would square the amplitude |
+/// | `Ratio` | `Self / Self`, giving an `f64` |
 /// | `Modular` | `Rem` |
-/// | `Affine(Dur)` | `pos - pos -> Dur`, `pos ± Dur` and the assigns, no `pos + pos`; `Dur`'s field must be visible where the type is written |
-/// | `Serde` | `Serialize` and `Deserialize` as the raw float, refusing NaN both ways and keeping an infinity, always written when named: the impls carry no `cfg`, so a crate with a `serde` feature names it through `cfg_attr` (a range-checked type's is described below) |
-/// | `Atomic` | `tutti_rt_atomic_cell::AtomicWord`: the raw's bits, so a value round-trips bit for bit |
-/// | `Circular` | `Unit::CIRCULAR` is true: the value is a position on a circle (a bearing), so a move between two takes the shorter way round |
+/// | `Affine(Dur)` | for a position type: `Self - Self` giving `Dur`, `Self + Dur` and `Self - Dur` with the `*Assign` forms, and no `Self + Self`; `Dur` must be a tuple struct whose field is visible where the position type is written |
+/// | `Serde` | `Serialize` and `Deserialize` as an `f64`; NaN is refused in both directions and an infinity is kept |
+/// | `Atomic` | `AtomicWord` of `tutti_rt_atomic_cell`, storing the bits of the `f64` |
+/// | `Circular` | sets `Unit::CIRCULAR` to `true`, for a value that is an angle on a circle, so that a move between two values takes the shorter way round |
 ///
-/// `Serde` names `serde` and `Atomic` names `tutti-rt-atomic-cell`: the deriving crate has them
-/// among its dependencies. The derive writes no `cfg` for either, so a crate that offers serde as
-/// a feature lists `Serde` through `cfg_attr`, as above; `Atomic` needs `tutti-rt-atomic-cell` in
-/// the deriving crate's dependencies whatever its features are.
+/// `Serde` requires the `serde` crate as a dependency of the crate where you write the derive,
+/// named `serde`. The derive generates no `cfg`, so to make serde optional write
+/// `#[cfg_attr(feature = "serde", unit(Serde))]`. `Atomic` needs nothing beyond `tutti-units`:
+/// the generated code reaches `tutti_rt_atomic_cell` through the re-export
+/// `tutti_units::tutti_rt_atomic_cell`.
+///
+/// ```
+/// use tutti_units::Unit;
+///
+/// /// A length in metres.
+/// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+/// #[unit(Ordered, Additive, Atomic)]
+/// pub struct Length(f64);
+///
+/// // `Atomic` needs no dependency but `tutti-units`, which re-exports the crate it names.
+/// use tutti_units::tutti_rt_atomic_cell::AtomicWord;
+/// assert_eq!(Length::from_word(Length::new(2.5).to_word()), Some(Length::new(2.5)));
+///
+/// let total = Length::new(1.5) + Length::new(2.0);
+/// assert_eq!(total.get(), 3.5);
+/// assert!(total > Length::new(3.0));
+/// assert_eq!(Length::new(f64::NAN).finite_or(Length::new(0.0)), Length::new(0.0));
+/// ```
 ///
 /// ## A count over an integer
 ///
-/// The raw is a primitive integer and there is no `range(..)`. The derive writes `Display`, and
-/// `Counted` writes `ZERO`, `new` and `get`; `Saturating` (which needs `Counted`) writes `+`,
-/// `+=` and `Sum`, clamped at the raw's maximum; a count has no `-` or `*`. `Atomic` writes
-/// `tutti_rt_atomic_cell::Count` for a `u64` or `usize` raw: one tally, which a `usize` reads as
-/// `usize::MAX` past its width.
+/// The field is a primitive integer and there is no `range(..)`. The derive generates `Display`.
+/// `Counted` adds `ZERO`, `new` and `get`. `Saturating` (which needs `Counted`) adds `+`, `+=`
+/// and `Sum`, which stop at the largest value instead of wrapping; a count has no `-` or `*`.
+/// `Atomic` implements `tutti_rt_atomic_cell::Count`, so the count can be kept in an atomic
+/// counter; it requires a `u64` or `usize` field, and a `usize` is read back as `usize::MAX` if
+/// the stored number does not fit.
 ///
 /// ```
 /// use tutti_units::Unit;
 ///
 /// /// A count of frames dropped.
 /// #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
-/// #[unit(Counted, Saturating)]
-/// pub struct Dropped(u32);
+/// #[unit(Counted, Saturating, Atomic)]
+/// pub struct Dropped(u64);
 ///
-/// assert_eq!(Dropped::new(u32::MAX) + Dropped::new(1), Dropped::new(u32::MAX));
+/// use tutti_units::tutti_rt_atomic_cell::Count;
+/// assert_eq!(Dropped::from_words(Dropped::new(7).to_words()), Dropped::new(7));
+/// assert_eq!(Dropped::new(u64::MAX) + Dropped::new(1), Dropped::new(u64::MAX));
 /// assert_eq!(Dropped::ZERO.to_string(), "0");
 /// ```
 ///
-/// ## A range-checked type
+/// ## A type that holds a range
 ///
-/// `range(..)` writes `new`, `get`, `TryFrom<Raw>`, `From<Self> for Raw`,
-/// [`RangeChecked`](https://docs.rs/tutti-units/latest/tutti_units/trait.RangeChecked.html) (the raw, the type's name and the range's words) and
-/// [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html) over an `f64` raw. The refused raw is
-/// [`OutOfRange<Self>`](https://docs.rs/tutti-units/latest/tutti_units/struct.OutOfRange.html), one generic error for every range-checked
-/// type: the derive writes no error type, and the calling crate needs only `tutti-units`. No other ability is written
-/// beside it but `Atomic`, which decodes a word through `new`, so a word outside the range reads
-/// `None`, and `Serde`, which writes the raw and reads it back through `TryFrom<Raw>`: a document cannot hold a refused raw, and loading one
-/// fails with the error's text. Test every type at its edges: a raw inside the range
+/// `range(..)` generates `new`, which returns `None` for a value outside the range, `get`,
+/// `TryFrom` (whose error is `OutOfRange<Self>`, one error type for every such type), a `From`
+/// conversion back to the field's type, and the impl of `RangeChecked`. For an `f64` field it
+/// also generates the impl of `Quantity`. Only `Atomic` and `Serde` may be listed with it:
+/// `Atomic` refuses a stored value outside the range, and `Serde` refuses it when deserializing,
+/// with the text of the error. Test every such type at its edges: a value inside the range
 /// builds, and one outside it, NaN and the infinities included, is refused.
 ///
-/// The type derives `Clone`, `Copy`, `Debug` and `PartialEq` beside `Unit`, as the examples show:
-/// `get` takes `self` by value, which needs `Copy`.
+/// The type must derive `Clone`, `Copy`, `Debug` and `PartialEq` beside `Unit`, as the examples
+/// show: `get` takes `self` by value, which needs `Copy`.
 ///
-/// `range(what = "..", valid = |raw| expr)` names the range's words (they read after "is not"
-/// in the error) and the predicate, a `const` expression over the raw that a NaN or an
-/// infinity must fail. `OutOfRange<Self>` is `Eq` exactly when the raw is, so a float raw, or a
-/// unit raw such as `Db`, can use the derive. The raw is one name: import a type before naming
-/// it here.
+/// `range(what = "..", valid = |raw| expr)` gives the range as a description and a test. The
+/// description is shown after the words "is not" in the message of the error, so write it as
+/// `within 1..=8` or `finite and above zero`. `valid` is a `const` expression that returns `true`
+/// for a value in the range, and it must return `false` for NaN and for infinity. `OutOfRange<Self>`
+/// is `Eq` exactly when the field is, so a float, or a unit such as `Db`, can use the derive. The
+/// field's type must be written as a single name, so `use` it first.
 ///
 /// ```
 /// use tutti_units::{OutOfRange, Unit};
@@ -134,7 +159,7 @@ use quote::quote;
 /// );
 /// ```
 ///
-/// A unit raw keeps its own algebra, so its error is not `Eq`:
+/// A field that is a unit keeps its own operators, so its error is not `Eq`:
 ///
 /// ```compile_fail
 /// use tutti_units::{Db, OutOfRange, Unit};
@@ -148,10 +173,10 @@ use quote::quote;
 /// eq::<OutOfRange<Floor>>();
 /// ```
 ///
-/// `range(min = a, max = b)` (integer literals, an integer raw) in place of `what` and `valid`
-/// states a closed integer interval once: `new` refuses outside it, and the derive writes
-/// `pub const MIN` and `MAX`, the interval's ends. A bound that is the integer's own end is not
-/// compared, and an interval that is the whole integer is refused.
+/// `range(min = a, max = b)`, with integer literals and an integer field, gives the range in
+/// place of `what` and `valid`. `new` returns `None` outside `a..=b`, and the derive also
+/// generates the constants `MIN` and `MAX`. A range that covers every value of the integer type
+/// is an error.
 ///
 /// ```
 /// use tutti_units::Unit;
@@ -165,9 +190,10 @@ use quote::quote;
 /// assert_eq!(Transpose::new(13), None);
 /// ```
 ///
-/// `range(bits = W)` in place of `what` and `valid` is the range `0..=(1 << W) - 1`
-/// of an unsigned integer raw. It adds `pub const MIN` (zero), `pub const MAX` and
-/// `pub const fn masked(raw)`, which keeps the low `W` bits of a raw the wire has just framed.
+/// `range(bits = W)` in place of `what` and `valid` is the range `0..=(1 << W) - 1` of an
+/// unsigned integer field. It also generates the constants `MIN` (zero) and `MAX`, and
+/// `masked`, which discards all but the low `W` bits of a number; use it for a value cut out of
+/// a bit field, and `new` for any other.
 ///
 /// ```
 /// use tutti_units::{OutOfRange, Unit};
@@ -184,7 +210,7 @@ use quote::quote;
 /// assert_eq!(Five::try_from(32), Err(OutOfRange::<Five>(32)));
 /// ```
 ///
-/// The raw is unsigned and a width as wide as the integer does not compile:
+/// The field must be unsigned, and a width as wide as the integer does not compile:
 ///
 /// ```compile_fail
 /// use tutti_units::Unit;
@@ -195,7 +221,7 @@ use quote::quote;
 /// pub struct Foo(u8);
 /// ```
 ///
-/// A signed raw has no low-bits range and does not compile:
+/// A signed field has no low-bits range and does not compile:
 ///
 /// ```compile_fail
 /// use tutti_units::Unit;
@@ -206,14 +232,18 @@ use quote::quote;
 /// pub struct Signed(i8);
 /// ```
 ///
-/// `range(min = -1.0, max = 1.0, neutral = 0.0)` (float literals or `f64::MAX`, an
-/// `f64` raw) in place of `what` and `valid` states a closed interval once: `new` refuses outside
-/// it, and the derive writes `pub const MIN` and `MAX`, a const `clamped` (a NaN is the neutral,
-/// an infinity its nearer end), the [`Unit`](https://docs.rs/tutti-units/latest/tutti_units/trait.Unit.html) impl (`from_raw` is `clamped`), the const `min`, `max`
-/// and `clamp`, `PartialOrd`, `Display`, `Default` at the neutral and, when `min` is `-max`, `Neg`.
-/// Every `f64` raw gets its [`Quantity`](https://docs.rs/tutti-units/latest/tutti_units/trait.Quantity.html). The type derives neither `Default` nor `PartialOrd`. An
-/// `f64` raw never holds negative zero: `new`, `from_raw` and `clamped` store `raw + 0.0`, so a
-/// -0.0 reads as +0.0.
+/// `range(min = -1.0, max = 1.0, neutral = 0.0)`, with float literals (or `f64::MAX`) and an
+/// `f64` field, gives a closed interval in place of `what` and `valid`. `new` returns `None`
+/// outside it. The derive also generates:
+///
+/// - the constants `MIN`, `MAX` and `NEUTRAL`;
+/// - `clamped`, which limits any `f64` to the interval (NaN gives the neutral value and an
+///   infinity gives the nearer end), and `Unit::from_raw`, which is `clamped`;
+/// - `min`, `max` and `clamp`, taking and returning the type;
+/// - `PartialOrd`, `Display`, `Default` (the neutral value) and, when `min` is `-max`, `Neg`.
+///
+/// Do not derive `Default` or `PartialOrd` yourself. The type never holds negative zero: `new`,
+/// `from_raw` and `clamped` store `-0.0` as `+0.0`.
 ///
 /// ```
 /// use tutti_units::Unit;
@@ -239,9 +269,9 @@ pub fn derive_unit(input: TokenStream) -> TokenStream {
 /// `#[derive(Stepped)]` for a fieldless enum: its steps are its variants in declaration
 /// order, whatever their discriminants, and the last variant holds for any index past it.
 ///
-/// A struct, a union, a generic enum, an empty enum and a variant with fields are compile
-/// errors that name the type and the reason. The enum must be `Copy`, `PartialEq`, `Send`
-/// and `Sync`, which `Stepped` requires.
+/// The derive refuses, with an error that names the type and the reason, a struct, a union, a
+/// generic enum, an empty enum and an enum with a variant that has fields. The enum must be
+/// `Copy`, `PartialEq`, `Send` and `Sync`, which `Stepped` requires.
 ///
 /// ```
 /// use tutti_param::Stepped;

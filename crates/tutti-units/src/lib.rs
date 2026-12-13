@@ -130,6 +130,10 @@ pub use tempo::{
     TryFromLoopRangeError,
 };
 pub use time::{Seconds, TimecodeFrames};
+/// The crate that defines `AtomicCell`, `AtomicWord` and `Count`, which the types of this crate
+/// implement. `#[derive(Unit)]` with `Atomic` names it through this path, so a crate that
+/// derives needs only `tutti-units`.
+pub use tutti_rt_atomic_cell;
 pub use tutti_units_derive::Unit;
 pub use units::{Quantity, Unit};
 

@@ -118,25 +118,22 @@ pub(crate) fn base(target: Target, form: Form, circular: bool) -> TokenStream2 {
     }
     quote! {
         impl #ty {
-            /// Wraps a raw float already denominated in this unit.
+            /// Creates a value from an `f64` that is already in this unit.
             ///
-            /// No conversion is performed — see the type's own docs for the
-            /// range it expects and for any named converter that reaches it
-            /// from another unit.
+            /// The number is stored as it is: it is not converted or checked, and NaN
+            /// and infinity are accepted.
             #[inline]
             pub const fn new(v: f64) -> Self { Self(v) }
 
-            /// Returns the raw float, discarding the unit.
-            ///
-            /// Reach for this at a boundary the unit types do not cross (C ABI,
-            /// IPC, WIT), not to do arithmetic the type deliberately omits.
+            /// Returns the value.
             #[inline]
             pub const fn get(self) -> f64 { self.0 }
         }
 
         impl #ty {
-            /// This value when it is finite, else `fallback`, exactly: no clamping, and a
-            /// finite `-0.0` is kept.
+            /// Returns `self` if it is finite, and `fallback` otherwise.
+            ///
+            /// A finite value is returned as it is, including `-0.0`; it is not clamped.
             #[inline]
             #[must_use]
             pub fn finite_or(self, fallback: Self) -> Self {
@@ -166,12 +163,12 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
     match ability {
         Ability::Default => quote! {
             impl #ty {
-                /// Zero.
+                /// The value zero.
                 pub const ZERO: Self = Self(0.0);
             }
 
             impl ::core::default::Default for #ty {
-                /// Zero.
+                /// Returns [`ZERO`](Self::ZERO).
                 #[inline]
                 fn default() -> Self { Self::ZERO }
             }
@@ -186,23 +183,23 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
         },
         Ability::Bounded => quote! {
             impl #ty {
-                /// Returns the smaller of the two, in this unit.
+                /// Returns the smaller of `self` and `other`.
                 #[inline]
                 #[must_use]
                 pub fn min(self, other: Self) -> Self {
                     Self(<f64>::min(self.0, other.0))
                 }
-                /// Returns the larger of the two, in this unit.
+                /// Returns the larger of `self` and `other`.
                 #[inline]
                 #[must_use]
                 pub fn max(self, other: Self) -> Self {
                     Self(<f64>::max(self.0, other.0))
                 }
-                /// Clamps into `min..=max`, in this unit.
+                /// Returns `self` limited to `min..=max`.
                 ///
                 /// # Panics
                 ///
-                /// Panics if `min > max`, matching the primitive's `clamp`.
+                /// Panics if `min > max`, like `f64::clamp`.
                 #[inline]
                 #[must_use]
                 pub fn clamp(self, min: Self, max: Self) -> Self {
@@ -335,17 +332,17 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
         },
         Ability::Counted => quote! {
             impl #ty {
-                /// No count at all.
+                /// The count zero.
                 pub const ZERO: #ty = #ty(0);
 
-                /// Wraps a raw count.
+                /// Creates a count from a number.
                 #[inline]
                 #[must_use]
                 pub const fn new(v: #raw) -> Self {
                     Self(v)
                 }
 
-                /// Returns the raw count.
+                /// Returns the number counted.
                 #[inline]
                 #[must_use]
                 pub const fn get(self) -> #raw {
@@ -354,8 +351,7 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
             }
         },
         Ability::Saturating => quote! {
-            /// Counts sum. Saturating: a count overflows only on a corrupt input,
-            /// and a clamped total beats a wrapped one near zero.
+            /// Adds two counts, stopping at the largest value instead of wrapping.
             impl ::core::ops::Add for #ty {
                 type Output = Self;
                 #[inline]
@@ -371,7 +367,7 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
                 }
             }
 
-            /// The total of several counts, saturating as `+` does.
+            /// Adds up the counts, stopping at the largest value instead of wrapping.
             impl ::core::iter::Sum for #ty {
                 fn sum<I: ::core::iter::Iterator<Item = Self>>(iter: I) -> Self {
                     iter.fold(Self::ZERO, |a, b| a + b)
@@ -394,8 +390,11 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
     let Target { ty, .. } = target;
     let never_nan = format!("a {ty} is never NaN");
     quote! {
-        /// Writes the raw float, refusing NaN, so a state that saves also loads. An
-        /// infinity is written, as the algebra keeps it.
+        /// Serializes the value as an `f64`.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error if the value is NaN. An infinity is serialized.
         impl ::serde::Serialize for #ty {
             fn serialize<S: ::serde::Serializer>(
                 &self,
@@ -409,8 +408,11 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
             }
         }
 
-        /// Reads the raw float, refusing NaN: a stored quantity is a number. An
-        /// infinity is kept, as the algebra keeps it.
+        /// Deserializes the value from an `f64`.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error if the input is not an `f64` or is NaN. An infinity is accepted.
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 deserializer: D,
@@ -431,6 +433,7 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
 fn serde_ranged(target: Target) -> TokenStream2 {
     let Target { ty, raw, .. } = target;
     quote! {
+        /// Serializes the value as its underlying number.
         impl ::serde::Serialize for #ty {
             fn serialize<S: ::serde::Serializer>(
                 &self,
@@ -440,6 +443,12 @@ fn serde_ranged(target: Target) -> TokenStream2 {
             }
         }
 
+        /// Deserializes the value from its underlying number.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error if the input is not that number, or if the number is outside
+        /// the range of the type.
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 deserializer: D,
@@ -451,12 +460,13 @@ fn serde_ranged(target: Target) -> TokenStream2 {
     }
 }
 
-/// `AtomicWord` of an `f64` unit (the raw's bits, so a value round-trips bit for bit at full
-/// width; a range-checked unit decodes through its own `new`, which refuses a word outside its
-/// range) or `Count` of a `u64` or `usize` count (one tally, which a `usize` reads as
-/// `usize::MAX` past its width).
+/// `AtomicWord` of an `f64` unit (the bits of the `f64`, so a value round-trips bit for bit; a
+/// range-checked unit decodes through its own `new`, which refuses a word outside its range) or
+/// `Count` of a `u64` or `usize` count (one word, which a `usize` reads as `usize::MAX` when it
+/// does not fit). The paths go through `tutti_units`, which re-exports `tutti_rt_atomic_cell`.
 fn atomic(target: Target, form: Form) -> TokenStream2 {
     let Target { ty, .. } = target;
+    let cell = units_crate();
     match form {
         Form::Float | Form::Ranged => {
             let decode = if form == Form::Ranged {
@@ -465,7 +475,8 @@ fn atomic(target: Target, form: Form) -> TokenStream2 {
                 quote!(::core::option::Option::Some(Self(f64::from_bits(word))))
             };
             quote! {
-                impl ::tutti_rt_atomic_cell::AtomicWord for #ty {
+                /// Stores the value as the bits of its `f64`.
+                impl #cell::tutti_rt_atomic_cell::AtomicWord for #ty {
                     #[inline]
                     fn to_word(self) -> u64 {
                         self.0.to_bits()
@@ -484,18 +495,18 @@ fn atomic(target: Target, form: Form) -> TokenStream2 {
                 (
                     quote!(self.0 as u64),
                     quote!(Self(usize::try_from(count).unwrap_or(usize::MAX))),
-                    "The count as a counter's one tally. A tally past `usize::MAX` reads as `usize::MAX`.",
+                    "Stores the count as one 64-bit word. A word above `usize::MAX` is read back as `usize::MAX`.",
                 )
             } else {
                 (
                     quote!(self.0),
                     quote!(Self(count)),
-                    "The count as a counter's one tally.",
+                    "Stores the count as one 64-bit word.",
                 )
             };
             quote! {
                 #[doc = #doc]
-                impl ::tutti_rt_atomic_cell::Count for #ty {
+                impl #cell::tutti_rt_atomic_cell::Count for #ty {
                     type Words = [u64; 1];
                     #[inline]
                     fn to_words(self) -> [u64; 1] {

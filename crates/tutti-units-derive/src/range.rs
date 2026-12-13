@@ -34,7 +34,7 @@ enum Range {
     },
     /// `bits = W`: `0..=(1 << W) - 1`.
     Bits(LitInt),
-    /// `min = -1.0, max = 1.0, neutral = 0.0`: a closed `f64` interval and the value a NaN reads.
+    /// `min = -1.0, max = 1.0, neutral = 0.0`: a closed `f64` interval and the value a NaN becomes.
     Interval {
         min: Bound,
         max: Bound,
@@ -304,7 +304,9 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
             )
         }
     };
-    let new_doc = format!("The value, or `None` unless the raw is {what}. Never clamps.");
+    let new_doc = format!(
+        "Returns `Some` if the value is {what}, and `None` otherwise.\n\nThe value is never changed to fit."
+    );
     // `raw + 0.0` holds -0.0 as +0.0 and leaves every other float as it is.
     let held = if is_f64 {
         quote!(#binding + 0.0)
@@ -323,7 +325,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
         }
     });
     let bits = width.map(|width| {
-        let max_doc = format!("The largest value, {width} bits all set.");
+        let max_doc = format!("The largest value, with all {width} bits set.");
         quote! {
             const _: () = ::core::assert!(
                 #width < <#raw>::BITS,
@@ -337,9 +339,10 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
                 #[doc = #max_doc]
                 pub const MAX: Self = Self(((1 as #raw) << #width) - 1);
 
-                /// The low bits of `raw` the type holds. Only for bits the wire
-                /// has just framed; a value from anywhere else is checked with
-                /// [`new`](Self::new).
+                /// Returns the value made of the low bits of `raw`, discarding the others.
+                ///
+                /// Use it for a field cut out of a bit-packed word. Use [`new`](Self::new)
+                /// to refuse a number that does not fit.
                 #[inline]
                 #[must_use]
                 pub const fn masked(raw: #raw) -> Self {
@@ -375,7 +378,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
                 }
             }
 
-            /// The raw value.
+            /// Returns the value.
             #[inline]
             #[must_use]
             pub const fn get(self) -> #raw {
@@ -472,11 +475,11 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: &Bound) -> TokenStrea
     let min_doc = format!("The smallest value, {}.", min.words);
     let max_doc = format!("The largest value, {}.", max.words);
     let neutral_doc = format!(
-        "The neutral value, {}: `Default` and the reading of a NaN.",
+        "The neutral value, {}: the default, and what [`clamped`](Self::clamped) returns for NaN.",
         neutral.words
     );
     let clamped_doc = format!(
-        "`raw` held within `{}..={}`: a NaN is the neutral {}, an infinity its nearer end.",
+        "Returns `raw` limited to `{}..={}`.\n\nNaN gives the neutral value, {}. An infinity gives the nearer end.",
         min.words, max.words, neutral.words
     );
     let symmetric = min.value == -max.value;
@@ -500,25 +503,25 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: &Bound) -> TokenStrea
             #[doc = #neutral_doc]
             pub const NEUTRAL: Self = Self(#mid);
 
-            /// The smaller of the two.
+            /// Returns the smaller of `self` and `other`.
             #[inline]
             #[must_use]
             pub const fn min(self, other: Self) -> Self {
                 if other.0 < self.0 { other } else { self }
             }
 
-            /// The larger of the two.
+            /// Returns the larger of `self` and `other`.
             #[inline]
             #[must_use]
             pub const fn max(self, other: Self) -> Self {
                 if other.0 > self.0 { other } else { self }
             }
 
-            /// `self` held within `min..=max`.
+            /// Returns `self` limited to `min..=max`.
             ///
             /// # Panics
             ///
-            /// Panics if `min > max`, matching `f64::clamp`.
+            /// Panics if `min > max`, like `f64::clamp`.
             #[inline]
             #[must_use]
             #[track_caller]
@@ -552,8 +555,8 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: &Bound) -> TokenStrea
             }
         }
 
-        /// `from_raw` saturates ([`clamped`](Self::clamped)): a parameter cell holds any float,
-        /// and a unit's `from_raw` cannot refuse.
+        /// `from_raw` is [`clamped`](Self::clamped), and `from_raw_checked` is
+        /// [`new`](Self::new).
         impl #units::Unit for #ty {
             #[inline]
             fn from_raw(raw: f64) -> Self {
@@ -580,7 +583,7 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: &Bound) -> TokenStrea
             }
         }
 
-        /// The neutral value.
+        /// Returns [`NEUTRAL`](Self::NEUTRAL).
         impl ::core::default::Default for #ty {
             #[inline]
             fn default() -> Self {
