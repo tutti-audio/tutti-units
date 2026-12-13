@@ -1,10 +1,27 @@
-//! Level: decibels, the linear amplitude, the signed linear gain, and the attack and release of a follower.
+//! `Db`, `Amplitude`, `Gain` and `Ballistics`.
 
 #[cfg(doc)]
 use crate::Feedback;
 use crate::{SampleRate, Seconds, Unit};
 
-/// Amplitude in decibels. Used for thresholds, gains, makeup, ceilings.
+/// A level or a gain in decibels, a logarithmic scale where every 6.02 dB doubles the amplitude.
+///
+/// Convert with [`to_amplitude`](Db::to_amplitude) and [`from_amplitude`](Db::from_amplitude).
+///
+/// # Arithmetic
+///
+/// `Db` can be compared, added, subtracted and negated, so gain stages in series add. It has no
+/// `*` or `/`: multiplying decibels by a number would square the amplitude, and a quotient of
+/// logarithms is not a level. To scale an amplitude, convert to [`Amplitude`] and multiply.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Db;
+///
+/// assert_eq!(Db::new(-6.0) + Db::new(-6.0), Db::new(-12.0));
+/// assert_eq!(Db::default(), Db::UNITY);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -17,7 +34,7 @@ pub struct Db(f64);
 // NOT `Ratio`: a quotient of logarithms is not a quantity.
 
 impl Default for Db {
-    /// [`UNITY`](Db::UNITY), 0 dB.
+    /// Returns 0 dB.
     #[inline]
     fn default() -> Self {
         Db::UNITY
@@ -25,50 +42,47 @@ impl Default for Db {
 }
 
 impl Db {
-    /// The metering floor. Silence has no logarithm, so a display needs a
-    /// finite stand-in for it; `-inf` cannot be drawn on a fader.
+    /// -144 dB, about the noise floor of 24-bit audio.
     ///
-    /// −144 dB is roughly the noise floor of 24-bit audio, so it is below
-    /// anything real while staying finite.
+    /// Use it as a finite value to display for silence, whose true level is `-inf`.
     pub const FLOOR: Db = Db(-144.0);
 
-    /// Unity gain: 0 dB, the one name of this value (a `Default` derive would add `ZERO`).
+    /// 0 dB: a gain that leaves a signal unchanged.
     pub const UNITY: Db = Db(0.0);
 
-    /// This gain as a linear amplitude multiplier.
+    /// Returns the linear amplitude that this level corresponds to, `10^(db / 20)`.
+    ///
+    /// ```
+    /// use tutti_units::Db;
+    /// assert_eq!(Db::new(0.0).to_amplitude().get(), 1.0);
+    /// assert!((Db::new(-6.02).to_amplitude().get() - 0.5).abs() < 1e-3);
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_amplitude(self) -> Amplitude {
         Amplitude(libm::pow(10.0, self.0 / 20.0))
     }
 
-    /// Amplitude as decibels (`20·log10`). **Silence is `-inf`, not
-    /// [`FLOOR`](Self::FLOOR)**, the constant a consumer clamps to at its own
-    /// boundary. A negative amplitude is NaN.
+    /// Returns the level of a linear amplitude in decibels, `20 * log10(amp)`.
     ///
-    /// No floor is applied. Silence has no logarithm, and what to substitute
-    /// for it belongs to the consumer, not to the conversion: a meter wants one
-    /// floor to bottom out at, a ratio on a ±60 dB scale wants its
-    /// own bound, and arithmetic that must round-trip wants no floor at all
-    /// (`to_amplitude` of `-inf` is exactly `0.0`, which a pinned floor loses).
-    /// A caller that needs a floor pins it at its own boundary, where the
-    /// choice is visible.
+    /// An amplitude of zero (silence) gives `-inf`, not [`FLOOR`](Self::FLOOR), and a negative
+    /// amplitude gives NaN. Use [`max`](Db::max) with [`FLOOR`](Self::FLOOR) if you need a
+    /// finite value.
     ///
-    /// `From<Amplitude> for Db` is this method, so `.into()` also yields `-inf`
-    /// for silence — reach for it only where that is correct.
+    /// ```
+    /// use tutti_units::{Amplitude, Db};
+    /// assert_eq!(Db::from_amplitude(Amplitude::UNITY), Db::new(0.0));
+    /// assert_eq!(Db::from_amplitude(Amplitude::SILENT).get(), f64::NEG_INFINITY);
+    /// ```
     #[inline]
     #[must_use]
     pub fn from_amplitude(amp: Amplitude) -> Db {
         Db(20.0 * libm::log10(amp.0))
     }
 
-    /// A power ratio as decibels (`10·log10`). `power` is a dimensionless
-    /// ratio of powers, the square of an amplitude ratio, so `0.5` is
-    /// about -3.01 dB.
+    /// Returns the level of a power ratio in decibels, `10 * log10(power)`.
     ///
-    /// Follows the rule of [`from_amplitude`](Self::from_amplitude): zero power
-    /// is `-inf`, not [`FLOOR`](Self::FLOOR), the constant a consumer clamps to
-    /// at its own boundary, and a negative power is NaN.
+    /// For example 0.5 gives about -3.01 dB. Zero gives `-inf` and a negative value gives NaN.
     #[inline]
     #[must_use]
     pub fn from_power(power: f64) -> Db {
@@ -76,11 +90,26 @@ impl Db {
     }
 }
 
-/// A linear gain multiplier.
+/// A linear amplitude factor: 1.0 leaves a signal unchanged, 0.0 silences it and 2.0 is about
+/// +6 dB.
 ///
-/// **Not** a 0..1 quantity: a +6 dB peak is `Amplitude::new(2.0)`, and the
-/// dynamics detectors routinely see values above unity. The only floor is
-/// zero — [`SILENT`](Self::SILENT).
+/// It is not limited to 0.0 to 1.0, because a level can exceed 1.0. It is meant to be at least
+/// zero (use [`Gain`] for a factor that can be negative), but `new` does not check this.
+/// Convert to decibels with [`Db::from_amplitude`].
+///
+/// # Arithmetic
+///
+/// `Amplitude` can be compared, scaled by an `f64`, and multiplied by another `Amplitude`
+/// (stages in series). It has no `+`: adding amplitudes is what mixing two signals does, not
+/// what cascading two gains does.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Amplitude;
+///
+/// assert_eq!(Amplitude::new(0.5) * Amplitude::new(0.5), Amplitude::new(0.25));
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -90,7 +119,7 @@ pub struct Amplitude(f64);
 // amplitudes is what mixing two signals does, and that is the signals' job,
 // not the gains'.
 
-/// Amplitudes in series multiply: cascading two gain stages.
+/// Returns the amplitude of two gain stages in series.
 impl core::ops::Mul for Amplitude {
     type Output = Amplitude;
     #[inline]
@@ -99,6 +128,7 @@ impl core::ops::Mul for Amplitude {
     }
 }
 
+/// Multiplies by the amplitude of another gain stage in series.
 impl core::ops::MulAssign for Amplitude {
     #[inline]
     fn mul_assign(&mut self, rhs: Amplitude) {
@@ -106,7 +136,7 @@ impl core::ops::MulAssign for Amplitude {
     }
 }
 
-/// The amplitude of a cascade, from unity.
+/// Multiplies the amplitudes, starting from 1.0.
 impl core::iter::Product for Amplitude {
     fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Amplitude::UNITY, |a, b| a * b)
@@ -114,13 +144,12 @@ impl core::iter::Product for Amplitude {
 }
 
 impl Amplitude {
-    /// Silence.
+    /// The amplitude 0.0, which silences a signal.
     pub const SILENT: Amplitude = Amplitude(0.0);
-    /// Unity gain — the signal passes unchanged.
+    /// The amplitude 1.0, which leaves a signal unchanged.
     pub const UNITY: Amplitude = Amplitude(1.0);
 
-    /// The straight line from `self` to `to` at `t`: `self` at 0, `to` at 1.
-    /// A gain ramp is linear in amplitude.
+    /// Returns the amplitude `t` of the way from `self` to `to`: `self` at 0.0 and `to` at 1.0.
     #[inline]
     #[must_use]
     pub fn lerp(self, to: Amplitude, t: crate::Normalized) -> Amplitude {
@@ -128,20 +157,29 @@ impl Amplitude {
     }
 }
 
-/// A signed linear gain: the multiplier on a signal, which may invert it.
+/// A multiplier applied to a signal, which may be negative and so invert it: a polarity flip or a
+/// routing weight.
 ///
-/// Distinct from [`Amplitude`], which floors at zero and has a decibel
-/// view: a feedback tap, an all-pass coefficient, a routing weight or a
-/// mixing-matrix entry is negative as often as positive, and a negative gain
-/// has no logarithm. A `Gain` is a label on a float, as [`Amplitude`] is:
-/// any float is a gain, and the value a cell holds is what it reads back.
+/// Unlike [`Amplitude`], which is meant to be at least zero, a `Gain` has no decibel value,
+/// because a negative gain has no logarithm; use [`to_amplitude`](Gain::to_amplitude) or
+/// [`magnitude`](Gain::magnitude) where a level is meant. For the coefficient of an all-pass
+/// filter use [`AllPassCoefficient`](crate::AllPassCoefficient), and for the amount that a delay
+/// feeds back use [`Feedback`](crate::Feedback).
 ///
-/// It composes by multiplication (`Gain * Gain`, signs multiply), sums
-/// (`Gain + Gain`, the gain of two parallel paths) and scales a sample
-/// ([`apply`](Self::apply)).
+/// # Arithmetic
 ///
-/// The signed multiplier: an all-pass coefficient, a polarity, a routing
-/// weight. A delay's bounded feedback amount is [`Feedback`](crate::Feedback), not a `Gain`.
+/// `Gain` can be compared, added (the gain of two parallel paths), subtracted, negated, and
+/// multiplied by another `Gain` (stages in series). It has no `*` by an `f64` and no `/`; use
+/// [`apply`](Gain::apply) to scale a sample and [`recip`](Gain::recip) for the reciprocal.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Gain;
+///
+/// assert_eq!(Gain::INVERTING.apply(0.5), -0.5);
+/// assert_eq!(Gain::INVERTING * Gain::INVERTING, Gain::UNITY);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -156,14 +194,14 @@ pub struct Gain(f64);
 // `Db::from_amplitude` where a level is meant.
 
 impl Gain {
-    /// No signal passes.
+    /// The gain 0.0, which silences a signal.
     pub const SILENT: Gain = Gain(0.0);
-    /// The signal passes unchanged.
+    /// The gain 1.0, which leaves a signal unchanged.
     pub const UNITY: Gain = Gain(1.0);
-    /// The signal passes with its polarity inverted.
+    /// The gain -1.0, which inverts the polarity of a signal.
     pub const INVERTING: Gain = Gain(-1.0);
 
-    /// This gain as an [`Amplitude`], or `None` when it is negative or NaN.
+    /// Returns this gain as an [`Amplitude`], or `None` if it is negative or NaN.
     #[inline]
     #[must_use]
     pub fn to_amplitude(self) -> Option<Amplitude> {
@@ -174,24 +212,22 @@ impl Gain {
         }
     }
 
-    /// How loud this gain is, without its sign: `|g|` as an [`Amplitude`].
-    /// Total, unlike [`to_amplitude`](Self::to_amplitude), which refuses a
-    /// negative gain; a NaN gain has a NaN magnitude.
+    /// Returns the absolute value of the gain as an [`Amplitude`]. A NaN gain gives NaN.
     #[inline]
     #[must_use]
     pub fn magnitude(self) -> Amplitude {
         Amplitude(self.0.abs())
     }
 
-    /// This gain applied to a sample.
+    /// Returns `sample` multiplied by this gain.
     #[inline]
     #[must_use]
     pub fn apply(self, sample: f64) -> f64 {
         self.0 * sample
     }
 
-    /// The gain that undoes this one (`1 / g`), or `None` when that is not
-    /// finite: a zero, a gain so small its reciprocal overflows, or NaN.
+    /// Returns `1 / g`, or `None` if the result is not finite (the gain is zero, so small that
+    /// the reciprocal overflows, or NaN).
     #[inline]
     #[must_use]
     pub fn recip(self) -> Option<Gain> {
@@ -200,7 +236,7 @@ impl Gain {
     }
 }
 
-/// Gains in series: signs multiply, magnitudes multiply.
+/// Returns the gain of two stages in series.
 impl core::ops::Mul for Gain {
     type Output = Gain;
     #[inline]
@@ -209,6 +245,7 @@ impl core::ops::Mul for Gain {
     }
 }
 
+/// Multiplies by the gain of another stage in series.
 impl core::ops::MulAssign for Gain {
     #[inline]
     fn mul_assign(&mut self, rhs: Gain) {
@@ -216,14 +253,14 @@ impl core::ops::MulAssign for Gain {
     }
 }
 
-/// The gain of a cascade, from unity.
+/// Multiplies the gains, starting from 1.0.
 impl core::iter::Product for Gain {
     fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
         iter.fold(Gain(1.0), |a, b| a * b)
     }
 }
 
-// An amplitude is a gain that never inverts: total, lossless, one answer.
+/// Converts an amplitude to the equal gain.
 impl From<Amplitude> for Gain {
     #[inline]
     fn from(amp: Amplitude) -> Gain {
@@ -231,13 +268,17 @@ impl From<Amplitude> for Gain {
     }
 }
 
-/// The attack and release times of a follower on a quantity that rises toward a target and
-/// falls back: a meter's face, a spectrum's averaging, a compressor's gain.
+/// The attack and release times of a level meter, compressor or other smoother whose value rises
+/// toward a target and falls back.
 ///
-/// Both times are finite and not negative; [`new`](Self::new) refuses anything else. A time of 0
-/// is instant. The pair is the times only: the one-pole step each follower runs is its own,
-/// and [`to_coefficients`](Self::to_coefficients) and [`to_coefficient_over`](Self::to_coefficient_over) are the coefficients it
-/// steps with, as `current + c * (target - current)`.
+/// Each time is the number of seconds the value takes to cover about 63% (`1 - 1/e`) of the
+/// distance to its target. Both are finite and not negative, and zero means instant.
+/// [`new`](Ballistics::new) returns `None` otherwise.
+/// [`to_coefficients`](Ballistics::to_coefficients) and
+/// [`to_coefficient_over`](Ballistics::to_coefficient_over) give the coefficients `c` of a
+/// smoother that moves as `current + c * (target - current)`.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{Ballistics, SampleRate, Seconds};
@@ -258,8 +299,8 @@ pub struct Ballistics {
     release: Seconds,
 }
 
-/// A pair of times [`Ballistics`] refuses: the attack or the release is negative, NaN or
-/// infinite. Carries the refused times.
+/// The error returned when converting a pair of times to [`Ballistics`], because one of them is
+/// negative, NaN or infinite. It holds the times that were given.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 #[error(
     "({:?}, {:?}) is not an attack and release that are finite and not negative",
@@ -267,9 +308,9 @@ pub struct Ballistics {
     .release.get()
 )]
 pub struct TryFromBallisticsError {
-    /// The attack given.
+    /// The attack time that was given.
     pub attack: Seconds,
-    /// The release given.
+    /// The release time that was given.
     pub release: Seconds,
 }
 
@@ -279,8 +320,8 @@ fn valid(t: Seconds) -> bool {
 }
 
 impl Ballistics {
-    /// The pair of `attack` and `release`, or `None` when either is negative, NaN or infinite.
-    /// Never clamps.
+    /// Returns `Ballistics` with the given times, or `None` if either is negative, NaN or
+    /// infinite.
     #[inline]
     #[must_use]
     pub fn new(attack: Seconds, release: Seconds) -> Option<Self> {
@@ -291,26 +332,27 @@ impl Ballistics {
         }
     }
 
-    /// The time a rising quantity takes to close `1 - 1/e` of the gap.
+    /// Returns the attack time: the time the value takes to cover about 63% of the distance to
+    /// a higher target.
     #[inline]
     #[must_use]
     pub fn attack(self) -> Seconds {
         self.attack
     }
 
-    /// The time a falling quantity takes to close `1 - 1/e` of the gap.
+    /// Returns the release time: the time the value takes to cover about 63% of the distance to
+    /// a lower target.
     #[inline]
     #[must_use]
     pub fn release(self) -> Seconds {
         self.release
     }
 
-    /// The one-pole coefficients `(attack, release)` of a smoother stepped once per sample at
-    /// `rate`: [`Seconds::to_one_pole_coefficient`] of each time, `1 - exp(-1 / (t * rate))`, 1 for a
-    /// time of 0.
+    /// Returns the coefficients `(attack, release)` of a one-pole smoother that is updated once
+    /// per frame at `rate`, as `new = old + coefficient * (target - old)`.
     ///
-    /// The coefficients are bare `f64`, which no unit covers (a fraction of the gap closed
-    /// per step). Design coefficients, in `f64`; a bank narrows them once.
+    /// Each is `1 - exp(-1 / (t * rate))` (see [`Seconds::to_one_pole_coefficient`]), or 1.0 for a
+    /// time of zero.
     #[inline]
     #[must_use]
     pub fn to_coefficients(self, rate: SampleRate) -> (f64, f64) {
@@ -320,11 +362,12 @@ impl Ballistics {
         )
     }
 
-    /// The coefficient of the attack (`rising`) or the release, for a smoother stepped once
-    /// per `dt` of audio time: [`Seconds::to_one_pole_coefficient_over`]. For a smoother stepped once
-    /// per block or per display frame. A time of 0 is 1, and a `dt` that is not above zero
-    /// with a positive time moves nothing: 0. A design coefficient, in `f64`; a bank narrows it
-    /// once.
+    /// Returns the attack coefficient if `rising` is true, otherwise the release coefficient, for
+    /// a smoother that is updated every `dt` seconds (see
+    /// [`Seconds::to_one_pole_coefficient_over`]).
+    ///
+    /// A time of zero gives 1.0, and a `dt` that is not above zero gives 0.0 unless the time is
+    /// zero.
     #[inline]
     #[must_use]
     pub fn to_coefficient_over(self, rising: bool, dt: Seconds) -> f64 {
@@ -333,19 +376,19 @@ impl Ballistics {
     }
 }
 
-/// The `(attack, release)` pair in seconds: the wire form under serde, read back through
-/// [`Ballistics::new`], so a document cannot hold a refused time.
+/// Converts to `(attack, release)` in seconds.
 impl From<Ballistics> for (f64, f64) {
     fn from(b: Ballistics) -> Self {
         (b.attack.get(), b.release.get())
     }
 }
 
-/// Reads an `(attack, release)` pair in seconds, as serde does.
+/// Converts an `(attack, release)` pair in seconds. With the `serde` feature, deserializing goes
+/// through this conversion.
 ///
 /// # Errors
 ///
-/// [`TryFromBallisticsError`] when either time is negative, NaN or infinite.
+/// Returns [`TryFromBallisticsError`] if either time is negative, NaN or infinite.
 impl TryFrom<(f64, f64)> for Ballistics {
     type Error = TryFromBallisticsError;
 

@@ -2,7 +2,24 @@
 
 use crate::{Radians, Samples, Seconds, Unit};
 
-/// Frequency in Hertz. Used for filter cutoffs, LFO rates, EQ centers.
+/// A frequency in hertz (cycles per second), for example a filter cutoff or an oscillator pitch.
+///
+/// # Arithmetic
+///
+/// `Hz` can be compared, added, subtracted, negated, scaled by an `f64` and divided by another
+/// `Hz` to give an `f64`. It has no `Default`, because no frequency is a natural starting
+/// value (use [`Hz::ZERO`]), and no reciprocal operators such as `1.0 / hz`: use
+/// [`period`](Hz::period) and [`Seconds::frequency`](crate::Seconds::frequency) to convert
+/// between a frequency and a period.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Hz;
+///
+/// assert_eq!(Hz::new(440.0) * 2.0, Hz::new(880.0));
+/// assert_eq!(Hz::new(880.0) / Hz::new(440.0), 2.0);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -10,12 +27,11 @@ use crate::{Radians, Samples, Seconds, Unit};
 pub struct Hz(f64);
 
 impl Hz {
-    /// No frequency: a rate of zero. Not a `Default`: no frequency is the one to rest at.
+    /// A frequency of zero hertz.
     pub const ZERO: Hz = Hz(0.0);
 
-    /// The period of this frequency (`1 / f`), or `None` for a zero, a negative or a
-    /// non-finite frequency, which has none. The one route from a frequency to the time of
-    /// a cycle: [`Seconds::frequency`] is its inverse.
+    /// Returns the duration of one cycle, `1 / f`, or `None` if the frequency is zero,
+    /// negative or not finite. [`Seconds::frequency`] is the inverse.
     #[inline]
     #[must_use]
     pub fn period(self) -> Option<Seconds> {
@@ -26,9 +42,11 @@ impl Hz {
         }
     }
 
-    /// The angle a phasor at this frequency turns in one frame at `rate`: `TAU * f / fs`,
-    /// the digital angular frequency ω. The cycles per frame, `f / fs`, is formed first, so a
-    /// whole fraction of the rate (a quarter, an eighth) turns an exact fraction of `TAU`.
+    /// Returns the angle that an oscillator at this frequency turns through in one frame at
+    /// `rate`, `TAU * f / rate` (the digital angular frequency).
+    ///
+    /// The cycles per frame, `f / rate`, is computed first, so that a simple fraction of the
+    /// rate (a quarter, an eighth) gives the same fraction of `TAU` exactly.
     #[inline]
     #[must_use]
     pub fn to_radians_per_frame(self, rate: SampleRate) -> Radians {
@@ -36,32 +54,34 @@ impl Hz {
     }
 }
 
-/// Audio sample rate in Hertz.
+/// The number of frames per second of an audio stream, in hertz.
 ///
-/// `f64`-backed because sample rates routinely exceed `f32`'s
-/// integer-precision range (192 kHz is exact, but `1.0 / 48_000.0` in `f32`
-/// carries ~6e-8 of relative error, and a phase accumulator integrating
-/// that over a long render drifts audibly).
+/// A sample rate is always finite and greater than zero: [`new`](SampleRate::new) returns `None`
+/// otherwise, and `SampleRate::new(..).unwrap()` works in a constant for a literal. Common rates
+/// are available as constants such as [`HZ_44100`](SampleRate::HZ_44100) and
+/// [`HZ_48000`](SampleRate::HZ_48000). Use [`from_hz`](SampleRate::from_hz) to convert a whole
+/// number, as stored in file headers. It is stored as an `f64`, because the error of an `f32`
+/// accumulates when a phase is summed over a long render.
 ///
-/// Defined once, here, so every crate names the same type.
+/// There is no `Default`: use [`DEFAULT`](SampleRate::DEFAULT) where a rate is needed before the
+/// real one is known. There is no `From<f32>`; write `SampleRate::new(f64::from(x))`.
 ///
-/// A rate is finite and above zero: [`new`](Self::new) refuses anything else
-/// and `SampleRate::new(..).unwrap()` is a constant for a literal. The common
-/// rates are named constants (`HZ_44100`, `HZ_48000`, ...).
+/// # Arithmetic
 ///
-/// There is no `Default` (a missing rate is visible where it is missing; the
-/// placeholder before a device's is known is [`DEFAULT`](Self::DEFAULT)) and
-/// no `Unit` impl (its `from_raw` could not refuse). A `u32` (file headers,
-/// device configs) goes through [`from_hz`](Self::from_hz), which refuses zero.
-/// Deliberately **not** from `f32`: that widening is lossless in isolation, but
-/// an `f32` rate has nearly always already lost precision upstream, and an
-/// implicit conversion would launder it in silently. A site that genuinely
-/// holds one writes `SampleRate::new(f64::from(x))`, where review can see it.
+/// `SampleRate` can be compared. It has no `+`, `*` or `/`: 44.1 kHz plus 48 kHz is not a rate,
+/// a scaled rate is a different device rate, and the ratio of two rates is a conversion ratio
+/// that the code doing the conversion should compute for itself. To scale a rate to a frequency
+/// that is safely below the Nyquist frequency, use [`nyquist_scaled`](SampleRate::nyquist_scaled).
 ///
-/// `new` takes Hertz; serde reads and writes the bare `f64` and
-/// refuses what `new` refuses.
-/// [`get`](Self::get) is for a boundary the unit types do not cross (C ABI,
-/// IPC, WIT), not for arithmetic the type deliberately omits.
+/// # Examples
+///
+/// ```
+/// use tutti_units::SampleRate;
+///
+/// assert_eq!(SampleRate::new(0.0), None);
+/// assert_eq!(SampleRate::from_hz(0), None);
+/// assert_eq!(SampleRate::from_hz(48_000), Some(SampleRate::HZ_48000));
+/// ```
 #[repr(transparent)]
 #[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -69,33 +89,32 @@ impl Hz {
 pub struct SampleRate(f64);
 
 impl SampleRate {
-    /// The rate of a whole number of Hertz (a file header, a device config),
-    /// or `None` for zero.
+    /// Returns the sample rate of `hz` hertz, or `None` if `hz` is zero.
     #[inline]
     #[must_use]
     pub const fn from_hz(hz: u32) -> Option<Self> {
         Self::new(hz as f64)
     }
 
-    /// Returns the smaller of the two, in this unit.
+    /// Returns the smaller of `self` and `other`.
     #[inline]
     #[must_use]
     pub fn min(self, other: Self) -> Self {
         Self(f64::min(self.0, other.0))
     }
 
-    /// Returns the larger of the two, in this unit.
+    /// Returns the larger of `self` and `other`.
     #[inline]
     #[must_use]
     pub fn max(self, other: Self) -> Self {
         Self(f64::max(self.0, other.0))
     }
 
-    /// Clamps into `lo..=hi`, in this unit.
+    /// Returns `self` limited to `min..=max`.
     ///
     /// # Panics
     ///
-    /// Panics if `min > max`, matching `f64::clamp`.
+    /// Panics if `min > max`, like `f64::clamp`.
     #[inline]
     #[must_use]
     pub fn clamp(self, min: Self, max: Self) -> Self {
@@ -110,26 +129,15 @@ impl core::fmt::Display for SampleRate {
     }
 }
 
-// Deliberately absent, and the omissions are load-bearing:
-//
-// - `Add` / `Sub` (`Additive`) — 44.1 kHz plus 48 kHz is not a rate.
-// - `Mul<f64>` / `Div<f64>` (`Scalable`) — a scaled rate is a *different
-//   device rate*; re-derive it from the device rather than scaling a stale one.
-// - `Div<SampleRate> -> f64` (`Ratio`) — that quotient is a sample-rate
-//   conversion ratio, which a consumer derives with its own tolerance
-//   and its non-positive guard. A bare operator here would let callers bypass
-//   both.
-//
-// `Mul<f64>`'s replacement is `nyquist_scaled` below, per the rule
-// that an omission ships with the method that supersedes it. Without them the
-// scaling escapes to raw floats (`sample_rate * 0.499`,
-// `sample_rate.get() / 2.0`), each an unlabelled anti-aliasing margin.
+// Deliberately absent: `Add`, `Sub`, `Mul<f64>`, `Div<f64>` and `Div<SampleRate>`, as
+// the `# Arithmetic` section of `SampleRate` says. `nyquist_scaled` replaces the scaling, so
+// that an anti-aliasing margin is not a bare float.
 
 impl SampleRate {
-    /// 44.1 kHz — the historic CD-audio rate.
+    /// 44.1 kHz, the sample rate of audio CDs.
     pub const HZ_44100: Self = Self(44_100.0);
 
-    /// 48 kHz — the typical pro-audio default.
+    /// 48 kHz, the usual sample rate of professional audio and video.
     pub const HZ_48000: Self = Self(48_000.0);
 
     /// 88.2 kHz, twice the CD rate.
@@ -147,41 +155,29 @@ impl SampleRate {
     /// 8 kHz, the telephone rate.
     pub const HZ_8000: Self = Self(8_000.0);
 
-    /// The placeholder rate for anything built before the device's is known.
-    ///
-    /// The **one** such constant. Everything that has not been given a rate
-    /// must start from the *same* one, or things built before the device
-    /// opens are inconsistent with each other, so the value has one owner and it is
-    /// the unit's.
-    ///
-    /// 44.1 kHz. The placeholder is replaced before the first real block, so
-    /// its value only affects rate-dependent defaults computed before
-    /// `prepare` (a filter's initial coefficients).
+    /// 44.1 kHz, for use where a rate is needed before the real one is known.
     pub const DEFAULT: Self = Self::HZ_44100;
 
-    /// The frames in one second at this rate, rounded up: what a buffer holding
-    /// a second of audio needs. A rate is above zero, so at least one frame.
+    /// Returns the number of frames in one second, rounded up. It is at least one frame.
     #[inline]
     #[must_use]
     pub fn one_second(self) -> Samples {
         Seconds::new(1.0).to_samples_ceil(self)
     }
 
-    /// The Nyquist frequency, the highest representable at this rate, scaled by `margin`:
-    /// `margin` 1.0 is Nyquist itself.
+    /// Returns the Nyquist frequency (half the sample rate) multiplied by `margin`.
     ///
-    /// Returns [`Hz`] because the result is a *signal* frequency, something to compare a
-    /// cutoff against, not a clock rate. That crossing is the one sanctioned bridge between
-    /// the two, so a filter clamping its cutoff does not reach for a raw float.
+    /// A `margin` of 1.0 gives the Nyquist frequency itself. `margin` is limited to
+    /// `0.0..=1.0`, so the result is never above it. Use a margin below 1.0 to keep a filter
+    /// cutoff away from the Nyquist frequency, where some filter designs break down; how far
+    /// depends on the design (a state-variable filter tolerates 0.499).
     ///
-    /// A filter must stay *below* Nyquist: a biquad or ladder evaluated exactly at it is
-    /// degenerate (`tan` diverges), so cutoffs clamp slightly under. The margin is the caller's
-    /// because the safe distance is topology-specific (an SVF tolerates 0.499,
-    /// an all-pass chain wants more headroom); naming it as an argument keeps
-    /// that a stated choice rather than a bare literal beside a multiply.
-    ///
-    /// `margin` is clamped to `0.0..=1.0`: above 1.0 it would return a
-    /// frequency *above* Nyquist, which is the bug this guards.
+    /// ```
+    /// use tutti_units::{Hz, SampleRate};
+    /// assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.0), Hz::new(24_000.0));
+    /// assert_eq!(SampleRate::HZ_48000.nyquist_scaled(2.0), Hz::new(24_000.0));
+    /// assert_eq!(SampleRate::HZ_48000.nyquist_scaled(0.5), Hz::new(12_000.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn nyquist_scaled(self, margin: f64) -> Hz {
