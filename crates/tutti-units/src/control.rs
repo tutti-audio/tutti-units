@@ -1,27 +1,32 @@
-//! Control values: `Velocity`, `Bipolar` and `Normalized`, the `LineRange` a value is held to and
-//! the `ParamId` that names a parameter.
+//! `Velocity`, `Bipolar`, `Normalized`, `LineRange` and `ParamId`.
 
 #[cfg(doc)]
 use crate::{Amplitude, Mix};
 use crate::{Quantity, Unit};
 
-/// How hard a note was struck or released, `0..1`.
+/// How hard a note was struck or released, from 0.0 (softest) to 1.0 (hardest).
 ///
-/// Normalized rather than a 7-bit code because MIDI 2.0's field is 16-bit:
-/// storing `u8` would quantize to 128 steps permanently, and the widening
-/// back out is not a multiply. Note-on and note-off velocity are the same quantity, which is why one type serves
-/// both.
+/// A MIDI 1.0 velocity of 0 to 127 maps to this range, and a MIDI 2.0 velocity has 16 bits of
+/// resolution. The same type serves note-on and note-off velocity. `Velocity` is not a gain: it
+/// is not meant to be multiplied onto a signal, because how loud a note sounds at a given
+/// velocity is up to the instrument. It is not an [`Amplitude`], a [`Mix`] or a [`Bipolar`]
+/// either.
 ///
-/// **Not an [`Amplitude`](crate::Amplitude)**, despite `0..1` and the temptation. A velocity
-/// is never multiplied onto a signal: it selects a sample layer, sets an
-/// envelope's peak, and opens a filter — a synth may be *louder* at low
-/// velocity if that is how it is programmed. Giving it a gain's algebra
-/// would license `sample * velocity`, silently turning a soft note into a
-/// volume dip.
+/// `new` accepts any `f64`; [`clamped`](Velocity::clamped) limits a value to `0.0..=1.0`.
 ///
-/// **Not a [`Mix`](crate::Mix)**: nothing is being blended, and a crossfade
-/// position (a linear interpolation's `t`) is meaningless here. **Not a [`Bipolar`](crate::Bipolar)**: that
-/// is bipolar, and there is no such thing as negative velocity.
+/// # Arithmetic
+///
+/// `Velocity` can be compared. It has no `*` or `+`: use [`scaled`](Velocity::scaled) to make a
+/// whole take softer or harder.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Velocity;
+///
+/// assert_eq!(Velocity::new(0.5), Velocity::CENTER);
+/// assert!(Velocity::SILENT < Velocity::MAX);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -34,28 +39,29 @@ pub struct Velocity(f64);
 // NOT `Additive`: two velocities do not sum into a third.
 
 impl Velocity {
-    /// Silence — a note-on at zero velocity is a note-off by MIDI convention.
+    /// The softest velocity, 0.0. A note-on with this velocity is a note-off by MIDI convention.
     pub const SILENT: Velocity = Velocity(0.0);
-    /// The hardest strike.
+    /// The hardest velocity, 1.0.
     pub const MAX: Velocity = Velocity(1.0);
-    /// MIDI 2.0's center code (`0x8000`) — mezzo-forte, and the value a
-    /// controller sending no velocity data should be treated as.
+    /// The middle velocity, 0.5, which MIDI 2.0 encodes as `0x8000`.
     pub const CENTER: Velocity = Velocity(0.5);
 
-    /// Constrain into `0..=1`. A NaN stays NaN, where a range-checked type's `clamped` maps it to
-    /// the neutral.
+    /// Returns `v` limited to `0.0..=1.0`. A NaN is returned unchanged.
     #[inline]
     #[must_use]
     pub fn clamped(v: f64) -> Velocity {
         Velocity(v).clamp(Self::SILENT, Self::MAX)
     }
 
-    /// Scale a whole performance's dynamics, staying in range.
+    /// Returns this velocity multiplied by `factor`, limited to `0.0..=1.0`.
     ///
-    /// The named replacement for the omitted `Mul<f64>`: this is the one
-    /// operation that is genuinely a rescale (a "soften the take" edit), and
-    /// naming it keeps the *loudness* reading — which is the instrument's job,
-    /// not arithmetic's — from being spelled the same way.
+    /// Use it to make a whole take softer or harder.
+    ///
+    /// ```
+    /// use tutti_units::Velocity;
+    /// assert_eq!(Velocity::new(0.8).scaled(0.5), Velocity::new(0.4));
+    /// assert_eq!(Velocity::new(0.8).scaled(2.0), Velocity::MAX);
+    /// ```
     #[inline]
     #[must_use]
     pub fn scaled(self, factor: f64) -> Velocity {
@@ -63,21 +69,19 @@ impl Velocity {
     }
 }
 
-/// A signed amount, `-1..=1`: the depth of a modulation route, a pitch
-/// bend, or the value of a control with no target of its own, such as a
-/// macro's position.
+/// An amount between -1.0 and 1.0, such as the depth of a modulation or a pitch bend.
 ///
-/// Signed on purpose: a negative amount inverts, so an LFO at a depth of
-/// [`MIN`](Self::MIN) is the same shape phase-flipped. That is the whole
-/// reason this is not just an [`Amplitude`], and the reason it has a sign
-/// where `Mix` and `Feedback` do not. It negates (`-x` is the same amount
-/// the other way) and orders.
+/// A negative amount inverts the effect: an LFO at depth -1.0 is the same shape upside down.
+/// [`new`](Bipolar::new) returns `None` for NaN, an infinity or a value outside the range, and
+/// so does `TryFrom<f64>`; [`clamped`](Bipolar::clamped) limits the value instead, and so does
+/// [`Unit::from_raw`].
 ///
-/// **Range-checked**: [`new`](Self::new) refuses NaN, the infinities and
-/// anything outside `-1..=1`, and so do `TryFrom<f64>` and serde.
-/// [`clamped`](Self::clamped) is the one
-/// saturating constructor; [`Unit::from_raw`] is it too, since a parameter
-/// cell holds any float.
+/// # Arithmetic
+///
+/// `Bipolar` can be negated and compared. It has no `+` or `*`, because the result could leave
+/// the range: do the arithmetic on the `f64` and call `new` or `clamped`.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::Bipolar;
@@ -98,22 +102,15 @@ pub struct Bipolar(f64);
 // `clamped`, where saturating is meant).
 impl Bipolar {}
 
-/// A position on the unit interval, `0..=1`, with no meaning beyond it.
+/// A value between 0.0 and 1.0 inclusive, for example a parameter's position between its
+/// minimum and its maximum, or a MIDI controller value scaled to that range.
 ///
-/// It is what a parameter's normalized value and a MIDI velocity or
-/// controller value scaled to `0..=1` are, before anything reads them as a
-/// level, a depth or a mix. Which plain value a position stands for is the
-/// reader's answer, never a formula here.
+/// [`new`](Normalized::new) returns `None` for a value outside the range or NaN, and so does
+/// deserializing; [`clamped`](Normalized::clamped) limits the value instead (NaN becomes 0.0).
+/// `Normalized` has no arithmetic and no `From<f64>`, so that a number cannot become one
+/// without being checked.
 ///
-/// A `Normalized` is always a finite value on `0..=1`. [`new`](Self::new)
-/// refuses anything else (NaN included) and so does deserializing one.
-/// [`clamped`](Self::clamped) is the named saturation, for a value that
-/// arrives from outside and is better pinned than dropped (automation
-/// output, a value an outside source reports).
-///
-/// Deliberately no `Deref`, no `From<f64>` and no arithmetic: those are the
-/// routes by which a raw float becomes a `Normalized` without passing the
-/// check.
+/// # Examples
 ///
 /// ```
 /// use tutti_units::Normalized;
@@ -130,32 +127,38 @@ impl Bipolar {}
 pub struct Normalized(f64);
 
 impl Normalized {
-    /// How far along `done` frames of `total` are: `done / total`, pinned onto
-    /// `0..=1` as [`clamped`](Self::clamped) pins it (`total == 0` reads as
-    /// arrived unless `done` is 0 too, which reads as not started). The one
-    /// spelling of a frame count as progress.
+    /// Returns `done / total` as a `Normalized`, limited to `0.0..=1.0`.
+    ///
+    /// If `total` is zero the result is 1.0, or 0.0 if `done` is also zero.
+    ///
+    /// ```
+    /// use tutti_units::{Normalized, Samples};
+    /// assert_eq!(Normalized::from_ratio(Samples::new(1), Samples::new(4)), Normalized::new(0.25).unwrap());
+    /// assert_eq!(Normalized::from_ratio(Samples::new(5), Samples::new(4)), Normalized::new(1.0).unwrap());
+    /// ```
     #[must_use]
     pub fn from_ratio(done: crate::Samples, total: crate::Samples) -> Self {
         Self::clamped(done.get() as f64 / total.get() as f64)
     }
 }
 
-/// The range a line value is held to: `start..=end` in the unit `U`, either end
-/// possibly infinite.
+/// An inclusive range `start..=end` of values of one unit, where either end may be infinite.
 ///
-/// Neither end is NaN and `start <= end` ([`new`](Self::new) refuses what is
-/// not), so a clamp by it cannot panic or yield NaN, and an infinite end is no
-/// clamp on that side.
-///
-/// A region of the beat axis a playhead loops over is a [`LoopRange`](crate::LoopRange): beats,
-/// finite and never empty.
+/// [`new`](LineRange::new) returns `None` if an end is NaN or if `start` is greater than `end`,
+/// so limiting a value to a `LineRange` never panics. An infinite end puts no limit on that
+/// side. For a section of a piece that repeats, see [`LoopRange`](crate::LoopRange).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineRange<U> {
     start: U,
     end: U,
 }
 
-/// Reads `(start, end)` through [`LineRange::new`], so a document cannot hold a range it refuses.
+/// Deserializes a `(start, end)` pair.
+///
+/// # Errors
+///
+/// Returns an error if the input is not a pair of `U`, or if [`LineRange::new`] returns `None`
+/// for it.
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 impl<'de, U: Quantity + serde::Deserialize<'de>> serde::Deserialize<'de> for LineRange<U> {
@@ -169,7 +172,7 @@ impl<'de, U: Quantity + serde::Deserialize<'de>> serde::Deserialize<'de> for Lin
     }
 }
 
-/// Writes the pair `(start, end)`.
+/// Serializes as a `(start, end)` pair.
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 impl<U: serde::Serialize> serde::Serialize for LineRange<U> {
@@ -179,7 +182,8 @@ impl<U: serde::Serialize> serde::Serialize for LineRange<U> {
 }
 
 impl<U: Quantity> LineRange<U> {
-    /// `start..=end`, or `None` when either end is NaN or `start` exceeds `end`.
+    /// Returns the range `start..=end`, or `None` if either end is NaN or `start` is greater
+    /// than `end`.
     ///
     /// ```
     /// use tutti_units::{Hz, LineRange};
@@ -195,14 +199,14 @@ impl<U: Quantity> LineRange<U> {
         (start.get() <= end.get()).then_some(Self { start, end })
     }
 
-    /// The lowest value.
+    /// Returns the lowest value of the range.
     #[inline]
     #[must_use]
     pub fn start(self) -> U {
         self.start
     }
 
-    /// The highest value.
+    /// Returns the highest value of the range.
     #[inline]
     #[must_use]
     pub fn end(self) -> U {
@@ -210,31 +214,22 @@ impl<U: Quantity> LineRange<U> {
     }
 }
 
-/// An opaque parameter id: the number a plugin format gives a parameter (VST3 `ParamID`, CLAP
-/// `clap_id`, AU `AudioUnitParameterID`), or one made from a name with [`from_name`](Self::from_name), a
-/// stable way to mint one. [`at`](Self::at) and [`collides`](Self::collides) work on the
-/// second kind.
+/// The identifier a plugin gives one of its parameters.
 ///
-/// **Opaque.** The number means something only to whoever issued it: plenty of issuers derive
-/// it from a hash of the parameter name. It is not an index, not dense, not ordered, and two
-/// issuers may use the same number for unrelated parameters.
+/// It is the number the plugin format uses (VST3 `ParamID`, CLAP `clap_id`, AU
+/// `AudioUnitParameterID`), or one made from a name with [`from_name`](Self::from_name). The
+/// number has no meaning outside the plugin that issued it: ids need not be consecutive or
+/// sorted, and two plugins may use the same number for unrelated parameters. A format that has
+/// only a position in `0..count` (VST2) is carried by that position.
 ///
-/// That is the whole reason this is a newtype rather than a `u32`: the type has
-/// no algebra, deliberately. There is no `Add`, no `From<usize>`, no `Step`, so
-/// `id + 1` and `for id in 0..n` do not compile. A `u32` in a struct field
-/// invites exactly those.
+/// # Arithmetic
 ///
-/// A format that has no id of its own, only a position in `[0, count)` (VST2's parameter), is
-/// carried by that position, and the type's algebra is still absent for it: a caller holding a
-/// `ParamId` does not know where it came from, and must not rely on the position.
+/// `ParamId` has no arithmetic, no `Default` and no `From<usize>`, so `id + 1` and
+/// `for id in 0..n` do not compile; the examples of [`new`](Self::new) show each. Its `Ord`
+/// exists so that ids can be keys of a map or a sorted list; it says nothing about the
+/// parameters.
 ///
-/// [`Ord`] is derived and is arbitrary-but-total, for map keys and binary
-/// search only (AU's parameter-bounds table sorts by it on the load path). A
-/// comparison between two ids carries no meaning about the parameters; do not
-/// read one as "earlier" or "lower".
-///
-/// Serializes as the bare `u32` it wraps — conversion happens where a format's
-/// number enters, via [`new`](Self::new) / [`get`](Self::get).
+/// With the `serde` feature it serializes as the `u32` it wraps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(
     feature = "serde",
@@ -244,11 +239,12 @@ impl<U: Quantity> LineRange<U> {
 pub struct ParamId(u32);
 
 impl ParamId {
-    /// Wraps a format-native parameter id.
+    /// Creates a `ParamId` from the number a plugin format uses for a parameter.
     ///
-    /// The absent algebra is the point, so it is pinned here rather than only
-    /// asserted in the type's docs — each of these is a way a `u32` field
-    /// invites treating an opaque id as a position:
+    /// # Examples
+    ///
+    /// Each of these is a way a plain `u32` invites treating an id as a position, and none
+    /// compiles for a `ParamId`:
     ///
     /// ```compile_fail
     /// # use tutti_units::ParamId;
@@ -275,7 +271,7 @@ impl ParamId {
     /// let _: ParamId = 0usize.into();
     /// ```
     ///
-    /// What *does* compile is the deliberate crossing at a format boundary:
+    /// What does compile is creating an id from a format's number, and reading it back:
     ///
     /// ```
     /// # use tutti_units::ParamId;
@@ -287,8 +283,7 @@ impl ParamId {
         Self(id)
     }
 
-    /// Returns the underlying number, for handing back to the format that
-    /// issued it.
+    /// Returns the number, to give back to the plugin format that issued it.
     #[must_use]
     pub const fn get(self) -> u32 {
         self.0
@@ -296,16 +291,15 @@ impl ParamId {
 }
 
 impl ParamId {
-    /// The id a declared param's name hashes to, with lane 0.
+    /// Creates an id from a name, so that the same name always gives the same id.
     ///
-    /// The name is hashed with FNV-1a (32 bit, offset basis `0x811c9dc5`, prime `0x01000193`) over
-    /// its UTF-8 bytes, and the hash is xor-folded to 24 bits (`h >> 24 ^ h & 0xffffff`). The id is
-    /// that 24-bit hash in the high bits and the lane in the low 8 bits, so `from_name(name)` has lane 0
-    /// and [`at`](Self::at) picks another.
+    /// The name is hashed with FNV-1a (32 bit, offset basis `0x811c9dc5`, prime `0x01000193`)
+    /// over its UTF-8 bytes, and the hash is xor-folded to 24 bits (`h >> 24 ^ h & 0xffffff`).
+    /// The id is that 24-bit hash in the upper bits and zero in the low 8 bits;
+    /// [`at`](Self::at) sets the low bits.
     ///
-    /// The function is part of the id's contract: a saved id is this number, so it never changes.
-    /// Two names can fold to the same 24 bits; [`collides`](Self::collides) tests for that, and
-    /// code that declares several ids asserts it in a `const`.
+    /// The function never changes, because a saved id is this number. Different names can give
+    /// the same hash: use [`collides`](Self::collides) to check, for example in a `const`.
     ///
     /// ```
     /// use tutti_units::ParamId;
@@ -327,8 +321,8 @@ impl ParamId {
         Self(((hash >> 24) ^ (hash & 0x00ff_ffff)) << 8)
     }
 
-    /// The id with its low 8 bits set to `index`: lane `index` of a counted param, whose rows
-    /// share the name's 24-bit hash.
+    /// Returns this id with its low 8 bits set to `index`, to name the `index`th member of a
+    /// group of parameters that share a name.
     ///
     /// ```
     /// use tutti_units::ParamId;
@@ -343,11 +337,11 @@ impl ParamId {
         Self((self.0 & !0xff) | index as u32)
     }
 
-    /// Whether the two ids share a 24-bit hash, so that no lane of one can be told from a lane
-    /// of the other.
+    /// Returns `true` if both ids have the same upper 24 bits, so that an id made from one name
+    /// with [`at`](Self::at) can equal an id made from the other.
     ///
-    /// It is the check for ids made by [`from_name`](Self::from_name): a declaration asserts it per pair in a
-    /// `const`, so a collision is a compile error.
+    /// Use it to check ids made by [`from_name`](Self::from_name); in a `const` assertion, a
+    /// collision is a compile error.
     ///
     /// ```
     /// use tutti_units::ParamId;

@@ -1,14 +1,29 @@
-//! Effect parameters: filter quality and resonance, drive, feedback, compression ratio, hold, modulation index and bit depth.
+//! `Q`, `Resonance`, `Drive`, `Feedback`, `AllPassCoefficient`, `PerTripDecay`, `CompressionRatio`,
+//! `HoldFactor`, `ModulationIndex` and `BitDepth`.
 
 #[cfg(doc)]
 use crate::Amplitude;
 use crate::{Radians, Unit};
 
-/// Filter quality factor — how sharply a filter resonates at its cutoff.
+/// The quality factor of a filter: how sharply it resonates at its cutoff.
 ///
-/// `0.707` (1/sqrt2) is the maximally-flat Butterworth response; higher is
-/// a narrower, more peaked resonance. Must stay above zero: `Q` divides
-/// into the filter's damping term.
+/// [`Q::BUTTERWORTH`] (1/sqrt(2), about 0.707) gives the flattest passband for a second-order
+/// filter. Larger values give a narrower, more pronounced peak. `Q` must be above zero;
+/// [`clamped`](Q::clamped) limits a value to that.
+///
+/// # Arithmetic
+///
+/// `Q` can be compared and multiplied or divided by an `f64`. It has no `+`, because two
+/// quality factors do not sum into a third.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Q;
+///
+/// assert!(Q::new(4.0) > Q::BUTTERWORTH);
+/// assert_eq!(Q::clamped(-1.0).get(), f64::MIN_POSITIVE);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -17,11 +32,11 @@ pub struct Q(f64);
 // NOT `Additive`: two Q values do not sum into a third.
 
 impl Q {
-    /// Butterworth — the maximally flat response, `1/sqrt(2)`.
+    /// The quality factor `1/sqrt(2)`, which gives a Butterworth response (the flattest passband).
     pub const BUTTERWORTH: Q = Q(core::f64::consts::FRAC_1_SQRT_2);
 
-    /// Constrain above zero, since `Q` divides into the damping term. A NaN stays NaN, where
-    /// a range-checked type's `clamped` maps it to the neutral.
+    /// Returns `v` limited to values above zero (at least `f64::MIN_POSITIVE`). A NaN is
+    /// returned unchanged.
     #[inline]
     #[must_use]
     pub fn clamped(v: f64) -> Q {
@@ -33,18 +48,17 @@ impl Q {
     }
 }
 
-/// Ladder-filter resonance, `0..=1`: the normalized feedback around the filter's four poles.
+/// The resonance of a ladder filter, from 0.0 to 1.0.
 ///
-/// Distinct from [`Q`] even though both mean "how resonant": at `1.0` a ladder
-/// self-oscillates, whereas `Q::new(1.0)` is a mild bell. They are different
-/// parameterizations of different topologies, and swapping them is silent.
+/// At 1.0 the filter oscillates by itself ([`SELF_OSCILLATION`](Resonance::SELF_OSCILLATION)).
+/// This is not the same scale as [`Q`]: `Q::new(1.0)` is a mild peak.
+/// [`new`](Resonance::new) returns `None` outside the range and for NaN;
+/// [`clamped`](Resonance::clamped) returns the nearest value in the range instead, and 0.0 for
+/// NaN.
 ///
-/// [`new`](Self::new) refuses a value outside `0..=1` and a non-finite one;
-/// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading `0`. The
-/// self-oscillation threshold `1.0` is a valid value.
+/// # Arithmetic
 ///
-/// Not `Scalable` or `Additive`, as with [`Feedback`]: scaling walks the value toward
-/// self-oscillation with no check.
+/// `Resonance` has no `+` or `*`, because the result could not be checked against the range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -52,16 +66,19 @@ impl Q {
 pub struct Resonance(f64);
 
 impl Resonance {
-    /// The self-oscillation threshold.
+    /// The resonance at which the filter oscillates by itself, 1.0.
     pub const SELF_OSCILLATION: Resonance = Resonance::MAX;
 }
 
-/// Waveshaper drive — how hard a signal is pushed into a nonlinearity.
+/// How hard a waveshaper pushes a signal, where 1.0 is [`UNITY`](Drive::UNITY).
 ///
-/// Distinct from [`Amplitude`] despite sharing its `[0, inf)` range,
-/// because it is **not a multiplier on the signal**: it selects or
-/// parameterizes a shaping curve. Typing it as a gain would license
-/// `sample * drive`, which is meaningless for a curve selector.
+/// `Drive` is not an [`Amplitude`], although both are never negative: it is not a gain, but sets
+/// the shape of the curve that the signal is passed through.
+///
+/// # Arithmetic
+///
+/// `Drive` can be compared. It has no `+` or `*`: twice the drive is not twice anything, because
+/// the response of the curve is not linear.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -72,19 +89,22 @@ pub struct Drive(f64);
 // NOT `Additive`: two drives do not sum.
 
 impl Drive {
-    /// No overdrive — the shaper passes the signal through.
+    /// The drive 1.0, the drive at which the waveshaper adds no overdrive.
     pub const UNITY: Drive = Drive(1.0);
 }
 
-/// A feedback (recirculation) coefficient, `0..=`[`MAX_STABLE`](Self::MAX_STABLE).
+/// The fraction of its output that a delay or reverb feeds back into its input, from 0.0 to
+/// [`MAX_STABLE`](Feedback::MAX_STABLE) (0.99).
 ///
-/// A loop at unity feedback never decays, so the range stops short of `1.0`: an unstable
-/// coefficient is unwritable. [`new`](Self::new) refuses a value outside the range and a
-/// non-finite one; [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading `0`.
+/// A loop at 1.0 would never fade away, so the range stops below it.
+/// [`new`](Feedback::new) returns `None` outside the range and for NaN;
+/// [`clamped`](Feedback::clamped) returns the nearest value in the range instead, and 0.0 for
+/// NaN.
 ///
-/// Not `Scalable` or `Additive`: scaling a coefficient walks it across the stability bound,
-/// and two feedback paths that sum past `1.0` are the runaway this type prevents (see
-/// [`stable_pair`](Self::stable_pair)).
+/// # Arithmetic
+///
+/// `Feedback` has no `+` or `*`, because the result could leave the range. Use
+/// [`stable_pair`](Feedback::stable_pair) to scale two feedback paths that feed the same loop.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -92,17 +112,24 @@ impl Drive {
 pub struct Feedback(f64);
 
 impl Feedback {
-    /// The largest coefficient that still decays.
+    /// The largest feedback, 0.99.
     pub const MAX_STABLE: Feedback = Feedback::MAX;
 
-    /// Scale a *pair* of coefficients that feed the same loop.
+    /// Returns the pair `(direct, cross)`, scaled down together if needed, keeping their
+    /// ratio, so that their sum is at most [`MAX_STABLE`](Self::MAX_STABLE) (to within `f64`
+    /// rounding).
     ///
-    /// Cross-coupled delays add their direct and cross terms into one
-    /// recirculation (`in_l + fb_l·fb + fb_r·cross`), so each at
-    /// [`MAX_STABLE`](Self::MAX_STABLE) still permits a combined 1.98 and a
-    /// runaway. This scales the pair down together when their sum would
-    /// exceed the bound, preserving their ratio, so the pair sums to
-    /// [`MAX_STABLE`](Self::MAX_STABLE) at most, to within `f64` rounding.
+    /// Use it when two feedback paths feed the same loop, as in a stereo delay with
+    /// cross-feedback: each at the maximum would give a combined 1.98, and the loop would
+    /// grow without end. A pair already within the limit is returned unchanged.
+    ///
+    /// ```
+    /// use tutti_units::Feedback;
+    ///
+    /// let (direct, cross) = Feedback::stable_pair(Feedback::MAX_STABLE, Feedback::MAX_STABLE);
+    /// assert!((direct.get() + cross.get() - 0.99).abs() < 1e-12);
+    /// assert_eq!(direct, cross);
+    /// ```
     #[inline]
     #[must_use]
     pub fn stable_pair(direct: Feedback, cross: Feedback) -> (Feedback, Feedback) {
@@ -115,18 +142,18 @@ impl Feedback {
     }
 }
 
-/// A recirculating all-pass coefficient `g`, open at both ends: `|g| <= 1 - 2^-53`.
+/// The coefficient `g` of an all-pass filter `(z^-D - g) / (1 - g z^-D)`.
 ///
-/// The all-pass `(z^-D - g) / (1 - g z^-D)` has unit magnitude response and is stable exactly
-/// when `|g| < 1`; at `|g| = 1` its pole sits on the unit circle. The range stops at the
-/// largest `f64` below one, so an unstable coefficient is unwritable. It is signed: a negative
-/// `g` is as stable as a positive one. Distinct from [`Bipolar`](crate::Bipolar), which admits
-/// `+-1`, and from [`Feedback`], which is unsigned and stops at `0.99`.
+/// The filter is stable when `|g|` is less than 1, so the range is `-(1 - 2^-53)` to
+/// `1 - 2^-53`, the `f64` values closest to the open interval `-1..1`. Unlike
+/// [`Bipolar`](crate::Bipolar), it excludes -1.0 and 1.0, and unlike [`Feedback`] it can be
+/// negative. [`new`](AllPassCoefficient::new) returns `None` outside the range and for NaN;
+/// [`clamped`](AllPassCoefficient::clamped) returns the nearest value in the range instead, and
+/// 0.0 for NaN.
 ///
-/// [`new`](Self::new) refuses a value outside the range and a non-finite one;
-/// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading `0`.
+/// # Arithmetic
 ///
-/// Not `Additive` or `Scalable`: a sum or a scale of two coefficients leaves the open range.
+/// `AllPassCoefficient` has no `+` or `*`, because the result could leave the range:
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::AllPassCoefficient;
@@ -150,18 +177,18 @@ impl Feedback {
 )]
 pub struct AllPassCoefficient(f64);
 
-/// The fraction of amplitude a recirculating path keeps per trip around its loop,
-/// `0..=1 - 2^-53`.
+/// The fraction of its amplitude that a signal keeps each time it goes around a feedback loop,
+/// from 0.0 to just below 1.0 (`1 - 2^-53`).
 ///
-/// A loop that keeps all of its amplitude never decays, so the range stops at the largest
-/// `f64` below one while still reaching it: an infinite decay time reads the top, a
-/// non-positive one the bottom. Distinct from [`Feedback`], whose `0.99` ceiling is a design
-/// margin for a delay line, not the bound of a decay.
+/// A loop that keeps all of its amplitude never fades, so the range stops at the largest `f64`
+/// below one. [`new`](PerTripDecay::new) returns `None` outside the range and for NaN;
+/// [`clamped`](PerTripDecay::clamped) returns the nearest value in the range instead, and 0.0
+/// for NaN. `PerTripDecay` is not a [`Feedback`], whose ceiling of 0.99 is a margin for a delay
+/// line.
 ///
-/// [`new`](Self::new) refuses a value outside the range and a non-finite one;
-/// [`clamped`](Self::clamped) (`Unit::from_raw`) saturates, a NaN reading `0`.
+/// # Arithmetic
 ///
-/// Not `Additive` or `Scalable`: a sum or a scale leaves the range.
+/// `PerTripDecay` has no `+` or `*`, because the result could leave the range:
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::PerTripDecay;
@@ -179,20 +206,23 @@ pub struct AllPassCoefficient(f64);
 pub struct PerTripDecay(f64);
 
 impl PerTripDecay {
-    /// The whole amplitude is gone after one trip.
+    /// A loop that keeps none of its amplitude: 0.0.
     pub const SILENT: PerTripDecay = PerTripDecay::MIN;
 
-    /// The slowest decay: the largest amplitude fraction below one.
+    /// The slowest decay: the largest fraction below one.
     pub const LONGEST: PerTripDecay = PerTripDecay::MAX;
 }
 
-/// Compressor ratio: input dB over threshold per 1 dB of output.
+/// The ratio of a compressor: for every `ratio` dB the input is above the threshold, the output
+/// rises by 1 dB.
 ///
-/// `1.0` is no compression. Below 1.0 would be an *expander*, which this
-/// type deliberately does not represent — a compressor clamps
-/// up to 1.0 rather than silently inverting its own behaviour. The ratio reaches
-/// `+inf` (a limiter over the threshold; a gate under it, as a downward expander's
-/// ratio: dB of output per dB of input past the threshold, on either side of it).
+/// 1.0 means no compression, and an infinite ratio is a limiter. A ratio below 1.0 would be an
+/// expander, so it is not allowed: [`clamped`](CompressionRatio::clamped) raises it to 1.0.
+///
+/// # Arithmetic
+///
+/// `CompressionRatio` can be compared. It has no `+` or `*`: 4:1 plus 4:1 is not 8:1, and
+/// doubling a ratio does not double the gain reduction.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -203,11 +233,10 @@ pub struct CompressionRatio(f64);
 // the mapping from ratio to gain reduction is logarithmic.
 
 impl CompressionRatio {
-    /// No compression.
+    /// The ratio 1.0, which is no compression.
     pub const UNITY: CompressionRatio = CompressionRatio(1.0);
 
-    /// Constrain to a real compression ratio, at least 1. A NaN stays NaN, where a range-checked
-    /// type's `clamped` maps it to the neutral.
+    /// Returns `v`, raised to 1.0 if it is below. A NaN is returned unchanged.
     #[inline]
     #[must_use]
     pub fn clamped(v: f64) -> CompressionRatio {
@@ -215,20 +244,18 @@ impl CompressionRatio {
     }
 }
 
-/// A sample-and-hold factor: the frames each held sample lasts, `1..=`[`MAX`](Self::MAX).
+/// The number of frames a sample-and-hold effect keeps each sample, from 1.0 to `u32::MAX`.
 ///
-/// A `1` holds nothing (every frame is its own sample) and `4` holds each
-/// sample for four frames. It is a real number so that it can be automated
-/// like any control; where it counts frames it is read **rounded to the
-/// nearest whole number, ties to even** by the hold stage, so `2.4`
-/// holds for 2 frames and `2.6` for 3. The ceiling is `u32::MAX` (the
-/// `max` literal below), the longest count of frames the hold stage converts
-/// without loss on every target: `new` refuses `+inf` and a larger factor, and
-/// `Unit::from_raw` saturates them at it. A NaN is the neutral `1`, no hold.
+/// 1.0 holds nothing, and 4.0 repeats each sample for four frames. It is a real number so that it
+/// can be automated smoothly; the effect rounds it to the nearest whole number (ties to even), so
+/// 2.4 holds for 2 frames and 2.6 for 3. [`new`](HoldFactor::new) returns `None` outside the
+/// range and for NaN; [`clamped`](HoldFactor::clamped) returns the nearest value in the range
+/// instead, and 1.0 for NaN. It is not a [`CompressionRatio`], and not a
+/// [`Samples`](crate::Samples), which is a whole number.
 ///
-/// Not a [`CompressionRatio`] despite the matching range (a unitless
-/// input:output ratio of level changes), and not a `Samples` count: a count
-/// is whole and this moves continuously.
+/// # Arithmetic
+///
+/// `HoldFactor` has no `+` or `*`: a scaled factor could fall below 1 or between whole frames.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
@@ -238,14 +265,15 @@ pub struct HoldFactor(f64);
 // NOT `Scalable`: a scaled factor falls below 1 or between whole frames, and
 // "twice the hold" is a statement about frames, made on the rounded count.
 
-/// The modulation index `beta` of frequency modulation: the peak phase deviation in
-/// radians, within `0..=f64::MAX`. It scales a carrier's modulator and an
-/// operator's self-feedback.
+/// The modulation index of frequency modulation: the largest phase deviation, in radians, that a
+/// modulator adds to its carrier.
 ///
-/// [`new`](Self::new) refuses NaN, the infinities and anything negative, and so do
-/// `TryFrom<f64>` and serde;
-/// [`clamped`](Self::clamped) saturates. A negative index is only a phase flip, so it is
-/// unwritable.
+/// It cannot be negative, because a negative index only inverts the phase.
+/// [`new`](ModulationIndex::new) returns `None` for NaN, an infinity and a negative value, and so
+/// does `TryFrom<f64>`; [`clamped`](ModulationIndex::clamped) returns the nearest value in the
+/// range instead.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{ModulationIndex, Radians};
@@ -260,15 +288,15 @@ pub struct HoldFactor(f64);
 pub struct ModulationIndex(f64);
 
 impl ModulationIndex {
-    /// The index scaled by `factor`, or `None` when the product is not an index: a
-    /// negative or NaN factor, or an overflow.
+    /// Returns the index multiplied by `factor`, or `None` if the result is not a valid index
+    /// (`factor` is negative or NaN, or the product overflows).
     #[inline]
     #[must_use]
     pub const fn scaled(self, factor: f64) -> Option<Self> {
         Self::new(self.0 * factor)
     }
 
-    /// The peak phase deviation as an angle, for the phase sum `sin(wt + beta * m)`.
+    /// Returns the index as an angle in radians.
     #[inline]
     #[must_use]
     pub fn to_radians(self) -> Radians {
@@ -276,18 +304,18 @@ impl ModulationIndex {
     }
 }
 
-/// A word length in bits, `1..=32`: the resolution a quantizer keeps. A depth of
-/// `b` bits has the step `1 / 2^(b-1)` over a signal of peak 1 (`2^b + 1` levels
-/// across `-1..=1`).
+/// The resolution of a quantizer in bits, from 1.0 to 32.0.
 ///
-/// Fractional depths are values: the step is `2^-(b-1)` for any real `b`, so
-/// `3.5` bits is a step between those of 3 and 4 bits, and a depth moves
-/// smoothly. A value outside the range, or not finite, is not a depth: [`new`](Self::new)
-/// refuses it, and [`clamped`](Self::clamped) (`Unit::from_raw`) saturates it, a NaN reading
-/// the neutral 8 bits.
+/// A depth of `b` bits has steps of `1 / 2^(b-1)` for a signal that peaks at 1.0. A depth need
+/// not be a whole number: 3.5 bits gives steps between those of 3 and 4 bits.
+/// [`new`](BitDepth::new) returns `None` outside the range and for NaN;
+/// [`clamped`](BitDepth::clamped) returns the nearest value in the range instead, and 8.0 for
+/// NaN. It is not an [`Amplitude`] or a [`Drive`]: it is a resolution, not a factor on a signal.
 ///
-/// Not an [`Amplitude`] or a [`Drive`]: it is a resolution, a count of bits and
-/// not a factor on a signal.
+/// # Arithmetic
+///
+/// `BitDepth` has no `+` or `*`: the bits of a quantizer are chosen, not accumulated, and twice
+/// the bits is not twice anything audible.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[cfg_attr(feature = "serde", unit(Serde))]
