@@ -1,25 +1,20 @@
-//! [`PitchClassSet`]: a set of the twelve pitch classes.
-
 use crate::PitchClass;
 use core::fmt;
 use core::iter::FusedIterator;
 use core::ops::{BitAnd, BitOr, Not};
 use tutti_units::Unit;
 
-/// A set of the twelve pitch classes, held as twelve bits.
+/// A set of pitch classes, held as twelve bits.
 ///
-/// Bit `n` is the pitch class `n` semitones above the reference the set is read
-/// from. A set is **absolute** when the reference is C (bit 0 is
-/// [`PitchClass::C`], as in [`PitchClass::semitones_above_c`]) and **relative**
-/// when the reference is the root of a [`Chord`](crate::Chord) or the tonic of a
-/// [`Scale`](crate::Scale), whose bit 0 is that root. [`above`](Self::above)
-/// places a relative set over a root and [`relative_to`](Self::relative_to)
-/// takes it back, so one type holds both readings.
+/// The bits are numbered from a reference note: bit 0 is the reference, bit 1 a semitone above
+/// it, and so on. With C as the reference the set is *absolute*, and bit `n` is the class `n`
+/// semitones above C ([`PitchClass::semitones_above_c`]). With a chord's root or a scale's
+/// tonic as the reference the set is *relative*, as in [`Chord`](crate::Chord) and
+/// [`Scale`](crate::Scale). [`above`](Self::above) and [`relative_to`](Self::relative_to)
+/// convert between the two.
 ///
-/// The raw is the twelve bits themselves: [`new`](Self::new) refuses a raw
-/// with a bit past the twelfth, [`masked`](Self::masked) keeps the low twelve
-/// bits of a raw a wire has just framed, and serde reads the raw back through
-/// `new`. A set has no order, so it is not `Ord`.
+/// [`new`](Self::new) takes the 12 bits as a `u16` and returns `None` if a higher bit is set;
+/// [`masked`](Self::masked) drops the higher bits instead.
 ///
 /// # Examples
 ///
@@ -48,29 +43,39 @@ use tutti_units::Unit;
 pub struct PitchClassSet(u16);
 
 impl PitchClassSet {
-    /// The empty set.
+    /// The empty set, with no pitch class in it.
     pub const EMPTY: Self = Self(0);
 
-    /// The bit of `class`.
+    /// The bit that stands for `class`.
     const fn bit(class: PitchClass) -> u16 {
         1 << class.semitones_above_c()
     }
 
     /// Returns whether `class` is in the set.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{PitchClass, PitchClassSet};
+    ///
+    /// let set: PitchClassSet = [PitchClass::C, PitchClass::E].into_iter().collect();
+    /// assert!(set.contains(PitchClass::E));
+    /// assert!(!set.contains(PitchClass::D));
+    /// ```
     #[inline]
     #[must_use]
     pub const fn contains(self, class: PitchClass) -> bool {
         self.0 & Self::bit(class) != 0
     }
 
-    /// Adds `class`, returning whether it was absent.
+    /// Adds `class` to the set. Returns whether it was not in the set before.
     pub fn insert(&mut self, class: PitchClass) -> bool {
         let absent = !self.contains(class);
         self.0 |= Self::bit(class);
         absent
     }
 
-    /// Removes `class`, returning whether it was present.
+    /// Removes `class` from the set. Returns whether it was in the set.
     pub fn remove(&mut self, class: PitchClass) -> bool {
         let present = self.contains(class);
         self.0 &= !Self::bit(class);
@@ -97,21 +102,21 @@ impl PitchClassSet {
         PitchClassSetIter(self.0)
     }
 
-    /// Returns this set, read as relative to a root, placed above `root`: every
-    /// class moves up by the root's semitones above C, wrapping at the octave.
+    /// Returns this set, taken as relative to a root, as an absolute set above `root`: every
+    /// class moves up by the root's semitones above C, wrapping around at the octave.
     #[must_use]
     pub const fn above(self, root: PitchClass) -> Self {
         Self::masked(self.rotated(root.semitones_above_c()))
     }
 
-    /// Returns this set, read as absolute, relative to `root`: the inverse of
+    /// Returns this absolute set as offsets from `root`: the inverse of
     /// [`above`](Self::above), so `set.above(root).relative_to(root) == set`.
     #[must_use]
     pub const fn relative_to(self, root: PitchClass) -> Self {
         Self::masked(self.rotated((12 - root.semitones_above_c()) % 12))
     }
 
-    /// The twelve bits rotated left by `by` places, `by` in `0..12`.
+    /// The twelve bits rotated left by `by` places, `by` from 0 to 11.
     const fn rotated(self, by: u8) -> u16 {
         let wide = (self.0 as u32) << by;
         // The twelve bits that wrapped round the top land at the bottom.

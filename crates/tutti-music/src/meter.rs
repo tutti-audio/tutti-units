@@ -1,51 +1,29 @@
-//! Musical meter: the [`TimeSignature`] value and the [`MeterMap`] of changes.
-//!
-//! Where [`Beat`] answers "where am I in beats", meter answers "what does
-//! that mean musically" — which bar, which beat within it, and whether that beat
-//! is the downbeat. That mapping is pure integer/float math with no audio
-//! dependency, so it lives here as a layer *over* a playhead rather than as
-//! state inside one.
-//!
-//! ```
-//! use tutti_music::BarNumber;
-//! use tutti_music::{BeatsPerBar, MeterChange, MeterMap, TimeSignature};
-//! use tutti_units::{Beat, BeatDuration};
-//!
-//! // 4/4 for two bars, then 7/8.
-//! let map = MeterMap::new([
-//!     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
-//!     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
-//! ])
-//! .unwrap();
-//!
-//! let pos = map.bar_at(Beat::new(9.0));
-//! assert_eq!(pos.bar, BarNumber::new(3));
-//! assert_eq!(pos.beat_in_bar, BeatsPerBar::new(3).unwrap()); // third eighth note of the bar
-//! assert_eq!(map.signature_at(Beat::new(9.0)).bar_length(), BeatDuration::new(3.5));
-//! assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
-//! ```
-//!
-//! # Value and map
-//!
-//! [`TimeSignature`] is the value a document stores and a UI edits, and answers
-//! the bar queries for one signature over the whole piece (bar 1 at beat 0).
-//! A [`MeterMap`] answers the same queries across changes, taking the position
-//! as an argument and binary-searching on it.
-//!
-//! # Quarter notes are the unit of position
-//!
-//! [`Beat`] is always a quarter note. A time signature
-//! describes how those quarter notes group into bars and what the *notated* beat
-//! is: in 7/8 a bar is 3.5 quarter notes long and the notated beat is an eighth
-//! (0.5 quarter notes). Keeping position in quarters and asking the meter for the
-//! grouping is what lets tempo and meter stay orthogonal.
-
 use crate::{BarCount, BarNumber, BeatsPerBar, NoteValue};
 use alloc::vec;
 use alloc::vec::Vec;
 use tutti_units::{Beat, BeatDuration};
 
-/// A musical time signature, e.g. 4/4 or 7/8.
+/// A time signature such as 4/4 or 7/8: how many beats are in a bar and which note value is one
+/// beat.
+///
+/// Positions in this crate are measured in quarter notes ([`Beat`]), whatever the signature.
+/// The signature says how those quarter notes group into bars and what the *notated* beat is:
+/// in 7/8 a bar is 3.5 quarter notes long and one notated beat is an eighth, 0.5 quarter notes.
+/// Keeping positions in quarter notes is what keeps tempo and meter independent of each other.
+///
+/// A `TimeSignature` answers the bar questions for one signature over the whole piece, with
+/// bar 1 at beat 0. A [`MeterMap`] answers the same questions across changes of signature.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_music::{BarNumber, TimeSignature};
+/// use tutti_units::{Beat, BeatDuration};
+///
+/// let sig = TimeSignature::from_numbers(7, 8).unwrap();
+/// assert_eq!(sig.bar_length(), BeatDuration::new(3.5));
+/// assert_eq!(sig.bar_at(Beat::new(4.0)).bar, BarNumber::new(2));
+/// ```
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TimeSignature {
@@ -54,10 +32,18 @@ pub struct TimeSignature {
 }
 
 impl TimeSignature {
-    /// Creates a signature from raw numbers, if both are legal.
+    /// Creates a signature from its top and bottom numbers, or returns `None` if either is
+    /// illegal: `beats_per_bar` must be from 1 to 64 and `note_value` a power of two from 1
+    /// to 64.
     ///
-    /// The one constructor: for the document/ABI edges, where the numbers arrive
-    /// untyped, and for a literal (`from_numbers(7, 8).unwrap()`).
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::TimeSignature;
+    ///
+    /// assert!(TimeSignature::from_numbers(7, 8).is_some());
+    /// assert!(TimeSignature::from_numbers(4, 5).is_none());
+    /// ```
     #[inline]
     #[must_use]
     pub const fn from_numbers(beats_per_bar: u32, note_value: u32) -> Option<Self> {
@@ -70,25 +56,32 @@ impl TimeSignature {
         }
     }
 
-    /// Returns the numerator. **Not** a bar length — see
-    /// [`bar_length`](Self::bar_length).
+    /// Returns the top number: how many notated beats are in a bar. This is not the bar's
+    /// length in quarter notes; see [`bar_length`](Self::bar_length).
     #[inline]
     #[must_use]
     pub const fn beats_per_bar(self) -> BeatsPerBar {
         self.beats_per_bar
     }
 
-    /// Returns the denominator: which note value gets one notated beat.
+    /// Returns the bottom number: the note value that is one notated beat.
     #[inline]
     #[must_use]
     pub const fn note_value(self) -> NoteValue {
         self.note_value
     }
 
-    /// Returns one bar's length in quarter-note beats. 7/8 is 3.5, **not** 7.
+    /// Returns one bar's length in quarter-note beats. 7/8 is 3.5, not 7.
     ///
-    /// This is the conversion every bar-math site needs, and treating the
-    /// numerator as the bar length is the bug this type exists to prevent.
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::TimeSignature;
+    /// use tutti_units::BeatDuration;
+    ///
+    /// let sig = TimeSignature::from_numbers(7, 8).unwrap();
+    /// assert_eq!(sig.bar_length(), BeatDuration::new(3.5));
+    /// ```
     #[inline]
     #[must_use]
     pub fn bar_length(self) -> BeatDuration {
@@ -97,10 +90,18 @@ impl TimeSignature {
         )
     }
 
-    /// Returns one *notated* beat's length in quarter-note beats — 0.5 in 7/8.
+    /// Returns one notated beat's length in quarter-note beats: 0.5 in 7/8. A metronome clicks
+    /// at this interval.
     ///
-    /// What the metronome clicks and what the ruler subdivides, as distinct from
-    /// [`bar_length`](Self::bar_length), which is what bars are counted in.
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::TimeSignature;
+    /// use tutti_units::BeatDuration;
+    ///
+    /// let sig = TimeSignature::from_numbers(7, 8).unwrap();
+    /// assert_eq!(sig.beat_length(), BeatDuration::new(0.5));
+    /// ```
     #[inline]
     #[must_use]
     pub fn beat_length(self) -> BeatDuration {
@@ -114,46 +115,56 @@ impl core::fmt::Display for TimeSignature {
     }
 }
 
-/// Where a beat position falls in musical bar/beat terms.
+/// Where a position in beats falls in bars: the bar, the beat within it and how far past that
+/// beat.
 ///
-/// The answer to one query with the arithmetic already done, so no consumer
-/// re-derives it.
+/// [`TimeSignature::bar_at`] and [`MeterMap::bar_at`] return it.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BarPosition {
-    /// Which bar, 1-based.
+    /// The bar, counted from 1.
     pub bar: BarNumber,
-    /// Which notated beat within the bar, 1-based — `1..=signature.beats_per_bar()`.
+    /// The notated beat within the bar, counted from 1, up to `signature.beats_per_bar()`.
     pub beat_in_bar: BeatsPerBar,
-    /// Beat position of this bar's downbeat.
+    /// The position of this bar's first beat.
     pub bar_start: Beat,
-    /// How far past the current notated beat's onset, in quarter notes.
+    /// How far this position is past the start of the current notated beat, in quarter notes.
     ///
-    /// Scale by [`TimeSignature::beat_length`] to get a 0..1 fraction of the
-    /// notated beat — which is what a tick display or a MIDI PPQN figure wants.
+    /// Divide by [`beat_length`](Self::beat_length) for the fraction of the beat, from 0 up to
+    /// but not including 1.
     pub fraction: BeatDuration,
     /// The signature in force here.
     pub signature: TimeSignature,
 }
 
 impl BarPosition {
-    /// Returns whether this position sits on a bar's downbeat (within a
-    /// thousandth of a quarter note).
+    /// Returns whether this position is on a bar's first beat, within a thousandth of a quarter
+    /// note.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::TimeSignature;
+    /// use tutti_units::Beat;
+    ///
+    /// let sig = TimeSignature::from_numbers(4, 4).unwrap();
+    /// assert!(sig.bar_at(Beat::new(8.0)).is_downbeat());
+    /// assert!(!sig.bar_at(Beat::new(9.0)).is_downbeat());
+    /// ```
     #[inline]
     #[must_use]
     pub fn is_downbeat(&self) -> bool {
         self.beat_in_bar.get() == 1 && self.fraction.get().abs() < DOWNBEAT_EPSILON
     }
 
-    /// The beat position of the onset of the notated beat this position
-    /// is in.
+    /// Returns the position where the notated beat this position is in starts.
     #[inline]
     #[must_use]
     pub fn beat_onset(&self) -> Beat {
         self.bar_start + self.signature.beat_length() * (self.beat_in_bar.get() - 1) as f64
     }
 
-    /// The length of a notated beat under the signature in force here, in
-    /// quarter notes.
+    /// Returns the length of a notated beat under the signature in force here, in quarter
+    /// notes.
     #[inline]
     #[must_use]
     pub fn beat_length(&self) -> BeatDuration {
@@ -274,11 +285,23 @@ fn bar_position_within(
 /// A constant meter: this signature over the whole piece, with bar 1
 /// starting at beat 0.
 impl TimeSignature {
-    /// Returns where `beat` falls in bar/beat terms.
+    /// Returns the bar and beat that `beat` falls in, with bar 1 starting at beat 0.
     ///
-    /// Total over every beat: a NaN beat reads as beat 0, and a beat whose bar leaves the `i64`
-    /// range (an infinite one included) saturates at the last bar on its side, `bar_start`
-    /// that bar's start.
+    /// Every beat has an answer: a NaN beat reads as beat 0, and a beat whose bar number is
+    /// beyond the `i64` range (an infinite one included) gives the last bar on its side, with
+    /// `bar_start` that bar's start. A negative beat (a pre-roll) is in bar 0 or below.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{BarNumber, BeatsPerBar, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// let sig = TimeSignature::from_numbers(4, 4).unwrap();
+    /// let pos = sig.bar_at(Beat::new(9.0));
+    /// assert_eq!(pos.bar, BarNumber::new(3));
+    /// assert_eq!(pos.beat_in_bar, BeatsPerBar::new(2).unwrap());
+    /// ```
     #[inline]
     #[must_use]
     pub fn bar_at(&self, beat: Beat) -> BarPosition {
@@ -290,8 +313,17 @@ impl TimeSignature {
         bar_position_within(beat, Beat::ZERO, BarNumber::FIRST, *self, None)
     }
 
-    /// Returns the beat position of a bar's downbeat: the inverse of
-    /// [`bar_at`](Self::bar_at).
+    /// Returns the position of a bar's first beat: the inverse of [`bar_at`](Self::bar_at).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{BarNumber, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// let sig = TimeSignature::from_numbers(7, 8).unwrap();
+    /// assert_eq!(sig.bar_start(BarNumber::new(3)), Beat::new(7.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn bar_start(&self, bar: BarNumber) -> Beat {
@@ -299,22 +331,21 @@ impl TimeSignature {
     }
 }
 
-/// A change of meter at a beat.
+/// A change of time signature: from `beat` on, `signature` applies.
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MeterChange {
-    /// Where the new signature takes effect. Always a bar line — see
+    /// The position at which the new signature takes effect. It starts a bar; see
     /// [`MeterMap`].
     pub beat: Beat,
-    /// The signature in force from `beat` until the next change, or forever.
+    /// The signature that applies from `beat` until the next change, or for good.
     pub signature: TimeSignature,
 }
 
 impl MeterChange {
-    /// Pairs a signature with the bar line it takes effect on.
+    /// Pairs a signature with the position at which it takes effect.
     ///
-    /// The beat is checked when the change goes into a [`MeterMap::new`], not
-    /// here.
+    /// The beat is checked when the change goes into [`MeterMap::new`], not here.
     #[inline]
     #[must_use]
     pub const fn new(beat: Beat, signature: TimeSignature) -> Self {
@@ -322,7 +353,7 @@ impl MeterChange {
     }
 }
 
-/// Why a list of changes is not a [`MeterMap`]: the first invariant it breaks.
+/// Why [`MeterMap::new`] refused a list of changes: the first fault found in it.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum TryFromMeterMapError {
     /// A change's beat is NaN or infinite.
@@ -367,69 +398,61 @@ fn display_first(first: Option<Beat>) -> alloc::string::String {
     }
 }
 
-/// The meter changes of a piece, keyed by beat.
+/// The time signature changes of a piece, in beat order.
 ///
-/// # Invariants
-///
-/// [`new`](Self::new) refuses a list that breaks any of these, so every lookup is a plain binary
-/// search with no empty case and no "before the first change" case:
-///
-/// - Every beat is finite.
-/// - `changes` is sorted by beat and has no two entries at the same beat.
-/// - The first entry is at beat 0, so every position — including
-///   negative pre-roll — has a signature in force.
-/// - `starts[i]` is the [`BarNumber`] of `changes[i]`'s downbeat.
+/// A map always has a change at beat 0, so every beat (a negative pre-roll included) has a
+/// signature. Changes are at distinct finite beats, in increasing order; [`MeterMap::new`]
+/// refuses a list that is not. Use it where a [`TimeSignature`] is not enough because the
+/// signature changes during the piece.
 ///
 /// # A change always begins a bar
 ///
-/// If a change's beat falls mid-bar, the bar before it is simply short. Every
-/// major sequencer does this, and it is what keeps `starts` exact: no fractional bar
-/// accumulates across segments, so bar numbering stays integral no matter how
-/// many changes precede a position.
+/// If a change's beat falls mid-bar, the bar before it is short. Bar numbering therefore stays
+/// whole however many changes precede a position: no fractional bar accumulates.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_music::{BarNumber, BeatsPerBar, MeterChange, MeterMap, TimeSignature};
+/// use tutti_units::{Beat, BeatDuration};
+///
+/// // 4/4 for two bars, then 7/8.
+/// let map = MeterMap::new([
+///     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
+///     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
+/// ])
+/// .unwrap();
+///
+/// let pos = map.bar_at(Beat::new(9.0));
+/// assert_eq!(pos.bar, BarNumber::new(3));
+/// assert_eq!(pos.beat_in_bar, BeatsPerBar::new(3).unwrap()); // third eighth note of the bar
+/// assert_eq!(map.signature_at(Beat::new(9.0)).bar_length(), BeatDuration::new(3.5));
+/// assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeterMap {
     changes: Vec<MeterChange>,
     starts: Vec<BarNumber>,
 }
 
-/// Serialize as the change list alone, and rebuild through [`MeterMap::new`].
-///
-/// # Why `Serialize` is hand-written too
-///
-/// [`BeatsPerBar`]/[`NoteValue`] keep a derived `Serialize`, because writing out
-/// an already-valid value needs no checking. `MeterMap` cannot: `starts` is a
-/// *derived cache*, and a derived `Serialize` would put it on the wire.
-///
-/// Emitting it would make the format carry two fields that can contradict each
-/// other, and [`bar_at`](MeterMap::bar_at) / [`bar_start`](MeterMap::bar_start)
-/// read `starts`, not `changes` — so a hand-edited or version-skewed file could
-/// return bar numbers derived from a meter the file does not describe. Leaving it
-/// off makes that unrepresentable rather than merely validated. It also keeps a
-/// application's `save → load → save` byte-identical: the round trip re-derives `starts`,
-/// so a persisted cache that ever drifted would surface as a mystery
-/// fixed-point failure instead of the corruption it is.
-///
-/// # Why `Deserialize` routes through `new`
-///
-/// `Deserialize` routes through `new()` for the reason the whole module already
-/// gives for [`TimeSignature`]: deserialization is the untrusted edge the
-/// validation exists for, so it is the last place that should bypass it. Every
-/// invariant in [`MeterMap`]'s docs is therefore inherited for free: a document that is
-/// unsorted, repeats a beat, has no change at beat 0 or holds a non-finite beat fails to
-/// load with the [`TryFromMeterMapError`]'s text, where a NaN beat would otherwise make the
-/// sort non-transitive and break `PartialEq` reflexivity.
+// A map is written as its change list alone and read back through `MeterMap::new`, so a list
+// that is unsorted, repeats a beat, has no change at beat 0 or holds a non-finite beat fails to
+// read with the text of the `TryFromMeterMapError`. The bar numbers are worked out again on
+// reading, so a file cannot contradict itself.
 #[cfg(feature = "serde")]
 mod meter_map_serde {
     use super::{MeterChange, MeterMap};
     use alloc::vec::Vec;
     use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
+    #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
     impl Serialize for MeterMap {
         fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
             self.changes.serialize(s)
         }
     }
 
+    #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
     impl<'de> Deserialize<'de> for MeterMap {
         fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
             Self::new(Vec::<MeterChange>::deserialize(d)?).map_err(D::Error::custom)
@@ -438,10 +461,11 @@ mod meter_map_serde {
 }
 
 impl MeterMap {
-    /// Creates a map from the changes given in beat order, or says which invariant
-    /// above the list breaks. Nothing is repaired: a list that is unsorted, repeats a beat,
-    /// holds a non-finite beat or has no change at beat 0 is refused, so the caller decides
-    /// what such a list means.
+    /// Creates a map from `changes`, which must be in increasing beat order, at finite beats,
+    /// the first at beat 0. A list that is unsorted, repeats a beat, holds a non-finite beat or
+    /// has no change at beat 0 is refused, not repaired.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use tutti_music::{MeterChange, MeterMap, TimeSignature, TryFromMeterMapError};
@@ -458,7 +482,7 @@ impl MeterMap {
     /// # Errors
     ///
     /// A [`TryFromMeterMapError`] for the first fault found: a non-finite beat is reported
-    /// before an ordering fault, and the origin is checked last.
+    /// before an ordering fault, and a missing change at beat 0 is reported last.
     pub fn new(
         changes: impl IntoIterator<Item = MeterChange>,
     ) -> Result<Self, TryFromMeterMapError> {
@@ -498,17 +522,12 @@ impl MeterMap {
         Ok(Self { changes, starts })
     }
 
-    /// The bar number each change's downbeat falls on.
+    /// The bar number each change starts on.
     ///
-    /// Walked once here rather than per query.
-    ///
-    /// **Rounds up, with a floor of one bar.** A change always begins a bar, so a
-    /// segment that does not divide evenly ends in a short bar — and that short
-    /// bar still counts. Flooring (or rounding) would let a segment shorter than
-    /// a bar contribute zero, so the next change would reuse the same bar number
-    /// and bar N would have two different downbeats. The epsilon absorbs float
-    /// error on a segment that *is* an exact multiple, which must not be rounded
-    /// up to one bar too many.
+    /// A change always begins a bar, so a stretch that does not divide evenly ends in a short
+    /// bar, and that bar still counts: the count rounds up, with at least one bar per stretch,
+    /// so no two changes share a bar number. The epsilon absorbs float error on a stretch that
+    /// is an exact multiple of its bar length, which must not be rounded up to one bar too many.
     fn bar_starts(changes: &[MeterChange]) -> Vec<BarNumber> {
         let mut starts = Vec::with_capacity(changes.len());
         let mut bar = BarNumber::FIRST;
@@ -553,8 +572,24 @@ impl MeterMap {
         }
     }
 
-    /// The first bar line at or after `beat` (a downbeat, within the bar
-    /// arithmetic's tolerance, is its own bar line).
+    /// Returns the first bar line at or after `beat`; a beat within a thousandth of a quarter
+    /// note of a bar line counts as on it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{MeterChange, MeterMap, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// // 4/4 for two bars, then 7/8.
+    /// let map = MeterMap::new([
+    ///     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
+    ///     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
+    /// ])
+    /// .unwrap();
+    /// assert_eq!(map.next_bar_line(Beat::new(9.0)), Beat::new(11.5));
+    /// assert_eq!(map.next_bar_line(Beat::new(8.0)), Beat::new(8.0));
+    /// ```
     #[must_use]
     pub fn next_bar_line(&self, beat: Beat) -> Beat {
         let position = self.bar_at(beat);
@@ -565,10 +600,23 @@ impl MeterMap {
         }
     }
 
-    /// This map with `signature` from the bar line `at`: the meter before `at`
-    /// as it stands, then the change, and nothing after. `Ok(None)` when that
-    /// changes nothing (`signature` is already in force at `at` and no change
-    /// follows).
+    /// Returns a copy of this map in which `signature` applies from `at` on, replacing every
+    /// change from `at` onwards. Returns `Ok(None)` if the result would equal this map
+    /// (`signature` is already in force at `at` and no change follows).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{MeterMap, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// let map = MeterMap::default(); // 4/4
+    /// let three_four = TimeSignature::from_numbers(3, 4).unwrap();
+    /// let changed = map.with_change_at(Beat::new(8.0), three_four).unwrap().unwrap();
+    /// assert_eq!(changed.signature_at(Beat::new(9.0)), three_four);
+    /// // 4/4 is already in force at beat 8: nothing changes.
+    /// assert_eq!(map.with_change_at(Beat::new(8.0), TimeSignature::default()), Ok(None));
+    /// ```
     ///
     /// # Errors
     ///
@@ -586,8 +634,23 @@ impl MeterMap {
         Self::new(kept.chain([MeterChange::new(at, signature)])).map(Some)
     }
 
-    /// Returns the beat of the first change after `beat`, or `None` when the
-    /// signature in force at `beat` stays for good.
+    /// Returns the beat of the first change after `beat`, or `None` if the signature in force
+    /// at `beat` stays for good.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{MeterChange, MeterMap, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// let map = MeterMap::new([
+    ///     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
+    ///     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
+    /// ])
+    /// .unwrap();
+    /// assert_eq!(map.change_after(Beat::ZERO), Some(Beat::new(8.0)));
+    /// assert_eq!(map.change_after(Beat::new(8.0)), None);
+    /// ```
     #[inline]
     #[must_use]
     pub fn change_after(&self, beat: Beat) -> Option<Beat> {
@@ -596,17 +659,17 @@ impl MeterMap {
             .map(|c| c.beat)
     }
 
-    /// Returns the changes in force, in beat order. Never empty.
+    /// Returns the changes, in beat order. There is always at least one.
     #[inline]
     pub fn changes(&self) -> &[MeterChange] {
         &self.changes
     }
 
-    /// Returns the bar number each change begins on, parallel to
+    /// Returns the bar number each change starts on, in the same order as
     /// [`changes`](Self::changes).
     ///
-    /// A short bar before a mid-bar change still counts, so no two changes
-    /// share a bar number.
+    /// A short bar before a change that falls mid-bar still counts, so no two changes share a
+    /// bar number.
     #[inline]
     pub fn bar_numbers(&self) -> &[BarNumber] {
         &self.starts
@@ -614,7 +677,7 @@ impl MeterMap {
 }
 
 impl Default for MeterMap {
-    /// Constant 4/4 — one change at beat 0.
+    /// A map with one change: 4/4 from beat 0.
     fn default() -> Self {
         Self {
             changes: vec![MeterChange::new(Beat::ZERO, TimeSignature::default())],
@@ -624,18 +687,43 @@ impl Default for MeterMap {
 }
 
 impl MeterMap {
-    /// Returns the signature in force at `beat`.
+    /// Returns the signature in force at `beat`; before beat 0 it is the first change's.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{MeterChange, MeterMap, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
+    /// let map = MeterMap::new([
+    ///     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
+    ///     MeterChange::new(Beat::new(8.0), seven_eight),
+    /// ])
+    /// .unwrap();
+    /// assert_eq!(map.signature_at(Beat::new(8.0)), seven_eight);
+    /// ```
     #[inline]
     #[must_use]
     pub fn signature_at(&self, beat: Beat) -> TimeSignature {
         self.changes[self.segment_at(beat)].signature
     }
 
-    /// Returns where `beat` falls in bar/beat terms.
+    /// Returns the bar and beat that `beat` falls in, across the map's changes.
     ///
-    /// Total over every beat: a NaN beat reads as the first change's beat, and a beat whose bar
-    /// leaves the `i64` range (an infinite one included) saturates at the last bar on its side,
+    /// Every beat has an answer: a NaN beat reads as beat 0, and a beat whose bar number is
+    /// beyond the `i64` range (an infinite one included) gives the last bar on its side, with
     /// `bar_start` that bar's start.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{BarNumber, MeterMap};
+    /// use tutti_units::Beat;
+    ///
+    /// let map = MeterMap::default(); // 4/4
+    /// assert_eq!(map.bar_at(Beat::new(5.0)).bar, BarNumber::new(2));
+    /// ```
     #[must_use]
     pub fn bar_at(&self, beat: Beat) -> BarPosition {
         let beat = if beat.get().is_nan() {
@@ -658,9 +746,21 @@ impl MeterMap {
         )
     }
 
-    /// Returns the beat position of a bar's downbeat: the inverse of
-    /// [`bar_at`](Self::bar_at), for a ruler that iterates bar numbers and asks
-    /// where each one goes.
+    /// Returns the position of a bar's first beat: the inverse of [`bar_at`](Self::bar_at).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{BarNumber, MeterChange, MeterMap, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// let map = MeterMap::new([
+    ///     MeterChange::new(Beat::ZERO, TimeSignature::from_numbers(4, 4).unwrap()),
+    ///     MeterChange::new(Beat::new(8.0), TimeSignature::from_numbers(7, 8).unwrap()),
+    /// ])
+    /// .unwrap();
+    /// assert_eq!(map.bar_start(BarNumber::new(4)), Beat::new(11.5));
+    /// ```
     #[must_use]
     pub fn bar_start(&self, bar: BarNumber) -> Beat {
         let i = self.segment_of_bar(bar);
