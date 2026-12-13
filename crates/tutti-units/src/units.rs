@@ -1,44 +1,72 @@
-//! The unit traits: `Unit`, a newtype over an `f64` a cell or a table can be generic over, and
-//! `Quantity`, a value readable as an `f64`.
+//! The traits `Unit` and `Quantity`.
 
-/// Marker trait implemented by every unit newtype over an `f64`.
+/// A type that wraps one `f64` and can be created from an `f64`, such as [`Hz`](crate::Hz) or
+/// [`Db`](crate::Db).
 ///
-/// Counts and positions over an integer are not units; they are never a [`Quantity`].
+/// Implement it with `#[derive(Unit)]`. `Unit` lets generic code, for example a parameter store,
+/// hold any such type. Integer types such as [`Samples`](crate::Samples) do not implement it.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Hz, Unit};
+///
+/// fn double<U: Unit>(u: U) -> U {
+///     U::from_raw(u.get() * 2.0)
+/// }
+///
+/// assert_eq!(double(Hz::new(220.0)), Hz::new(440.0));
+/// ```
 pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
-    /// Wraps a raw number, asserting it is already in this unit's denomination.
+    /// Creates a value from an `f64` that is already in this unit.
     ///
-    /// No conversion, and for a plain unit no validation either: a caller passing seconds
-    /// to `Hz::from_raw` gets a wrong-but-well-typed value, and a NaN or an infinity is
-    /// wrapped as it is. A range-checked unit with a declared neutral saturates instead, so
-    /// every raw gives a value in its range: a raw outside the range reads the nearer end,
-    /// an infinity the end on its side and a NaN the neutral (`Pan::from_raw(f64::NAN)` is
-    /// centre, `Pan::from_raw(9.0)` is hard right). Use that type's `new` to refuse such a
-    /// raw instead. Prefer a named converter where one exists.
+    /// For most types the number is kept as it is, even NaN. A type that holds a range limits
+    /// it instead: a value outside the range becomes the nearest end, and NaN becomes the
+    /// type's neutral value (`Pan::from_raw(f64::NAN)` is 0.0, centre, and `Pan::from_raw(9.0)`
+    /// is 1.0, hard right). Use `new` on such a type to get `None` for an out-of-range value,
+    /// and a conversion method such as [`Db::from_amplitude`](crate::Db::from_amplitude) to
+    /// convert between units.
     fn from_raw(v: f64) -> Self;
 
-    /// Whether the unit is a position on a circle (a bearing): a value past one end of its
-    /// canonical range is the same value wrapped to the other, so a move between two of them
-    /// takes the shorter way round. False unless the type lists the `Circular` ability.
+    /// `true` if values of this type are angles on a circle, so that a value past one end of the
+    /// range is the same as one near the other end (359 degrees is next to 0 degrees) and a
+    /// move between two of them takes the shorter way round.
+    ///
+    /// It is `false` unless the type lists the `Circular` ability, as
+    /// [`Azimuth`](crate::Azimuth) does.
     const CIRCULAR: bool = false;
 
-    /// The value for a raw number a caller wrote, or `None` when the unit refuses it: a
-    /// range-checked unit by its own `new`, every other unit by being finite.
+    /// Creates a value from `v`, or returns `None` if the type does not accept `v`.
     ///
-    /// [`from_raw`](Self::from_raw) is the reading of a number already held (it saturates and
-    /// wraps a NaN or an infinity in); this is the judgement of a write.
+    /// A type that holds a range refuses a value outside it, and every other type refuses NaN
+    /// and infinity. Use it for a number that comes from a user; use
+    /// [`from_raw`](Self::from_raw) for one you trust.
     #[must_use]
     fn from_raw_checked(v: f64) -> Option<Self> {
         v.is_finite().then(|| Self::from_raw(v))
     }
 }
 
-/// A value read as an `f64`: what crosses into data with
-/// [`Real::from_unit`](crate::Real::from_unit). Every [`Unit`] is one, and so is a range-checked
-/// type over `f64`. Counts and positions (integer raws) are not.
+/// A type that can give its value as an `f64`: every [`Unit`], and every type that holds a range
+/// of `f64`s, such as [`SampleRate`](crate::SampleRate).
 ///
-/// A concrete type's inherent `get` is the same function; this method is for generic code.
+/// Integer types such as [`Samples`](crate::Samples) do not implement it. Each type also has an
+/// inherent `get` with the same result; use `Quantity::get` in generic code. A `Quantity` can be
+/// converted to `f32` or `f64` data with [`Real::from_unit`](crate::Real::from_unit).
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Quantity, Seconds};
+///
+/// fn as_f64(q: impl Quantity) -> f64 {
+///     q.get()
+/// }
+///
+/// assert_eq!(as_f64(Seconds::new(0.5)), 0.5);
+/// ```
 pub trait Quantity: Copy {
-    /// The value as an `f64`.
+    /// Returns the value as an `f64`.
     fn get(self) -> f64;
 }
 

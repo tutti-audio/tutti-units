@@ -1,86 +1,97 @@
-//! Numbers with units for audio code: hertz, decibels, seconds, beats, tempo and sample
-//! counts, each its own type.
+//! Types for audio quantities such as hertz, decibels, seconds, beats and numbers of frames, so
+//! that a frequency cannot be passed where a duration is expected, and decibels cannot be
+//! multiplied as if they were a linear amplitude.
+//!
+//! # Examples
+//!
+//! A level in decibels converts to a linear amplitude with a named method, and gain stages in
+//! series add in decibels:
 //!
 //! ```rust
-//! use tutti_units::{Db, Hz, SampleRate, Samples, Seconds};
+//! use tutti_units::Db;
 //!
-//! // A decibel gain converts to a linear amplitude by a named method, and stages add in dB.
 //! let trim = Db::new(-6.0);
 //! assert!((trim.to_amplitude().get() - 0.501_187).abs() < 1e-5);
 //! assert_eq!(trim + trim, Db::new(-12.0));
+//! ```
 //!
-//! // Seconds convert to frames with the rounding in the name.
+//! A time in seconds converts to a number of frames with the rounding in the name:
+//!
+//! ```rust
+//! use tutti_units::{SampleRate, Samples, Seconds};
+//!
 //! let block = Seconds::new(0.010_51); // 504.48 frames at 48 kHz
 //! assert_eq!(block.to_samples_ceil(SampleRate::HZ_48000), Samples::new(505));
+//! ```
 //!
-//! // A checked quantity refuses what it cannot hold instead of clamping.
+//! A [`SampleRate`] cannot be zero or negative: `new` returns `None`. A frequency is not a
+//! duration, so `Hz::new(440.0) + Seconds::new(1.0)` does not compile; [`Hz::period`] converts
+//! one to the other.
+//!
+//! ```rust
+//! use tutti_units::{Hz, SampleRate, Seconds};
+//!
 //! assert_eq!(SampleRate::new(0.0), None);
-//! // A frequency is not a duration: `Hz::new(440.0) + Seconds::new(1.0)` does not compile.
 //! assert_eq!(Hz::new(440.0).period().map(Seconds::get), Some(1.0 / 440.0));
 //! ```
 //!
-//! ## What this is
+//! # What is in the crate
 //!
-//! The measurement vocabulary an audio program shares rather than duplicating: the [`Unit`]
-//! trait, the quantities themselves ([`Hz`], [`Seconds`], [`Db`], [`Beat`], [`Bpm`],
-//! [`SampleRate`], ...), the integer frame count [`Samples`] and its partners [`Frame`] and
-//! [`At`], the [`Latency`] and [`Tail`] a processor reports, the counts of things
-//! ([`Blocks`], [`Calls`], [`Losses`], ...), and [`ParamId`], an opaque parameter id.
+//! The types that audio code uses for measurements: frequencies ([`Hz`], [`SampleRate`]),
+//! levels ([`Db`], [`Amplitude`]), time ([`Seconds`], [`Beat`], [`Bpm`]), counts of frames
+//! ([`Samples`], [`Frame`], with [`At`] for a time to act at), the delay ([`Latency`]) and
+//! decay ([`Tail`]) of an audio effect, counts of events ([`Blocks`], [`Losses`], ...), and
+//! [`ParamId`], the number a plugin gives a parameter.
 //!
-//! **The root is the API.** Every name is exported there, so `tutti_units::Bpm` and
-//! `tutti_units::Samples` resolve directly; the modules are private.
-//! [`Unit`] is also the derive any crate writes a unit or a range-checked type of its own with;
-//! the deriving crate needs only `tutti-units`.
+//! Every item is at the crate root, so `tutti_units::Bpm` and `tutti_units::Samples` resolve
+//! directly; the modules are private. To define a unit of your own, use `#[derive(Unit)]`: see
+//! [`Unit`](derive@Unit). The crate that uses the derive needs only `tutti-units`.
 //!
-//! ## Which trait do I use
+//! # Which trait to use
 //!
-//! | Trait | What it is for | What you call |
-//! | --- | --- | --- |
-//! | [`Unit`] | Marks a unit newtype over an `f64`, so a cell or a table can be generic over units. | `from_raw` in generic code; `new` and `get` on a concrete type. |
-//! | [`Quantity`] | A value readable as an `f64`: every [`Unit`] and every range-checked `f64` type. Counts and positions are not. | `get` in generic code; it is the bound of [`Real::from_unit`]. |
-//! | [`Real`] | `f32` and `f64` as one generic type, with `libm` math, for DSP written over either width. | `R::from_unit(hz)`, `R::lit(0.5)`, `R::from_design(g)`, `R::from_count(n)`, and its math methods. |
+//! - [`Unit`] is implemented by the types that wrap an `f64` and can be created from one, such
+//!   as [`Hz`] or [`Db`]. Use it to write code that is generic over them.
+//! - [`Quantity`] is implemented by every type that can give its value as an `f64`. Use
+//!   `Quantity::get` in generic code; it is the bound of [`Real::from_unit`].
+//! - [`Real`] is implemented by `f32` and `f64`, so that DSP code can be generic over the float
+//!   width: `R::from_unit(hz)`, `R::lit(0.5)`, `R::from_design(g)` and `R::from_count(n)`.
 //!
-//! ## What this crate does not own
+//! # What the crate needs
 //!
-//! Anything that allocates, shares state between threads, renders, decodes or opens a
-//! device. It is `no_std` with no `alloc`, and `#![forbid(unsafe_code)]`. Its dependencies
-//! are `libm` (plus `serde` behind its feature), the derive crate
-//! `tutti-units-derive` and `tutti-rt-atomic-cell`, whose encoding traits `Count` and
-//! `AtomicWord` the counts and the float quantities implement; it holds no atomics itself.
-//! A crate that only needs [`Beat`] gets [`Beat`] and nothing else.
+//! The crate has no unsafe code, needs no allocator and works with `no_std`. It depends on
+//! `libm` for maths (and on `serde` behind its feature), on `thiserror` for the error types,
+//! on `tutti-units-derive` for `#[derive(Unit)]`, and on `tutti-rt-atomic-cell`, whose traits
+//! `AtomicWord` and `Count` the types implement so that a value can be kept in that crate's
+//! atomic cell. That crate is re-exported as [`tutti_rt_atomic_cell`], so a user of the cell
+//! needs only `tutti-units`. A crate that only needs [`Beat`] gets [`Beat`] and nothing else.
 //!
-//! ## Some units are labels, some are checked
+//! # Checked types
 //!
-//! A label unit is a name on a float, not a validated value: `Velocity::new(-3.0)` builds,
-//! and the range such a type documents is only what its other constructors produce.
-//! Its `clamped` holds the documented range, saturating an infinity at the bound on its
-//! side, but passes a NaN through as NaN, so a caller that guards non-finite values
-//! downstream still sees one. The checked types refuse a raw they cannot hold:
-//! [`SampleRate`], [`Bpm`], [`Bipolar`], [`Pan`], [`Balance`], [`Spread`], [`Feedback`], [`AllPassCoefficient`], [`PerTripDecay`],
-//! [`Mix`], [`BitDepth`], [`HoldFactor`], [`Metres`], [`Speed`], [`FrequencyRatio`] and
-//! [`ModulationIndex`]. [`SampleRate::new`] (finite and above zero) and [`Pan::new`] (finite,
-//! `-1..=1`) return `None` for one, and never clamp. A checked unit with a declared neutral
-//! also saturates through [`Unit::from_raw`], a NaN reading the neutral.
+//! Most types accept any `f64`: `Velocity::new(-3.0)` is allowed even though a velocity is
+//! documented as 0.0 to 1.0, and `Velocity::clamped` limits a value to that range. Types such
+//! as [`SampleRate`] and [`Pan`] only hold values in a range: their `new` returns `None` for a
+//! value outside it (and for NaN), and never changes the value. These types are the ones whose
+//! docs say that `new` returns `None`. Many of them also have a `clamped` function that limits
+//! the value to the range instead, and [`Unit::from_raw`] does the same for them, with NaN
+//! becoming the type's neutral value.
 //!
-//! ## Operators are opt-in, and every omission is deliberate
+//! # Missing operators
 //!
-//! A unit gets exactly the algebra it has. `Db * 2.0`, `Beat + Beat` and
-//! `Azimuth: Ord` do not exist, because each would compile and mean the wrong
-//! thing (a squared amplitude, two positions added with no origin, an ordering
-//! on a circle). Each type's docs name what it omits and the named method that
-//! replaces it, so the answer to a missing operator is always a method, never an
-//! escape to raw `f64`.
+//! A type implements only the arithmetic that has a meaning for it. Multiplying decibels by a
+//! number would square the amplitude, adding two beat positions has no meaning, and a bearing
+//! on a circle has no order, so `Db * 2.0`, `Beat + Beat` and `Azimuth < Azimuth` do not
+//! compile. Where a type leaves out an operator and offers a method for the operation that is
+//! meant, its docs say so in an `# Arithmetic` section, for example [`Db::from_amplitude`] or
+//! [`Azimuth::shortest_arc_to`].
 //!
-//! ## Features
+//! # Features
 //!
 //! Off by default (`default = []`).
 //!
-//! - `serde`: `Serialize`/`Deserialize` on the unit newtypes (the range-checked ones read
-//!   back through their own check), [`Samples`], [`Resyncs`] and the other counts, [`Frame`],
-//!   [`Latency`], [`Tail`], [`Ballistics`], [`Normalized`], [`ParamId`], [`Moment`], [`Direction`],
-//!   [`ReadPosition`] and [`LineRange`] (which reads back through [`LineRange::new`]). [`At`],
-//!   [`Losses`], [`RunningPhase`] and [`PhaseStep`] are not serialized: their docs say why.
-//!   A float unit serializes and deserializes refusing NaN and keeping an infinity.
+//! - `serde`: implements `Serialize` and `Deserialize` for the types in this crate, except
+//!   [`At`], [`Losses`], [`RunningPhase`] and [`PhaseStep`], whose docs say why. A type that
+//!   holds a range refuses a value outside it when deserializing; a float type refuses NaN but
+//!   accepts infinity.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
 #![deny(missing_docs)]

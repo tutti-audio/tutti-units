@@ -1,60 +1,4 @@
-//! [`Frame`] — an absolute position on a frame clock — and [`At`],
-//! the "when" every scheduled command has to state.
-//!
-//! # Why a position type beside `Samples`
-//!
-//! [`Samples`] is a **count**: a latency, a ring length, a block length. A
-//! frame on a clock is a **position**, and the two have different
-//! algebras, exactly as `Beat` and `BeatDuration` do: a position plus a count
-//! is a position, the distance between two positions is a count, and two
-//! positions do not add. Carrying both as bare integers is how an
-//! off-by-a-block bug gets written — a block-relative offset handed to code
-//! that wanted an absolute frame, or the reverse — and nothing notices until
-//! a note lands one block late.
-//!
-//! `u64` rather than `usize`: `Samples` is `usize`, which on a 32-bit target
-//! wraps after about a day at 48 kHz. A renderer left running is a position
-//! that has to survive that.
-//!
-//! The block-relative half of the split (an *offset* into the current block,
-//! valid only inside it) belongs to whatever owns the block; the only
-//! conversion between the two goes through that block's environment.
-//!
-//! # Algebra
-//!
-//! - `Frame + Samples → Frame` ([`Add`]): advance a position.
-//!   Saturating — the counter cannot overflow in practice, and wrapping a
-//!   frame position to zero would replay from the top.
-//! - The distance between two frames is [`since`](Frame::since), a *checked*
-//!   subtraction returning `Option<Samples>`: "how long ago" is only a count
-//!   when it is not negative, and the caller has to say what a negative
-//!   answer means.
-//!
-//! Omitted on purpose (the ledger is in the tests, and enforced by the
-//! `compile_fail` examples on [`Frame`]):
-//!
-//! - `Frame + Frame` — two positions do not add.
-//! - `Frame - Frame` — see [`since`](Frame::since).
-//! - `Frame + u64` / `Frame + usize` — a bare operand could be a count, an
-//!   offset or a channel; make the caller say `Samples::new(n)`.
-//! - `Frame * k` — scaling a position depends on where zero is.
-//!
-//! [`Samples`] — a count of audio frames.
-//!
-//! An unassigned count, distinct from the float-backed *measure* units (`Hz`,
-//! `Seconds`, `Beat`, `SamplePosition`, …). Those are
-//! continuous quantities you interpolate and automate;
-//! this is an integer you compare and add.
-//!
-//! Deliberately **not** implementing the [`Unit`](crate::Unit) marker trait: a
-//! compensation delay is not an automatable DSP parameter and must not be
-//! reachable as one. The practical difference shows up
-//! in the derives: `Eq + Ord + Hash`, which counts need for map keys and
-//! `max()`, and which the float units cannot have.
-//!
-//! Like every `#[derive(Unit)]` type it has no `From<usize>` and no `From<Samples> for
-//! usize`: a bare count becomes frames with `new` and leaves with `get`,
-//! named at the call site.
+//! [`Frame`], [`Moment`], [`At`] and [`Samples`].
 
 use core::ops::{Add, AddAssign};
 
@@ -62,8 +6,20 @@ use core::ops::{Add, AddAssign};
 use crate::Seconds;
 use crate::{Beat, Unit};
 
-/// An absolute frame position on a frame clock: frames counted since it
-/// started. See the module docs.
+/// A position in an audio stream, counted in frames from its start.
+///
+/// A `Frame` is a position and [`Samples`] is a count of frames, so they do not have the same
+/// operators. It is a `u64`, which does not wrap in practice: a `usize` count would wrap after
+/// about a day at 48 kHz on a 32-bit target.
+///
+/// # Arithmetic
+///
+/// Adding a [`Samples`] to a `Frame` gives the later `Frame`, stopping at `u64::MAX` instead of
+/// wrapping. Two `Frame`s cannot be added, `-` is not implemented, and neither is `+` or `*`
+/// with a bare number; use [`checked_samples_since`](Frame::checked_samples_since) to find how
+/// many frames lie between two `Frame`s.
+///
+/// # Examples
 ///
 /// Two positions do not add, and do not subtract with `-`:
 ///
@@ -108,24 +64,25 @@ impl Frame {
     /// The first frame the clock renders.
     pub const ZERO: Frame = Frame::new(0);
 
-    /// Wraps a raw position already denominated in frames.
+    /// Creates a `Frame` from a frame number.
     #[inline]
     #[must_use]
     pub const fn new(v: u64) -> Self {
         Self(v)
     }
 
-    /// Returns the raw position.
+    /// Returns the frame number.
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
-    /// The frame at the same wall-clock time at a rate `ratio` times this
-    /// one's (`new / old`), to the nearest frame, half away from zero. What a
-    /// renderer does to its clock when the sample rate changes; `f64`
-    /// holds a frame exactly up to 2^53, about 5 900 years at 48 kHz.
+    /// Returns the frame at the same point in time when the sample rate is `ratio` times what
+    /// it was, rounded to the nearest frame (halves round away from zero).
+    ///
+    /// Use it when the sample rate of a stream changes. The arithmetic is in `f64`, which
+    /// holds a frame number exactly up to 2^53 (about 5,900 years at 48 kHz).
     ///
     /// ```
     /// use tutti_units::Frame;
@@ -137,10 +94,10 @@ impl Frame {
         Frame::nearest(self.0 as f64 * ratio)
     }
 
-    /// The frame nearest a fractional `position`, half away from zero:
-    /// saturating, so a negative or NaN position is [`Frame::ZERO`]. A position
-    /// that keeps its fraction as an order key, across a rate change, lands on
-    /// the frame this rounds it to.
+    /// Returns the frame nearest to a fractional `position`, rounding halves away from zero.
+    ///
+    /// A negative or NaN `position` gives [`Frame::ZERO`], and a position too large for a
+    /// `u64` gives the largest frame.
     ///
     /// ```
     /// use tutti_units::Frame;
@@ -154,8 +111,8 @@ impl Frame {
         Frame::new(libm::round(position) as u64)
     }
 
-    /// The frame at the same wall-clock time at rate `to`, this one being a
-    /// position at rate `from`: [`scaled`](Self::scaled) by `to / from`.
+    /// Returns the frame at the same point in time at the sample rate `to`, where this frame
+    /// was counted at the rate `from`: [`scaled`](Self::scaled) by `to / from`.
     ///
     /// ```
     /// use tutti_units::{Frame, SampleRate};
@@ -172,7 +129,7 @@ impl Frame {
         self.scaled(to.get() / from.get())
     }
 
-    /// The time this frame is at, counted from frame 0 at `rate`.
+    /// Returns the time of this frame, counted from frame 0 at `rate`.
     ///
     /// ```
     /// use tutti_units::{Frame, SampleRate, Seconds};
@@ -184,13 +141,12 @@ impl Frame {
         crate::Seconds::new(self.0 as f64 / rate.get())
     }
 
-    /// Returns how many frames `earlier` is before `self`, or `None` when it is not
-    /// before (it is later) or the distance does not fit a `Samples` on this
-    /// target.
+    /// Returns how many frames `earlier` is before `self`, or `None` if `earlier` is later or
+    /// the distance does not fit a [`Samples`] on this target.
     ///
-    /// The named replacement for `Frame - Frame`, which the module docs omit:
-    /// an unsigned subtraction either wraps or saturates, and both hide the
-    /// ordering bug that produced a negative distance.
+    /// This is the replacement for `Frame - Frame`, which is not implemented: an unsigned
+    /// subtraction either wraps or stops at zero, and both hide the mistake of an order that
+    /// is the wrong way round.
     #[inline]
     pub fn checked_samples_since(self, earlier: Frame) -> Option<Samples> {
         let d = self.0.checked_sub(earlier.0)?;
@@ -198,7 +154,7 @@ impl Frame {
     }
 }
 
-/// A position advanced by a count. Saturating: see the module docs.
+/// Returns the `Frame` that is `rhs` frames later, stopping at `u64::MAX` instead of wrapping.
 impl Add<Samples> for Frame {
     type Output = Frame;
     #[inline]
@@ -212,6 +168,7 @@ impl Add<Samples> for Frame {
     }
 }
 
+/// Moves the `Frame` `rhs` frames later, stopping at `u64::MAX` instead of wrapping.
 impl AddAssign<Samples> for Frame {
     #[inline]
     fn add_assign(&mut self, rhs: Samples) {
@@ -219,14 +176,12 @@ impl AddAssign<Samples> for Frame {
     }
 }
 
-/// A position on a frame clock and the rate it was counted at: an instant
-/// that stays the same instant when the rate changes.
+/// A [`Frame`] together with the sample rate it was counted at.
 ///
-/// A frame clock counts frames **at the current rate**, and a
-/// change to another rate moves it to the same wall-clock time at the new
-/// one ([`Frame::rescaled`]). A bare [`Frame`] read before such a change and
-/// used after it names the wrong instant; a `Moment` carries the rate it was
-/// read at, so whoever resolves it can rescale it.
+/// If the sample rate of a stream changes, a bare `Frame` no longer names the same point in
+/// time. A `Moment` can be converted to the new rate with [`Frame::rescaled`].
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{Frame, Moment, SampleRate, Samples};
@@ -242,28 +197,28 @@ pub struct Moment {
 }
 
 impl Moment {
-    /// `frame`, counted at `rate`.
+    /// Creates a `Moment` from `frame`, counted at `rate`.
     #[inline]
     #[must_use]
     pub const fn new(frame: Frame, rate: crate::SampleRate) -> Self {
         Self { frame, rate }
     }
 
-    /// The frame, at [`rate`](Self::rate).
+    /// Returns the frame, counted at [`rate`](Self::rate).
     #[inline]
     #[must_use]
     pub const fn frame(self) -> Frame {
         self.frame
     }
 
-    /// The rate the frame was counted at.
+    /// Returns the sample rate the frame was counted at.
     #[inline]
     #[must_use]
     pub const fn rate(self) -> crate::SampleRate {
         self.rate
     }
 
-    /// `frames` later, at the same rate.
+    /// Returns the `Moment` that is `frames` frames later, at the same rate.
     #[inline]
     #[must_use]
     pub fn saturating_add(self, frames: Samples) -> Self {
@@ -274,65 +229,62 @@ impl Moment {
     }
 }
 
-/// When a scheduled command takes effect.
+/// The time at which a command, such as a scheduled note or a parameter ramp, takes effect during
+/// playback: at a given frame, at a given beat, or at the start of the next block of audio.
 ///
-/// Every command that is meant to happen *during playback* —
-/// a scheduled event or parameter ramp, and play / stop / seek on a
-/// transport — states its time as one of these. There is
-/// **no untimed overload**: "whenever the next block starts" is spelled
-/// [`NextBlock`](At::NextBlock), a visible, greppable choice rather than a
-/// default nobody chose.
+/// A time that is already in the past is not dropped: the command runs at the start of the
+/// next block.
 ///
-/// A time already in the past when the command takes effect is
-/// not dropped: it lands at the start of the next block and is counted as
-/// late by whoever resolves it.
+/// `At` is not serialized, because it is the argument of a command in flight and a stored one
+/// would name a moment of a run that is over. A document holds the [`Frame`] or [`Beat`]
+/// inside.
 ///
-/// Not serialized: an `At` is the argument of a command in flight, resolved against the
-/// transport when the command lands, so a stored one would name a moment of a run that is
-/// over. A document holds the [`Frame`] or [`Beat`] inside.
+/// # Examples
+///
+/// ```
+/// use tutti_units::{At, Beat, Frame};
+///
+/// assert_eq!(At::from(Frame::new(480)), At::Frame(Frame::new(480)));
+/// assert_ne!(At::Beat(Beat::new(4.0)), At::NextBlock);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum At {
-    /// An absolute position on a frame clock.
+    /// An absolute [`Frame`].
     ///
-    /// That clock counts frames at the **current** rate, and a change to
-    /// another rate moves it to the same wall-clock time at the new one. It is
-    /// not a count of frames rendered: a sender that counts those lands early
-    /// or late after a rate change by what the rescale dropped. Read the clock
-    /// where the renderer publishes it.
+    /// Frames are counted at the stream's current sample rate, so a `Frame` read before a rate
+    /// change must be converted with [`Frame::rescaled`] first.
     Frame(Frame),
-    /// A musical position, resolved against the transport snapshot of the
-    /// block it falls in — so a tempo change before it moves it.
+    /// A position in beats. It is converted to a frame using the tempo in effect when it is
+    /// reached, so a tempo change earlier in the timeline moves it.
     Beat(Beat),
-    /// The first frame of the next block the renderer renders.
+    /// The first frame of the next block of audio to be processed.
     NextBlock,
 }
 
 impl From<Frame> for At {
-    /// [`At::Frame`].
+    /// Converts a `Frame` to `At::Frame(frame)`.
     fn from(frame: Frame) -> Self {
         Self::Frame(frame)
     }
 }
 
-// Serde `transparent`, which a count's derive list gives it: a `Samples` is `512`
-// on the wire, not `[512]`, the same form as a bare `usize`, so two programs built
-// at different versions still agree.
-/// A count of audio frames: reported latency, compensation delay, ring length,
-/// and every count of frames crossing an input or output.
+/// A number of audio frames, such as a latency, a delay length or a block size.
 ///
-/// "Samples" in the *sample-frame* sense — one tick of the clock, however many
-/// channels wide — which is how `Seconds::to_samples` uses it. It is **never** a
-/// count of interleaved samples; that quantity is a slice length, which a caller
-/// derives from a frame count and a channel count.
+/// One frame holds one value for every channel, so `Samples` is not a count of interleaved
+/// values. It is a count, not a position: for a position in a stream see [`Frame`], and for a
+/// position in a buffer that may be fractional see [`SamplePosition`](crate::SamplePosition).
+/// `Samples` does not implement [`Unit`](crate::Unit): it is an integer, so it is not
+/// automated like a float quantity.
 ///
-/// Three operators are left out, each a `compile_fail` example:
+/// # Arithmetic
 ///
-/// `Samples - Samples`: an unsigned count has no safe `-`. A plain one wraps to
-/// ~1.8e19 in release (a buffer size that reads off the end of the world); a
-/// saturating one silently returns zero and hides the ordering bug that
-/// produced it. The three real uses are named instead:
-/// [`align_to`](Samples::align_to), [`saturating_sub`](Samples::saturating_sub)
-/// and [`checked_sub`](Samples::checked_sub).
+/// `+` stops at `usize::MAX` instead of wrapping, and `*` and `/` take a `usize`. Three
+/// operations are not implemented, each shown by a `compile_fail` example below.
+///
+/// `Samples - Samples`: an unsigned count has no safe `-`, because wrapping gives a huge count
+/// and stopping at zero hides the mistake of an order that is the wrong way round. Use
+/// [`align_to`](Samples::align_to), [`saturating_sub`](Samples::saturating_sub) or
+/// [`checked_sub`](Samples::checked_sub) instead.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Samples;
@@ -346,17 +298,14 @@ impl From<Frame> for At {
 /// let _ = Samples::new(512) * Samples::new(2);
 /// ```
 ///
-/// `Samples + usize`: the bare operand could be a count, an index or a channel
-/// number; the caller says `Samples::new(n)`.
+/// `Samples + usize`: a bare number could be a count, an index or a channel number; write
+/// `Samples::new(n)`.
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::Samples;
 /// let _ = Samples::new(512) + 32usize;
 /// ```
 ///
-/// Integer by construction. Distinct from `SamplePosition`, which is an `f64`
-/// *position* within a wave that may be fractional so interpolating readers can
-/// address between two integer sample indices.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -365,35 +314,42 @@ impl From<Frame> for At {
 pub struct Samples(usize);
 
 impl Samples {
-    /// Returns the delay needed so a signal arriving at `self` lines up with
-    /// one arriving at `target`.
+    /// Returns `target - self`, or zero if `self` is later than `target`.
     ///
-    /// Saturates: a signal already later than `target` needs no delay, and
-    /// never a negative one.
+    /// Use it to find the delay that brings a signal that arrives at `self` into line with one
+    /// that arrives at `target`.
+    ///
+    /// ```
+    /// use tutti_units::Samples;
+    /// assert_eq!(Samples::new(64).align_to(Samples::new(100)), Samples::new(36));
+    /// assert_eq!(Samples::new(100).align_to(Samples::new(64)), Samples::ZERO);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn align_to(self, target: Samples) -> Samples {
         Samples(target.0.saturating_sub(self.0))
     }
 
-    /// Returns the frames left after consuming `taken`.
+    /// Returns `self - taken`, or zero if `taken` is larger.
     ///
-    /// The mirror of [`align_to`](Self::align_to) — same subtraction, opposite
-    /// argument order and opposite intent, which is why both are named rather
-    /// than left to a bare `-`. Saturates at zero: a reader that consumed more
-    /// than the buffer held has a bug upstream, and wrapping to ~1.8e19 would
-    /// turn that bug into an out-of-bounds read.
+    /// ```
+    /// use tutti_units::Samples;
+    /// assert_eq!(Samples::new(512).saturating_sub(Samples::new(32)), Samples::new(480));
+    /// assert_eq!(Samples::new(5).saturating_sub(Samples::new(8)), Samples::ZERO);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn saturating_sub(self, taken: Samples) -> Samples {
         Samples(self.0.saturating_sub(taken.0))
     }
 
-    /// Returns `self - rhs`, or `None` when `rhs` is larger.
+    /// Returns `self - rhs`, or `None` if `rhs` is larger.
     ///
-    /// For callers that must *branch* on underflow rather than absorb it — the
-    /// difference between "clamp to zero and carry on" and "this ordering was
-    /// supposed to be impossible".
+    /// ```
+    /// use tutti_units::Samples;
+    /// assert_eq!(Samples::new(8).checked_sub(Samples::new(5)), Some(Samples::new(3)));
+    /// assert_eq!(Samples::new(5).checked_sub(Samples::new(8)), None);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn checked_sub(self, rhs: Samples) -> Option<Samples> {
@@ -403,40 +359,41 @@ impl Samples {
         }
     }
 
-    /// Returns whether this is an empty span (no frames at all).
+    /// Returns `true` if this is zero frames.
+    ///
+    /// ```
+    /// use tutti_units::Samples;
+    /// assert!(Samples::ZERO.is_zero());
+    /// assert!(!Samples::new(1).is_zero());
+    /// ```
     #[inline]
     #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
-    /// Returns the span these frames occupy at `rate`; the inverse of
-    /// [`Seconds::to_samples`](crate::Seconds::to_samples).
+    /// Returns the length of time these frames last at `rate`.
     ///
-    /// No rounding variants, unlike the forward direction: that one lands on a
-    /// unassigned count, so it has to say whether it is allocating, measuring or
-    /// counting. This lands on a continuous quantity, where there is one answer.
+    /// This is the inverse of [`Seconds::to_samples`](crate::Seconds::to_samples), which must
+    /// round to a whole number of frames. `to_seconds` has no rounding: the result is exact to
+    /// `f64` precision, so an hour at 48 kHz is resolved to well under a nanosecond.
     ///
-    /// Divided in `f64`: a frame count leaves `f32`'s exact-integer range (2^24)
-    /// after about six minutes at 48 kHz.
-    ///
-    /// The result is an `f64` [`Seconds`](crate::Seconds), so a long
-    /// span keeps its frame: an hour at 48 kHz is resolved to well under a
-    /// nanosecond.
+    /// ```
+    /// use tutti_units::{SampleRate, Samples, Seconds};
+    /// assert_eq!(Samples::new(24_000).to_seconds(SampleRate::HZ_48000), Seconds::new(0.5));
+    /// ```
     #[inline]
     pub fn to_seconds(self, rate: crate::SampleRate) -> crate::Seconds {
         crate::Seconds::new(self.0 as f64 / rate.get())
     }
 }
 
-// ── Operators ───────────────────────────────────────────────────────────────
-//
 // `Counted` and `Saturating` give `ZERO`, `new`, `get` and the saturating `+`;
 // scaling and dividing by truncating integer rules are written out below.
 //
 // Deliberately absent: `Sub`. See the ledger in the tests below.
 
-/// A count scaled by a bare integer is a count — mip levels, channel strides.
+/// Multiplies the number of frames by `k`, stopping at `usize::MAX` instead of overflowing.
 impl core::ops::Mul<usize> for Samples {
     type Output = Self;
     #[inline]
@@ -452,11 +409,11 @@ impl core::ops::MulAssign<usize> for Samples {
     }
 }
 
-/// Splitting a span into `k` equal chunks. Truncates, like integer division.
+/// Divides the number of frames by `k`, rounding down.
 ///
 /// # Panics
 ///
-/// Panics when `k` is zero.
+/// Panics if `k` is zero.
 impl core::ops::Div<usize> for Samples {
     type Output = Self;
     #[inline]
@@ -465,9 +422,11 @@ impl core::ops::Div<usize> for Samples {
     }
 }
 
+/// Divides the number of frames by `k`, rounding down.
+///
 /// # Panics
 ///
-/// Panics when `k` is zero.
+/// Panics if `k` is zero.
 impl core::ops::DivAssign<usize> for Samples {
     #[inline]
     fn div_assign(&mut self, k: usize) {
@@ -475,12 +434,11 @@ impl core::ops::DivAssign<usize> for Samples {
     }
 }
 
-/// How many of `rhs` fit in `self` — a bare number, not a count. This is the
-/// STFT overlap factor (`window / hop`), which is dimensionless by construction.
+/// Returns how many times `rhs` fits in `self`, as a plain number.
 ///
 /// # Panics
 ///
-/// Panics when `rhs` is zero.
+/// Panics if `rhs` is zero.
 impl core::ops::Div for Samples {
     type Output = usize;
     #[inline]
@@ -489,14 +447,12 @@ impl core::ops::Div for Samples {
     }
 }
 
-/// Position within a repeating span — ring-buffer wraparound.
-///
-/// Safe here in a way `Modular` is not for the float units: unsigned
-/// integer `%` has no sign to preserve, so there is no negative-input trap.
+/// Returns the remainder of dividing by `rhs`, which wraps a position around a buffer of `rhs`
+/// frames.
 ///
 /// # Panics
 ///
-/// Panics when `rhs` is zero.
+/// Panics if `rhs` is zero.
 impl core::ops::Rem for Samples {
     type Output = Self;
     #[inline]
@@ -505,9 +461,11 @@ impl core::ops::Rem for Samples {
     }
 }
 
+/// Replaces the number of frames with the remainder of dividing by `rhs`.
+///
 /// # Panics
 ///
-/// Panics when `rhs` is zero.
+/// Panics if `rhs` is zero.
 impl core::ops::RemAssign for Samples {
     #[inline]
     fn rem_assign(&mut self, rhs: Self) {

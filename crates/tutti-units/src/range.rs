@@ -1,32 +1,43 @@
-//! The refused-raw error of every range-checked type, and the trait that names its raw.
+//! `RangeChecked` and `OutOfRange`.
 
 use core::fmt;
 
-/// A value type that holds only the raws of one range: a [`SampleRate`](crate::SampleRate), a
-/// [`Pan`](crate::Pan), or any type written with `#[derive(Unit)]` and `range(..)`, which
-/// implements it.
+/// A type that holds only the values in some range, such as [`SampleRate`](crate::SampleRate)
+/// (greater than zero) or [`Pan`](crate::Pan) (-1 to 1).
 ///
-/// The type's `new` refuses a raw outside the range and `TryFrom<Raw>` refuses it as an
-/// [`OutOfRange`] of the type. This trait is the one place that names the raw and the words of
-/// the range; a caller reads them off the type, never off a per-type error.
+/// Types written with `#[derive(Unit)]` and `range(..)` implement it. Their `new` returns
+/// `None` for a value outside the range, and `TryFrom` returns an [`OutOfRange`]. The trait
+/// gives the name of the type and a description of its range, which [`OutOfRange`] uses in its
+/// message.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Pan, RangeChecked};
+///
+/// assert_eq!(<Pan as RangeChecked>::NAME, "Pan");
+/// assert_eq!(<Pan as RangeChecked>::RANGE, "within -1..=1");
+/// ```
 pub trait RangeChecked: Copy {
-    /// The primitive or unit the type wraps, and the type of `new`'s argument and `get`'s result.
+    /// The type that the value wraps, such as `f64` for [`Pan`](crate::Pan).
+    ///
+    /// It is the argument of `new` and the result of `get`.
     type Raw: Copy + fmt::Debug;
 
-    /// The type's name, as its error shows it.
+    /// The name of the type, used in the message of [`OutOfRange`].
     const NAME: &'static str;
 
-    /// The range in words, as the error shows it after "is not": `within 1..=8`,
-    /// `finite and above zero`.
+    /// A description of the allowed values, such as `within 1..=8` or `finite and above zero`,
+    /// used in the message of [`OutOfRange`] after the words "is not".
     const RANGE: &'static str;
 }
 
-/// A raw value that the range-checked type `T` refuses, and the value refused.
+/// The error returned when a value is outside the range of the [`RangeChecked`] type `T`, for
+/// example by `Pan::try_from(2.0)`. It holds the rejected value.
 ///
-/// `TryFrom<T::Raw> for T` returns it. Its text names the type and the range
-/// (`Voices: 9 is not within 1..=8`), and its `Debug` the type and the raw
-/// (`OutOfRange<Voices>(9)`). It is `Copy`, `PartialEq`, `Eq` and `Hash` exactly when the raw is,
-/// so an integer raw gives an `Eq` error and an `f64` raw does not.
+/// Its message names the type and the range (`Voices: 9 is not within 1..=8`), and its `Debug`
+/// output names the type and the value (`OutOfRange<Voices>(9)`). It is `Copy`, `PartialEq`, `Eq`
+/// and `Hash` exactly when `T::Raw` is, so an integer gives an `Eq` error and an `f64` does not.
 ///
 /// ```
 /// use tutti_units::{OutOfRange, Pan};
@@ -39,7 +50,7 @@ pub trait RangeChecked: Copy {
 #[derive(thiserror::Error)]
 #[error("{}: {:?} is not {}", T::NAME, .0, T::RANGE)]
 pub struct OutOfRange<T: RangeChecked>(
-    /// The refused raw.
+    /// The value that was rejected.
     pub T::Raw,
 );
 
