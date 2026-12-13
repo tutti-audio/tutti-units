@@ -503,9 +503,7 @@ impl MeterMap {
     ///
     /// A [`MeterMapError`] for the first fault found: a non-finite beat is reported
     /// before an ordering fault, and a missing change at beat 0 is reported last.
-    pub fn new(
-        changes: impl IntoIterator<Item = MeterChange>,
-    ) -> Result<Self, MeterMapError> {
+    pub fn new(changes: impl IntoIterator<Item = MeterChange>) -> Result<Self, MeterMapError> {
         let changes: Vec<MeterChange> = changes.into_iter().collect();
         // A NaN compares false against everything, so it is refused before any comparison.
         if let Some((index, change)) = changes

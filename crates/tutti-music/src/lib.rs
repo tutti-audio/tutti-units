@@ -99,7 +99,7 @@ pub use tutti_units;
 
 pub use bars::{BarCount, BarNumber};
 pub use harmony::{Chord, Key, Mode, Scale};
-pub use meter::{BarPosition, MeterChange, MeterMap, TimeSignature, MeterMapError};
+pub use meter::{BarPosition, MeterChange, MeterMap, MeterMapError, TimeSignature};
 pub use pitch::{Note, PitchClass};
 pub use pitch_set::{PitchClassSet, PitchClassSetIter};
 pub use rhythm::{BeatsPerBar, NoteDuration, NoteModifier, NoteValue};

@@ -2,8 +2,8 @@
 //! and a view is held for a block on it. A type that stops being one fails to compile here.
 
 use tutti_tempo::{
-    FrameClock, ClockOrigin, TempoCell, TempoError, TempoMap, TempoPoint, TempoSegment,
-    TempoView, Transition,
+    ClockOrigin, FrameClock, TempoCell, TempoError, TempoMap, TempoPoint, TempoSegment, TempoView,
+    Transition,
 };
 
 fn assert_send_sync<T: Send + Sync>() {}
