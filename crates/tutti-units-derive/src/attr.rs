@@ -1,7 +1,7 @@
 //! `#[unit(..)]`, read: the abilities a unit lists and its `range(..)`.
 
 use proc_macro2::Span;
-use syn::{DeriveInput, Ident, parenthesized, spanned::Spanned};
+use syn::{DeriveInput, Ident, LitStr, parenthesized, spanned::Spanned};
 
 use crate::abilities::{Ability, NAMES};
 use crate::range::{self, RangeAttr, refusal};
@@ -37,6 +37,24 @@ fn parse_attribute(attr: &syn::Attribute, ty: &Ident, spec: &mut Spec) -> syn::R
                 return Err(refusal(meta.path.span(), ty, "`range(..)` is given once"));
             }
             spec.range = Some(range::parse(&meta, ty)?);
+            return Ok(());
+        }
+        if name == "Serde" && meta.input.peek(syn::token::Paren) {
+            let content;
+            parenthesized!(content in meta.input);
+            let key: Ident = content.parse()?;
+            if key != "feature" {
+                return Err(refusal(key.span(), ty, "`Serde(..)` takes `feature = \"name\"`"));
+            }
+            content.parse::<syn::Token![=]>()?;
+            let feature: LitStr = content.parse()?;
+            if !content.is_empty() {
+                return Err(refusal(content.span(), ty, "`Serde(..)` takes only `feature = \"name\"`"));
+            }
+            if spec.abilities.iter().any(|(had, _)| had.name() == "Serde") {
+                return Err(refusal(meta.path.span(), ty, "`Serde` is listed once"));
+            }
+            spec.abilities.push((Ability::Serde(Some(feature)), meta.path.span()));
             return Ok(());
         }
         let argument = if meta.input.peek(syn::token::Paren) {

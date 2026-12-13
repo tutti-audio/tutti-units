@@ -38,7 +38,7 @@ use quote::quote;
 /// is within one. That is how a crate makes an ability depend on a feature of its own:
 ///
 /// ```text
-/// #[cfg_attr(feature = "serde", unit(Serde))]
+/// #[unit(Serde(feature = "serde"))]
 /// #[unit(Ordered, Bounded, Atomic)]
 /// ```
 ///
@@ -75,8 +75,10 @@ use quote::quote;
 /// | `Circular` | sets `Unit::CIRCULAR` to `true`, for a value that is an angle on a circle, so that a move between two values takes the shorter way round |
 ///
 /// `Serde` requires the `serde` crate as a dependency of the crate where you write the derive,
-/// named `serde`. The derive generates no `cfg`, so to make serde optional write
-/// `#[cfg_attr(feature = "serde", unit(Serde))]`. `Atomic` needs nothing beyond `tutti-units`:
+/// named `serde`. Bare `Serde` generates no `cfg`; to make serde optional write
+/// `Serde(feature = "serde")`, which puts `#[cfg(feature = "serde")]` and
+/// `#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]` on every generated serde impl, so docs.rs
+/// shows the feature. `Atomic` needs nothing beyond `tutti-units`:
 /// the generated code reaches `tutti_rt_atomic_cell` through the re-export
 /// `tutti_units::tutti_rt_atomic_cell`.
 ///

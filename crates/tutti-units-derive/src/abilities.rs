@@ -2,7 +2,7 @@
 
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use syn::Ident;
+use syn::{Ident, LitStr};
 
 use crate::unit::{Form, Target};
 use crate::units_crate;
@@ -31,9 +31,10 @@ pub(crate) enum Ability {
     Counted,
     /// A count's saturating `+`, `+=` and `Sum`.
     Saturating,
-    /// `Serialize` and `Deserialize`, written with no `cfg`: a float's refusing NaN, a
-    /// range-checked type's as its raw, read back through `TryFrom<Raw>`.
-    Serde,
+    /// `Serialize` and `Deserialize`: a float's refusing NaN, a range-checked type's as its raw,
+    /// read back through `TryFrom<Raw>`. `Serde(feature = "name")` carries the cargo feature
+    /// the impls are written under, as `#[cfg(feature = "name")]`; bare `Serde` carries no `cfg`.
+    Serde(Option<LitStr>),
     /// `AtomicWord` of a float and `Count` of a count, from `tutti-rt-atomic-cell`.
     Atomic,
     /// `Unit::CIRCULAR` is true: the value is a position on a circle.
@@ -59,7 +60,7 @@ impl Ability {
             ("Modular", None) => Self::Modular,
             ("Counted", None) => Self::Counted,
             ("Saturating", None) => Self::Saturating,
-            ("Serde", None) => Self::Serde,
+            ("Serde", None) => Self::Serde(None),
             ("Atomic", None) => Self::Atomic,
             ("Circular", None) => Self::Circular,
             _ => return None,
@@ -79,7 +80,7 @@ impl Ability {
             Self::Affine(_) => "Affine",
             Self::Counted => "Counted",
             Self::Saturating => "Saturating",
-            Self::Serde => "Serde",
+            Self::Serde(_) => "Serde",
             Self::Atomic => "Atomic",
             Self::Circular => "Circular",
         }
@@ -88,7 +89,7 @@ impl Ability {
     /// Whether a unit of this form may list the ability.
     pub(crate) fn fits(&self, form: Form) -> bool {
         match (self, form) {
-            (Self::Atomic | Self::Serde, Form::Ranged) => true,
+            (Self::Atomic | Self::Serde(_), Form::Ranged) => true,
             (Self::Atomic, _) => true,
             (Self::Circular, form) => form == Form::Float,
             (Self::Counted | Self::Saturating, Form::Count) => true,
@@ -374,7 +375,7 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
                 }
             }
         },
-        Ability::Serde => serde(target, form),
+        Ability::Serde(feature) => serde(target, form, feature.as_ref()),
         Ability::Atomic => atomic(target, form),
         // Written into the `Unit` impl by `base`.
         Ability::Circular => quote! {},
@@ -383,9 +384,16 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
 
 /// `Serialize` and `Deserialize` of a unit: a range-checked type's raw, read back through its
 /// `TryFrom`, or a float's raw, refusing NaN both ways.
-fn serde(target: Target, form: Form) -> TokenStream2 {
+fn serde(target: Target, form: Form, feature: Option<&LitStr>) -> TokenStream2 {
+    // Under a feature each impl is `cfg`'d on it and noted on docs.rs; with none it carries no `cfg`.
+    let gate = feature.map_or_else(TokenStream2::new, |name| {
+        quote! {
+            #[cfg(feature = #name)]
+            #[cfg_attr(docsrs, doc(cfg(feature = #name)))]
+        }
+    });
     if form == Form::Ranged {
-        return serde_ranged(target);
+        return serde_ranged(target, &gate);
     }
     let Target { ty, .. } = target;
     let never_nan = format!("a {ty} is never NaN");
@@ -395,6 +403,7 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
         /// # Errors
         ///
         /// Returns an error if the value is NaN. An infinity is serialized.
+        #gate
         impl ::serde::Serialize for #ty {
             fn serialize<S: ::serde::Serializer>(
                 &self,
@@ -413,6 +422,7 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
         /// # Errors
         ///
         /// Returns an error if the input is not an `f64` or is NaN. An infinity is accepted.
+        #gate
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 deserializer: D,
@@ -430,10 +440,11 @@ fn serde(target: Target, form: Form) -> TokenStream2 {
 
 /// `Serialize` and `Deserialize` of a range-checked type: the raw is written, and a raw the
 /// range refuses fails to deserialize with the error's text, so a document cannot hold one.
-fn serde_ranged(target: Target) -> TokenStream2 {
+fn serde_ranged(target: Target, gate: &TokenStream2) -> TokenStream2 {
     let Target { ty, raw, .. } = target;
     quote! {
         /// Serializes the value as its underlying number.
+        #gate
         impl ::serde::Serialize for #ty {
             fn serialize<S: ::serde::Serializer>(
                 &self,
@@ -449,6 +460,7 @@ fn serde_ranged(target: Target) -> TokenStream2 {
         ///
         /// Returns an error if the input is not that number, or if the number is outside
         /// the range of the type.
+        #gate
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 deserializer: D,

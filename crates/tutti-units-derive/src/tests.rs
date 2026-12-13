@@ -477,6 +477,48 @@ fn a_ranged_serde_reads_through_try_from_and_carries_no_cfg() {
     assert!(out.contains("From < Self >> :: from (* self)"), "{out}");
 }
 
+/// `Serde(feature = "name")` puts `cfg(feature = "name")` and the docs.rs note on every generated
+/// serde impl (two for a float, two for a range-checked type), and no impl goes without them.
+#[test]
+fn a_serde_feature_gates_every_serde_impl_and_notes_it_for_docs_rs() {
+    for input in [
+        quote! {
+            #[unit(Serde(feature = "serde"))]
+            struct Tone(f64);
+        },
+        quote! {
+            #[unit(range(bits = 3), Serde(feature = "serde"))]
+            struct T(u8);
+        },
+    ] {
+        let out = unit_out(input);
+        let cfg =
+            "# [cfg (feature = \"serde\")] # [cfg_attr (docsrs , doc (cfg (feature = \"serde\")))]";
+        assert_eq!(out.matches(cfg).count(), 2, "{out}");
+        assert_eq!(
+            out.matches("impl :: serde ::").count()
+                + out.matches("impl < 'de > :: serde ::").count(),
+            2,
+            "{out}"
+        );
+    }
+}
+
+/// `Serde(..)` takes only `feature = "name"`, and once.
+#[test]
+fn a_serde_argument_other_than_a_feature_is_refused() {
+    let wrong = unit_refusal(quote! {
+        #[unit(Serde(flag = "x"))]
+        struct S(f64);
+    });
+    assert!(wrong.contains("feature"), "{wrong}");
+    let twice = unit_refusal(quote! {
+        #[unit(Serde, Serde(feature = "serde"))]
+        struct S(f64);
+    });
+    assert!(twice.contains("listed once"), "{twice}");
+}
+
 /// A count writes `Display`, and `ZERO`, `new` and `get` only with `Counted`, and the
 /// saturating sum only with `Saturating`.
 #[test]
