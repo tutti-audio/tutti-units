@@ -445,3 +445,25 @@ fn the_angle_units_convert_to_radians_by_name() {
     assert_eq!(Elevation::DOWN.to_radians(), Radians(-FRAC_PI_2));
     assert_eq!(Elevation::UP.to_radians(), Radians(FRAC_PI_2));
 }
+
+/// The clamped increment is `frequency / rate` from 0 to a half: a negative or non-finite
+/// frequency holds the phase, one past Nyquist runs at Nyquist, and inside the range it is the
+/// plain `from_frequency`.
+#[test]
+fn a_clamped_increment_stays_within_zero_and_nyquist() {
+    let rate = SampleRate::HZ_48000;
+    let at = |hz: f64| PhaseIncrement::from_frequency_clamped(Hz::new(hz), rate);
+    assert_eq!(at(0.0), PhaseIncrement::new(0.0));
+    assert_eq!(at(24_000.0), PhaseIncrement::new(0.5));
+    assert_eq!(at(1.0e9), PhaseIncrement::new(0.5));
+    for hz in [-5.0, f64::NEG_INFINITY, f64::INFINITY, f64::NAN] {
+        assert_eq!(at(hz), PhaseIncrement::new(0.0), "{hz}");
+    }
+    for hz in [0.01, 440.0, 12_000.0, 23_999.0] {
+        assert_eq!(
+            at(hz),
+            PhaseIncrement::from_frequency(Hz::new(hz), rate),
+            "{hz}"
+        );
+    }
+}
