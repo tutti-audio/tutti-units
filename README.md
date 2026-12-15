@@ -36,6 +36,17 @@ use tutti_units::{Db, Hz};
 let _ = Hz::new(1_000.0) + Db::new(-6.0);
 ```
 
+## What belongs here
+
+tutti-units holds quantities, their ranges, and the conversions between quantities: a time and a rate give a frame
+count, a frequency and a rate give a phase increment, decibels give a gain. It holds a constant that is a fact about a
+quantity (`PhaseIncrement::NYQUIST`, half a cycle a frame).
+
+It does not hold an algorithm's figures or policies. A filter coefficient, a smoothing coefficient, a clamp an algorithm
+chooses: these live in the crate of the algorithm (in tutti-dsp, one-pole figures are `tutti-dsp-one-pole`'s). A value a
+user sets and an app stores stays here even when an algorithm reads it, for example `Ballistics`, an attack and a release
+time; the algorithm turns it into its own figures.
+
 ## Crates
 
 | Crate | What it is |
