@@ -111,62 +111,6 @@ impl Seconds {
         }
     }
 
-    /// Returns the coefficient `c = 1 - exp(-1 / (t * rate))`, computed as `-expm1(-1 / (t * rate))`
-    /// so that a long time constant keeps its relative precision, of a one-pole smoothing filter
-    /// with this time constant `t`, for a filter applied once per frame at `rate`:
-    /// `y += c * (x - y)`.
-    ///
-    /// After `t` seconds, a step input has covered `1 - 1/e` (about 63%) of its way. A time
-    /// constant of zero, negative or NaN gives 1.0 (instant), and infinity gives 0.0 (the
-    /// output never moves).
-    #[inline]
-    pub fn to_one_pole_coefficient(self, rate: SampleRate) -> f64 {
-        Self::one_pole(self.0 * rate.get())
-    }
-
-    /// Returns `exp(-1 / (t * rate))`: the fraction of the distance to the target that remains
-    /// after each frame of a one-pole smoother with this time constant `t`, so that
-    /// `y = x + r * (y - x)`.
-    ///
-    /// It equals `1 - c` for `c` from
-    /// [`to_one_pole_coefficient`](Self::to_one_pole_coefficient), but is more accurate when `c`
-    /// is close to 1. A time constant of zero, negative or NaN gives 0.0 (instant), and infinity
-    /// gives 1.0.
-    #[inline]
-    #[must_use]
-    pub fn to_one_pole_decay(self, rate: SampleRate) -> f64 {
-        let n = self.0 * rate.get();
-        if n > 0.0 { libm::exp(-1.0 / n) } else { 0.0 }
-    }
-
-    /// Returns `1 - exp(-step / t)`, the coefficient of a one-pole smoother with this time
-    /// constant `t` that is updated every `step` seconds, rather than every frame.
-    ///
-    /// A time constant that is not above zero (or NaN) gives 1.0. A `step` that is not above
-    /// zero (or NaN), with a positive time constant, gives 0.0.
-    #[inline]
-    #[must_use]
-    pub fn to_one_pole_coefficient_over(self, step: Seconds) -> f64 {
-        if self.0 > 0.0 {
-            if step.0 > 0.0 {
-                Self::one_pole(self.0 / step.0)
-            } else {
-                0.0
-            }
-        } else {
-            1.0
-        }
-    }
-
-    /// `1 − exp(−1 / n)` for a decay length of `n` steps: 1 for an `n`
-    /// that is not above zero (or NaN), 0 for an infinite one. It is
-    /// `−expm1(−1 / n)`, which keeps its relative precision for a long
-    /// `n`, and `libm`'s, so it is the same on every target.
-    #[inline]
-    fn one_pole(n: f64) -> f64 {
-        if n > 0.0 { -libm::expm1(-1.0 / n) } else { 1.0 }
-    }
-
     /// Applies `round`, then converts to `usize`. Non-finite and negative inputs give zero.
     #[inline]
     fn frames(raw: f64, round: fn(f64) -> f64) -> Samples {

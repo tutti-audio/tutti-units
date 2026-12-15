@@ -2,7 +2,7 @@
 
 #[cfg(doc)]
 use crate::Feedback;
-use crate::{SampleRate, Seconds, Unit};
+use crate::{Seconds, Unit};
 
 /// A level or a gain in decibels, a logarithmic scale where every 6.02 dB doubles the amplitude.
 ///
@@ -286,19 +286,17 @@ impl From<Amplitude> for Gain {
 ///
 /// Each time is the number of seconds the value takes to cover about 63% (`1 - 1/e`) of the
 /// distance to its target. Both are finite and not negative, and zero means instant.
-/// [`new`](Ballistics::new) returns `None` otherwise.
-/// [`to_coefficients`](Ballistics::to_coefficients) and
-/// [`to_coefficient_over`](Ballistics::to_coefficient_over) give the coefficients `c` of a
-/// smoother that moves as `current + c * (target - current)`.
+/// [`new`](Ballistics::new) returns `None` otherwise. The smoother that reads the times turns them
+/// into its own coefficients.
 ///
 /// # Examples
 ///
 /// ```
-/// use tutti_units::{Ballistics, SampleRate, Seconds};
+/// use tutti_units::{Ballistics, Seconds};
 ///
 /// let meter = Ballistics::new(Seconds::new(0.01), Seconds::new(0.1)).unwrap();
-/// let (attack, release) = meter.to_coefficients(SampleRate::HZ_48000);
-/// assert!(attack > release, "the shorter time closes more of the gap per sample");
+/// assert_eq!(meter.attack(), Seconds::new(0.01));
+/// assert_eq!(meter.release(), Seconds::new(0.1));
 /// assert!(Ballistics::new(Seconds::new(-1.0), Seconds::new(0.1)).is_none());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -359,33 +357,6 @@ impl Ballistics {
     #[must_use]
     pub fn release(self) -> Seconds {
         self.release
-    }
-
-    /// Returns the coefficients `(attack, release)` of a one-pole smoother that is updated once
-    /// per frame at `rate`, as `new = old + coefficient * (target - old)`.
-    ///
-    /// Each is `1 - exp(-1 / (t * rate))` (see [`Seconds::to_one_pole_coefficient`]), or 1.0 for a
-    /// time of zero.
-    #[inline]
-    #[must_use]
-    pub fn to_coefficients(self, rate: SampleRate) -> (f64, f64) {
-        (
-            self.attack.to_one_pole_coefficient(rate),
-            self.release.to_one_pole_coefficient(rate),
-        )
-    }
-
-    /// Returns the attack coefficient if `rising` is true, otherwise the release coefficient, for
-    /// a smoother that is updated every `dt` seconds (see
-    /// [`Seconds::to_one_pole_coefficient_over`]).
-    ///
-    /// A time of zero gives 1.0, and a `dt` that is not above zero gives 0.0 unless the time is
-    /// zero.
-    #[inline]
-    #[must_use]
-    pub fn to_coefficient_over(self, rising: bool, dt: Seconds) -> f64 {
-        let time = if rising { self.attack } else { self.release };
-        time.to_one_pole_coefficient_over(dt)
     }
 }
 

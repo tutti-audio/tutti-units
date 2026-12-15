@@ -52,46 +52,6 @@ impl Hz {
     pub fn to_radians_per_frame(self, rate: SampleRate) -> Radians {
         Radians::new(core::f64::consts::TAU * (self.get() / rate.get()))
     }
-
-    /// Returns the coefficient `c = 1 - exp(-2 pi fc / fs)` of the one-pole low-pass filter whose
-    /// corner is this frequency, for a filter applied once per frame at `rate`:
-    /// `y += c * (x - y)`. The time constant is `1 / (2 pi fc)`.
-    ///
-    /// It is computed as `-expm1(-2 pi fc / fs)`, so a low cutoff at a high rate keeps its
-    /// relative precision where `1 - exp(..)` would lose it. For a cutoff in `0..=rate / 2`; a
-    /// cutoff of zero gives 0.0 (the output never moves).
-    ///
-    /// ```
-    /// use tutti_units::{Hz, SampleRate};
-    ///
-    /// let rate = SampleRate::HZ_48000;
-    /// let fc = Hz::new(48_000.0 / core::f64::consts::TAU);
-    /// // At `fc = fs / (2 pi)` the time constant is one frame: `c = 1 - 1/e`.
-    /// assert!((fc.to_one_pole_coefficient(rate) - (1.0 - (-1.0f64).exp())).abs() < 1e-15);
-    /// ```
-    #[inline]
-    #[must_use]
-    pub fn to_one_pole_coefficient(self, rate: SampleRate) -> f64 {
-        -libm::expm1(-self.to_radians_per_frame(rate).get())
-    }
-
-    /// Returns the pole `exp(-2 pi fc / fs)` of the one-pole low-pass filter whose corner is this
-    /// frequency: the fraction of the distance to the target that remains after each frame, so
-    /// that `y = x + r * (y - x)`. It is `1 - c` for `c` from
-    /// [`to_one_pole_coefficient`](Self::to_one_pole_coefficient), and is the more accurate of
-    /// the two when `c` is close to 1.
-    ///
-    /// ```
-    /// use tutti_units::{Hz, SampleRate};
-    ///
-    /// let fc = Hz::new(48_000.0 / core::f64::consts::TAU);
-    /// assert!((fc.to_one_pole_decay(SampleRate::HZ_48000) - (-1.0f64).exp()).abs() < 1e-15);
-    /// ```
-    #[inline]
-    #[must_use]
-    pub fn to_one_pole_decay(self, rate: SampleRate) -> f64 {
-        libm::exp(-self.to_radians_per_frame(rate).get())
-    }
 }
 
 /// The number of frames per second of an audio stream, in hertz.
