@@ -111,7 +111,8 @@ impl Seconds {
         }
     }
 
-    /// Returns the coefficient `c = 1 - exp(-1 / (t * rate))` of a one-pole smoothing filter
+    /// Returns the coefficient `c = 1 - exp(-1 / (t * rate))`, computed as `-expm1(-1 / (t * rate))`
+    /// so that a long time constant keeps its relative precision, of a one-pole smoothing filter
     /// with this time constant `t`, for a filter applied once per frame at `rate`:
     /// `y += c * (x - y)`.
     ///
@@ -158,16 +159,12 @@ impl Seconds {
     }
 
     /// `1 − exp(−1 / n)` for a decay length of `n` steps: 1 for an `n`
-    /// that is not above zero (or NaN), 0 for an infinite one. The
-    /// exponential is `libm`'s, so the coefficient is the same on every
-    /// target.
+    /// that is not above zero (or NaN), 0 for an infinite one. It is
+    /// `−expm1(−1 / n)`, which keeps its relative precision for a long
+    /// `n`, and `libm`'s, so it is the same on every target.
     #[inline]
     fn one_pole(n: f64) -> f64 {
-        if n > 0.0 {
-            1.0 - libm::exp(-1.0 / n)
-        } else {
-            1.0
-        }
+        if n > 0.0 { -libm::expm1(-1.0 / n) } else { 1.0 }
     }
 
     /// Applies `round`, then converts to `usize`. Non-finite and negative inputs give zero.

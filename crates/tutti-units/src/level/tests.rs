@@ -8,13 +8,13 @@ fn pair(attack: f64, release: f64) -> Ballistics {
     Ballistics::new(Seconds::new(attack), Seconds::new(release)).expect("a valid pair")
 }
 
-/// The coefficients are `1 - exp(-1 / (t * rate))`, the one-pole step that closes `1 - 1/e`
+/// The coefficients are `-expm1(-1 / (t * rate))`, the one-pole step that closes `1 - 1/e`
 /// of the gap in `t` seconds, pinned against the closed form to `1e-15` relative; narrowed
 /// once they are the closed form's `f32`.
 #[test]
 fn coeffs_are_one_minus_exp_of_minus_one_over_time_times_rate() {
     let (attack, release) = pair(0.01, 0.1).to_coefficients(SampleRate::new(RATE).unwrap());
-    let closed = |t: f64| 1.0 - (-1.0 / (t * RATE)).exp();
+    let closed = |t: f64| -(-1.0 / (t * RATE)).exp_m1();
     assert!(((attack - closed(0.01)) / attack).abs() < 1e-15, "{attack}");
     assert!(
         ((release - closed(0.1)) / release).abs() < 1e-15,

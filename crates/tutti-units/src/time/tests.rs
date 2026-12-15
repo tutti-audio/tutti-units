@@ -293,8 +293,8 @@ fn one_pole_zero_time_is_instant_and_bad_input_is_defined() {
     }
 }
 
-/// `to_one_pole_coefficient` is the closed form `1 - exp(-1 / (tau * rate))` to `1e-15` relative and
-/// `to_one_pole_coefficient_over` is `1 - exp(-step / tau)` to `1e-12` relative, both in `f64`; narrowed
+/// `to_one_pole_coefficient` is the closed form `-expm1(-1 / (tau * rate))` to `1e-15` relative and
+/// `to_one_pole_coefficient_over` is `-expm1(-step / tau)` to `1e-12` relative, both in `f64`; narrowed
 /// once they are the closed form's `f32`.
 #[test]
 fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
@@ -304,7 +304,7 @@ fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
         (1_000.0, 96_000.0),
         (1e-5, 8_000.0),
     ] {
-        let closed = 1.0 - (-1.0 / (tau * rate)).exp();
+        let closed = -(-1.0 / (tau * rate)).exp_m1();
         let c = Seconds(tau).to_one_pole_coefficient(SampleRate::new(rate).unwrap());
         assert!(
             ((c - closed) / closed).abs() <= 1e-15,
@@ -312,7 +312,7 @@ fn the_one_pole_coefficients_are_the_closed_form_in_f64() {
         );
         assert_eq!(c as f32, closed as f32);
         let step = 1.0 / rate;
-        let closed_over = 1.0 - (-step / tau).exp();
+        let closed_over = -(-step / tau).exp_m1();
         let over = Seconds(tau).to_one_pole_coefficient_over(Seconds(step));
         assert!(
             ((over - closed_over) / closed_over).abs() <= 1e-12,
@@ -341,4 +341,26 @@ fn one_pole_leave_is_the_exponential_and_is_not_cancelled() {
         );
         assert!((c + r - 1.0).abs() < 1e-15, "τ {t}: {c} + {r}");
     }
+}
+
+/// **A long time constant keeps its relative precision.** At `n = tau * rate = 1e9` frames the
+/// coefficient is `x - x^2/2 + x^3/6` for `x = 1e-9`, to a relative `1e-12`; `1 - exp(-x)` is off by
+/// the rounding of `exp(-x)` near 1, about `1e-16 / 1e-9`, which is over `1e-8` relative.
+#[test]
+fn a_long_time_constant_keeps_its_relative_precision() {
+    let sr = SampleRate::HZ_48000;
+    let x = 1e-9f64;
+    let series = x - x * x / 2.0 + x * x * x / 6.0;
+    let tau = Seconds(1e9 / 48_000.0);
+    let got = tau.to_one_pole_coefficient(sr);
+    assert!(((got - series) / series).abs() < 1e-12, "{got} vs {series}");
+    // The coefficient over a step of one frame is the same figure.
+    let over = tau.to_one_pole_coefficient_over(Seconds(1.0 / 48_000.0));
+    assert!(
+        ((over - series) / series).abs() < 1e-12,
+        "{over} vs {series}"
+    );
+    // The form this replaced fails the same bound.
+    let naive = 1.0 - (-x).exp();
+    assert!(((naive - series) / series).abs() > 1e-9, "{naive}");
 }
