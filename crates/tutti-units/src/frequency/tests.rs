@@ -183,3 +183,28 @@ fn finite_or_keeps_a_finite_value_and_replaces_a_non_finite_one() {
     // A NaN fallback is returned as given, not repaired.
     assert!(Hz(f64::NAN).finite_or(Hz(f64::NAN)).get().is_nan());
 }
+
+/// A cutoff of `fs / (2 pi)` has a time constant of one frame: the pole is `exp(-1)` and the
+/// coefficient its complement. The two sum to one, and a low cutoff at a high rate keeps its
+/// relative precision where `1 - pole` has none.
+#[test]
+fn a_cutoff_one_pole_is_exp_minus_one_at_a_frame_and_keeps_its_precision() {
+    let rate = SampleRate::HZ_48000;
+    let fc = Hz::new(48_000.0 / core::f64::consts::TAU);
+    assert!((fc.to_one_pole_decay(rate) - (-1.0f64).exp()).abs() <= f64::EPSILON);
+    let sum = fc.to_one_pole_decay(rate) + fc.to_one_pole_coefficient(rate);
+    assert!((sum - 1.0).abs() <= f64::EPSILON);
+    let rate = SampleRate::HZ_192000;
+    for hz in [1.0, 1e-3] {
+        let x = core::f64::consts::TAU * hz / rate.get();
+        // `-expm1(-x) = x - x^2/2 + x^3/6 - x^4/24`, to a relative error under `x^4 / 120`.
+        let series = x - x.powi(2) / 2.0 + x.powi(3) / 6.0 - x.powi(4) / 24.0;
+        let got = Hz::new(hz).to_one_pole_coefficient(rate);
+        assert!(
+            ((got - series) / series).abs() < 1e-15,
+            "{hz} Hz: {got} vs {series}"
+        );
+    }
+    assert_eq!(Hz::ZERO.to_one_pole_coefficient(rate), 0.0);
+    assert_eq!(Hz::ZERO.to_one_pole_decay(rate), 1.0);
+}
