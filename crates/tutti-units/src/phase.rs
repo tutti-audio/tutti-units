@@ -162,24 +162,26 @@ impl PhaseIncrement {
         PhaseIncrement::new(frequency.get() / sample_rate.get())
     }
 
-    /// Returns the increment per frame of an oscillator at `frequency`, limited to `0..=0.5`
-    /// cycles a frame: a frequency below zero or not finite holds the phase, and one above
-    /// Nyquist (half the sample rate) runs at Nyquist.
+    /// The increment of an oscillator at the Nyquist frequency, half the sample rate: half a
+    /// cycle a frame, the fastest a sampled oscillator can run without aliasing.
+    ///
+    /// An oscillator that must stay at or below Nyquist limits its increment with the derived
+    /// [`clamp`](Self::clamp), after it has replaced a frequency that is not finite:
     ///
     /// ```
     /// use tutti_units::{Hz, PhaseIncrement, SampleRate};
     ///
     /// let rate = SampleRate::HZ_48000;
-    /// assert_eq!(PhaseIncrement::from_frequency_clamped(Hz::new(12_000.0), rate), PhaseIncrement::new(0.25));
-    /// assert_eq!(PhaseIncrement::from_frequency_clamped(Hz::new(30_000.0), rate), PhaseIncrement::new(0.5));
-    /// assert_eq!(PhaseIncrement::from_frequency_clamped(Hz::new(-5.0), rate), PhaseIncrement::new(0.0));
-    /// assert_eq!(PhaseIncrement::from_frequency_clamped(Hz::new(f64::NAN), rate), PhaseIncrement::new(0.0));
+    /// let step = |hz: f64| {
+    ///     PhaseIncrement::from_frequency(Hz::new(hz).finite_or(Hz::ZERO), rate)
+    ///         .clamp(PhaseIncrement::ZERO, PhaseIncrement::NYQUIST)
+    /// };
+    /// assert_eq!(step(12_000.0), PhaseIncrement::new(0.25));
+    /// assert_eq!(step(30_000.0), PhaseIncrement::NYQUIST);
+    /// assert_eq!(step(-5.0), PhaseIncrement::ZERO);
+    /// assert_eq!(step(f64::NAN), PhaseIncrement::ZERO);
     /// ```
-    #[inline]
-    pub fn from_frequency_clamped(frequency: Hz, sample_rate: SampleRate) -> PhaseIncrement {
-        let f = frequency.finite_or(Hz::ZERO).get();
-        PhaseIncrement::new((f / sample_rate.get()).clamp(0.0, 0.5))
-    }
+    pub const NYQUIST: PhaseIncrement = PhaseIncrement(0.5);
 }
 
 /// The position of an oscillator within its cycle, stored as a 64-bit fixed-point fraction of a
