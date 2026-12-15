@@ -4,7 +4,7 @@ use core::fmt::{Debug, Display};
 use core::iter::Sum;
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, SubAssign};
 
-use crate::Quantity;
+use crate::{Quantity, RunningPhase};
 
 /// A real number type DSP code is generic over: `f32` or `f64`. A filter, an oscillator or any
 /// other routine written over `R: Real` runs at either width.
@@ -124,6 +124,45 @@ pub trait Real:
     /// ```
     #[must_use]
     fn from_count(n: u32) -> Self;
+    /// Converts a phase accumulator ([`RunningPhase`]) to this float type, as a fraction of a
+    /// cycle in `[0, 1)`.
+    ///
+    /// The result is truncated to the float's precision (its
+    /// [`MANTISSA_DIGITS`](Real::MANTISSA_DIGITS) top bits of the phase), so it never rounds up
+    /// to `1.0`. Multiply by [`TAU`](Real::TAU) for radians.
+    ///
+    /// ```
+    /// use tutti_units::{PhaseStep, Real, RunningPhase};
+    ///
+    /// let half = RunningPhase::ZERO.wrapping_add(PhaseStep::new(1 << 63));
+    /// assert_eq!(f32::from_phase(half), 0.5);
+    /// assert_eq!(f64::from_phase(half), 0.5);
+    /// ```
+    #[must_use]
+    fn from_phase(p: RunningPhase) -> Self {
+        Self::from_fraction_bits(p.get())
+    }
+    /// Reads a 64-bit word as a binary fraction (the word divided by `2^64`) and returns it as
+    /// this float type, in `[0, 1)`.
+    ///
+    /// Only the top [`MANTISSA_DIGITS`](Real::MANTISSA_DIGITS) bits are kept, so uniform bits
+    /// give values uniform over steps of `2^-MANTISSA_DIGITS`, and the result never rounds up
+    /// to `1.0`.
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(f32::from_fraction_bits(1 << 63), 0.5);
+    /// assert_eq!(f64::from_fraction_bits(u64::MAX), 1.0 - 2f64.powi(-53));
+    /// ```
+    #[must_use]
+    fn from_fraction_bits(bits: u64) -> Self {
+        let digits = Self::MANTISSA_DIGITS;
+        let top = bits >> (u64::BITS - digits);
+        // `top` has at most `MANTISSA_DIGITS` bits and the scale is a power of two, so the `f64`
+        // product is exact and so is the narrowing to `Self`.
+        Self::from_design(top as f64 * (1.0 / (1_u64 << digits) as f64))
+    }
     /// The absolute value.
     #[must_use]
     fn abs(self) -> Self;
