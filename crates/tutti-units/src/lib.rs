@@ -138,7 +138,7 @@ pub use real::Real;
 pub use space::{ArcDegrees, Azimuth, Direction, Elevation, Metres, Speed};
 pub use stereo::{Balance, Mix, Pan, Spread, StereoWidth};
 pub use tempo::{
-    Beat, BeatDuration, BeatsPerCycle, Bpm, FramesPerBeat, LoopRange, PlaybackRate,
+    Beat, BeatDuration, BeatsPerCycle, Bpm, FramesPerBeat, LoopRange, PlaybackRate, StretchFactor,
     TryFromLoopRangeError,
 };
 pub use time::{Seconds, TimecodeFrames};

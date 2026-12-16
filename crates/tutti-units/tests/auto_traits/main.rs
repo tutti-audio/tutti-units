@@ -10,8 +10,8 @@ use tutti_units::{
     Messages, Metres, Mix, ModulationIndex, Moment, Normalized, OutOfRange, Pan, ParamId,
     PerTripDecay, Phase, PhaseIncrement, PhaseStep, PlaybackRate, Q, Radians, ReadPosition,
     Recoveries, Resonance, Resyncs, RunningPhase, SamplePosition, SampleRate, SampleSpan, Samples,
-    Seconds, Semitones, Speed, Spread, StereoWidth, Tail, TimecodeFrames, TryFromBallisticsError,
-    TryFromLoopRangeError, Velocity,
+    Seconds, Semitones, Speed, Spread, StereoWidth, StretchFactor, Tail, TimecodeFrames,
+    TryFromBallisticsError, TryFromLoopRangeError, Velocity,
 };
 
 fn assert_send_sync<T: Send + Sync + 'static>() {}
@@ -81,6 +81,8 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<PhaseStep>();
     assert_send_sync::<PlaybackRate>();
     assert_send_sync::<OutOfRange<PlaybackRate>>();
+    assert_send_sync::<StretchFactor>();
+    assert_send_sync::<OutOfRange<StretchFactor>>();
     assert_send_sync::<Q>();
     assert_send_sync::<Radians>();
     assert_send_sync::<ReadPosition>();

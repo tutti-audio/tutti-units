@@ -171,6 +171,79 @@ mod playback_rate_range {
     }
 }
 
+mod stretch_factor_range {
+    //! `StretchFactor` keeps the range-checked contract: `new` refuses, `TryFrom` and serde agree with it,
+    //! and `Unit::from_raw` saturates.
+
+    #[cfg(feature = "serde")]
+    use crate::range_contract::check_range_serde;
+    use crate::range_contract::{RangeContract, check_range_contract};
+    use tutti_units::{OutOfRange, StretchFactor, Unit};
+
+    /// A stretch is within `0.25..=4.0`, both ends included; NaN, the infinities, zero and negatives are refused.
+    #[test]
+    fn a_stretch_is_within_a_quarter_and_four() {
+        let c = RangeContract {
+            new: StretchFactor::new,
+            get: StretchFactor::get,
+            valid: &[0.25, 0.5, 1.0, 2.0, 4.0],
+            invalid: &[
+                0.2499,
+                4.0001,
+                0.0,
+                -0.0,
+                -1.0,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NAN,
+            ],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+        assert_eq!(
+            StretchFactor::try_from(8.0),
+            Err(OutOfRange::<StretchFactor>(8.0))
+        );
+        assert!(OutOfRange::<StretchFactor>(8.0).to_string().contains("8"));
+        assert!(
+            OutOfRange::<StretchFactor>(8.0)
+                .to_string()
+                .contains("0.25..=4"),
+            "{}",
+            OutOfRange::<StretchFactor>(8.0)
+        );
+    }
+
+    /// `from_raw` holds the range whatever it is handed: a value past an end lands on that end,
+    /// an infinity on its nearer end, and a NaN reads the neutral.
+    #[test]
+    fn from_raw_saturates_and_a_nan_reads_the_neutral() {
+        assert_eq!(StretchFactor::from_raw(8.0), StretchFactor::MAX);
+        assert_eq!(StretchFactor::from_raw(10.0).get(), 4.0);
+        assert_eq!(StretchFactor::from_raw(0.1), StretchFactor::MIN);
+        assert_eq!(StretchFactor::from_raw(1e300), StretchFactor::MAX);
+        assert_eq!(StretchFactor::from_raw(f64::NAN).get(), 1.0);
+        assert_eq!(StretchFactor::from_raw(f64::INFINITY), StretchFactor::MAX);
+        assert_eq!(
+            StretchFactor::from_raw(f64::NEG_INFINITY),
+            StretchFactor::MIN
+        );
+        assert_eq!(StretchFactor::from_raw(f64::NAN), StretchFactor::NEUTRAL);
+        assert_eq!(StretchFactor::clamped(f64::NAN), StretchFactor::NEUTRAL);
+        assert_eq!(StretchFactor::from_raw(2.0).get(), 2.0);
+    }
+
+    /// The default is the neutral, and it is a valid value.
+    #[test]
+    fn the_default_is_the_valid_neutral() {
+        assert_eq!(StretchFactor::default(), StretchFactor::NEUTRAL);
+        assert_eq!(StretchFactor::new(1.0), Some(StretchFactor::default()));
+        assert_eq!(StretchFactor::UNITY, StretchFactor::NEUTRAL);
+        assert_eq!(StretchFactor::default().get(), 1.0);
+    }
+}
+
 mod serde_values {
     //! The composite values a document holds read back through their checks.
     #![cfg(feature = "serde")]

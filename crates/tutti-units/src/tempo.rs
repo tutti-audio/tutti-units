@@ -1,4 +1,4 @@
-//! `Beat`, `BeatDuration`, `Bpm`, `FramesPerBeat`, `BeatsPerCycle`, `PlaybackRate` and `LoopRange`.
+//! `Beat`, `BeatDuration`, `Bpm`, `FramesPerBeat`, `BeatsPerCycle`, `PlaybackRate`, `StretchFactor` and `LoopRange`.
 
 use crate::{At, OutOfRange, SampleRate, Seconds, Unit};
 
@@ -386,6 +386,37 @@ pub struct PlaybackRate(f64);
 
 impl PlaybackRate {
     /// The rate 1.0, the original speed.
+    pub const UNITY: Self = Self::NEUTRAL;
+}
+
+/// How much longer time-scale modification makes a clip: output duration over input duration,
+/// from 0.25 to 4.0. 1.0 leaves the length, 2.0 plays the clip at half speed and 0.5 at double
+/// speed, in both cases leaving the pitch where it was.
+///
+/// Julius O. Smith, *Spectral Audio Signal Processing*, "Time Scale Modification": the ratio
+/// `Rs / Ra` of the synthesis hop to the analysis hop. It is a fact of a clip, apart from
+/// [`PlaybackRate`], which moves the pitch with the speed, and from a pitch shift, which moves the
+/// pitch alone; the three compose by multiplication. The range is 0.25 to 4.0:
+/// [`new`](StretchFactor::new) returns `None` outside it and for NaN, and so does
+/// `TryFrom<f64>`; [`clamped`](StretchFactor::clamped) limits the value instead.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::StretchFactor;
+///
+/// assert_eq!(StretchFactor::new(2.0).map(StretchFactor::get), Some(2.0));
+/// assert_eq!(StretchFactor::new(8.0), None);
+/// assert_eq!(StretchFactor::clamped(8.0), StretchFactor::MAX);
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[unit(Serde(feature = "serde"))]
+#[unit(range(min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
+pub struct StretchFactor(f64);
+
+impl StretchFactor {
+    /// No stretch: the output is as long as the input.
     pub const UNITY: Self = Self::NEUTRAL;
 }
 
