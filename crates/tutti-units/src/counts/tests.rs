@@ -85,6 +85,26 @@ fn saturating_sub_is_the_count_since_and_zero_past_a_reset() {
     assert_eq!(Calls::new(7).saturating_sub(Calls::ZERO), Calls::new(7));
 }
 
+/// Each field subtracts on its own and stops at zero.
+#[test]
+fn losses_saturating_sub_is_field_wise() {
+    let four = |l, e, r, t| Losses {
+        lost: l,
+        evicted: e,
+        refused: r,
+        late: t,
+    };
+    assert_eq!(
+        four(10, 2, 7, 0).saturating_sub(four(4, 5, 7, 3)),
+        four(6, 0, 0, 0)
+    );
+    assert_eq!(
+        four(1, 2, 3, 4).saturating_sub(Losses::ZERO),
+        four(1, 2, 3, 4)
+    );
+    assert_eq!(Losses::ZERO.saturating_sub(four(1, 1, 1, 1)), Losses::ZERO);
+}
+
 /// Each field adds to its own field, and `dropped` leaves `late` out.
 #[test]
 fn addition_is_field_wise_and_dropped_excludes_late() {

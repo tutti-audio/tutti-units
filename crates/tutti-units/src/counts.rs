@@ -243,6 +243,26 @@ impl Losses {
     pub const fn total(self) -> u64 {
         self.dropped().saturating_add(self.late)
     }
+
+    /// Returns `self - earlier`, each count on its own, or zero for a count where `earlier` is
+    /// larger. Use it to find the losses between two readings of the same counter.
+    ///
+    /// ```
+    /// use tutti_units::Losses;
+    /// let now = Losses::lost(9) + Losses::late(2);
+    /// let before = Losses::lost(4) + Losses::late(5);
+    /// assert_eq!(now.saturating_sub(before), Losses::lost(5));
+    /// ```
+    #[inline]
+    #[must_use]
+    pub const fn saturating_sub(self, earlier: Losses) -> Losses {
+        Losses {
+            lost: self.lost.saturating_sub(earlier.lost),
+            evicted: self.evicted.saturating_sub(earlier.evicted),
+            refused: self.refused.saturating_sub(earlier.refused),
+            late: self.late.saturating_sub(earlier.late),
+        }
+    }
 }
 
 /// Adds each count separately, stopping at `u64::MAX` instead of overflowing.
