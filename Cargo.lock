@@ -709,7 +709,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-atomic-cell"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=107df38c922971f816c809a874fa36eec90ebfbe#107df38c922971f816c809a874fa36eec90ebfbe"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=9bbe158f54e65a3e6c680288386d835326410e2d#9bbe158f54e65a3e6c680288386d835326410e2d"
 dependencies = [
  "loom",
  "tutti-rt-atomic-cell-derive",
@@ -718,7 +718,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-atomic-cell-derive"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=107df38c922971f816c809a874fa36eec90ebfbe#107df38c922971f816c809a874fa36eec90ebfbe"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=9bbe158f54e65a3e6c680288386d835326410e2d#9bbe158f54e65a3e6c680288386d835326410e2d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -728,7 +728,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-gauge"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=107df38c922971f816c809a874fa36eec90ebfbe#107df38c922971f816c809a874fa36eec90ebfbe"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=9bbe158f54e65a3e6c680288386d835326410e2d#9bbe158f54e65a3e6c680288386d835326410e2d"
 dependencies = [
  "loom",
  "tutti-rt-atomic-cell",
@@ -738,7 +738,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-scope"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=107df38c922971f816c809a874fa36eec90ebfbe#107df38c922971f816c809a874fa36eec90ebfbe"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=9bbe158f54e65a3e6c680288386d835326410e2d#9bbe158f54e65a3e6c680288386d835326410e2d"
 
 [[package]]
 name = "tutti-tempo"

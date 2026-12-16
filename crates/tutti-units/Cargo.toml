@@ -32,7 +32,7 @@ tutti-units-derive = { version = "=0.1.0", path = "../tutti-units-derive" }
 thiserror = { workspace = true }
 # The counts and the float units are stored in an atomic word: this crate implements
 # the traits that say how (`Count`, `AtomicWord`) for its own types.
-tutti-rt-atomic-cell = { git = "https://github.com/tutti-audio/tutti-rt", rev = "107df38c922971f816c809a874fa36eec90ebfbe", version = "0.1.0" }
+tutti-rt-atomic-cell = { git = "https://github.com/tutti-audio/tutti-rt", rev = "9bbe158f54e65a3e6c680288386d835326410e2d", version = "0.1.0" }
 
 [dev-dependencies]
 # The range contract every range-checked type is tested against.
@@ -40,7 +40,7 @@ tutti-test-support = { path = "../../testing/tutti-test-support" }
 # The range-checked types' serde is tested against a real format.
 serde_json = "1.0.100"
 # The counts are exercised through a real counter and gauge.
-tutti-rt-gauge = { git = "https://github.com/tutti-audio/tutti-rt", rev = "107df38c922971f816c809a874fa36eec90ebfbe", version = "0.1.0" }
+tutti-rt-gauge = { git = "https://github.com/tutti-audio/tutti-rt", rev = "9bbe158f54e65a3e6c680288386d835326410e2d", version = "0.1.0" }
 
 [package.metadata.docs.rs]
 all-features = true
