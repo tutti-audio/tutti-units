@@ -32,7 +32,7 @@ tutti-units-derive = { version = "=0.1.0", path = "../tutti-units-derive" }
 thiserror = { workspace = true }
 # The counts implement `Count` and the float units are `NoUninit`, the traits `tutti-rt-metrics`
 # needs to keep them in a counter and a gauge. Its crates share one revision.
-tutti-rt-metrics = { git = "https://github.com/tutti-audio/tutti-rt", rev = "5980db19d72590cb8a7694fec5e340728c7b8de5", version = "0.1.0" }
+tutti-rt-metrics = { git = "https://github.com/tutti-audio/tutti-rt", rev = "9a736b57b8a6b96883425d71b2114856e71d0cb2", version = "0.1.0", default-features = false }
 # `#[derive(NoUninit)]` on the float units, the bound of a gauge's value (derive only; no unsafe here).
 bytemuck = { version = "1.16", features = ["derive"] }
 

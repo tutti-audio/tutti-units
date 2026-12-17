@@ -738,18 +738,12 @@ dependencies = [
 [[package]]
 name = "tutti-rt-metrics"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=5980db19d72590cb8a7694fec5e340728c7b8de5#5980db19d72590cb8a7694fec5e340728c7b8de5"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=9a736b57b8a6b96883425d71b2114856e71d0cb2#9a736b57b8a6b96883425d71b2114856e71d0cb2"
 dependencies = [
  "atomic",
  "bytemuck",
  "loom",
- "tutti-rt-scope",
 ]
-
-[[package]]
-name = "tutti-rt-scope"
-version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=5980db19d72590cb8a7694fec5e340728c7b8de5#5980db19d72590cb8a7694fec5e340728c7b8de5"
 
 [[package]]
 name = "tutti-tempo"
