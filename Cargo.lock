@@ -707,7 +707,6 @@ dependencies = [
 name = "tutti-curve"
 version = "0.1.0"
 dependencies = [
- "libm",
  "serde",
  "serde_json",
  "tutti-test-support",

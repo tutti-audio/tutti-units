@@ -1,11 +1,14 @@
 //! Easing curves and automation: how a value moves from one value to another over time.
 //!
+//! This crate holds pure curve value types and nothing else: no signal-processing algorithm,
+//! no runtime state.
+//!
 //! A [`Law`] is the shape of a move: linear, a hold, a power curve, an exponential or a smooth
 //! S-curve. A [`Piece`] moves a value from one number to another along a law, and is read at a
 //! progress from 0 to 1. A [`Trajectory`] strings pieces along a timeline measured in beats
 //! ([`Beat`](tutti_units::Beat)): a list of [`Breakpoint`]s, each with a value and the law used
 //! to reach the next, which is how an automation lane (a parameter changing over a song) is
-//! stored. [`FadeLaw`] gives the two gains of a crossfade. Evaluating a law never allocates, so
+//! stored. Evaluating a law never allocates, so
 //! it can be done inside an audio callback.
 //!
 //! The unit types in this crate's signatures come from `tutti-units`, which this crate
@@ -34,7 +37,7 @@
 //! Off by default (`default = []`).
 //!
 //! - `serde`: `Serialize`/`Deserialize` on `Law`, `Exponent` and `Curvature` (read back through
-//!   their checks), `FadeLaw`, `Piece`, `Breakpoint` and `Trajectory` (read back through
+//!   their checks), `Piece`, `Breakpoint` and `Trajectory` (read back through
 //!   [`Trajectory::add_breakpoint`], so the points are in order), and `tutti-units`' `serde`
 //!   with them.
 #![forbid(unsafe_code)]
@@ -44,8 +47,6 @@
 
 extern crate alloc;
 
-mod fade;
-mod frame_progress;
 mod law;
 mod parameter;
 mod piece;
@@ -53,8 +54,6 @@ mod trajectory;
 
 pub use tutti_units;
 
-pub use fade::{FADE_DURATION, FadeLaw, fade_frames};
-pub use frame_progress::FrameProgress;
 pub use law::Law;
 pub use parameter::{Curvature, Exponent};
 pub use piece::Piece;

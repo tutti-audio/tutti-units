@@ -50,8 +50,7 @@ pub enum Law {
     /// frequency sweep linear in pitch).
     Exp(Curvature),
     /// `6t^5 - 15t^4 + 10t^3` (Ken Perlin's "smootherstep"): an S-curve with zero slope and zero
-    /// curvature at both ends. It is the amplitude law of
-    /// [`FadeLaw::EqualAmplitude`](crate::FadeLaw::EqualAmplitude).
+    /// curvature at both ends.
     Smootherstep,
 }
 

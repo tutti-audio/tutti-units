@@ -16,7 +16,7 @@ workspace = true
 
 [features]
 default = []
-# `Serialize`/`Deserialize` on `Law`, `Exponent`, `Curvature`, `FadeLaw`, `Piece`,
+# `Serialize`/`Deserialize` on `Law`, `Exponent`, `Curvature`, `Piece`,
 # `Breakpoint` and `Trajectory` (read back through `Trajectory::add_breakpoint`, so the
 # points are in order), with the unit newtypes they are built from.
 serde = ["dep:serde", "tutti-units/serde"]
@@ -24,9 +24,6 @@ serde = ["dep:serde", "tutti-units/serde"]
 [dependencies]
 # The unit newtypes (`Beat`, `Normalized`, `Samples`) the curves are written in.
 tutti-units = { version = "0.1.0", path = "../tutti-units" }
-# `FadeLaw`'s `cos` and `sin` and `FrameProgress`'s `ceil` are `libm`'s pure-Rust ones, so a
-# value does not depend on the platform's C math library.
-libm = "0.2.15"
 serde = { version = "1.0.200", optional = true, default-features = false, features = ["derive", "alloc"] }
 
 [dev-dependencies]
