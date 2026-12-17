@@ -355,7 +355,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
         "Returns `Some` if the value is {what}, and `None` otherwise.\n\nThe value is never changed to fit."
     );
     // `raw + 0.0` holds -0.0 as +0.0 and leaves every other float as it is.
-    let held = if is_f64 {
+    let stored = if is_f64 {
         quote!(#binding + 0.0)
     } else {
         quote!(#binding)
@@ -419,7 +419,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
             #[must_use]
             pub const fn new(#binding: #raw) -> ::core::option::Option<Self> {
                 if #valid {
-                    ::core::option::Option::Some(Self(#held))
+                    ::core::option::Option::Some(Self(#stored))
                 } else {
                     ::core::option::Option::None
                 }

@@ -236,7 +236,7 @@ fn bar_position_within(
     // Bar `k` starts at `origin + bar_length * k`, rounded as `bar_start`
     // rounds it. The quotient can land a rounding step either side of that line
     // when `origin` is not a dyadic beat (`4.1 - 0.1` divides to just under 1),
-    // so the bar is settled against the start itself: the last bar whose start
+    // so the bar is resolved against the start itself: the last bar whose start
     // is at or before `beat`. `bar_at(bar_start(n))` is then bar `n`, on its
     // downbeat, at every origin.
     let start_of = |bars: i64| origin + bar_length * bars as f64;

@@ -9,7 +9,7 @@ mod sample_span_range {
     use crate::range_contract::{RangeContract, check_range_contract};
     use tutti_units::{OutOfRange, SampleSpan, Unit};
 
-    /// A span of frames is within `0..=f64::MAX`: NaN, the infinities and every negative are refused, and a negative zero is held as zero.
+    /// A span of frames is within `0..=f64::MAX`: NaN, the infinities and every negative are refused, and a negative zero is stored as zero.
     #[test]
     fn a_span_is_within_zero_and_f64_max() {
         let c = RangeContract {
@@ -64,15 +64,15 @@ mod sample_span_range {
         assert_eq!(SampleSpan::NEUTRAL, SampleSpan::NEUTRAL);
     }
 
-    /// A negative zero is accepted and held as positive zero, so no value reads its sign.
+    /// A negative zero is accepted and stored as positive zero, so no value reads its sign.
     #[test]
     fn negative_zero_is_held_as_positive_zero() {
-        let held = [
+        let zeros = [
             SampleSpan::new(-0.0).unwrap(),
             SampleSpan::from_raw(-0.0),
             SampleSpan::clamped(-0.0),
         ];
-        for value in held {
+        for value in zeros {
             assert!(value.get().is_sign_positive(), "{value}");
             assert_eq!(value, SampleSpan::NEUTRAL);
         }

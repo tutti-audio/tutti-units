@@ -97,15 +97,15 @@ mod metres_range {
         assert_eq!(Metres::NEUTRAL, Metres::NEUTRAL);
     }
 
-    /// A negative zero is accepted and held as positive zero, so no value reads its sign.
+    /// A negative zero is accepted and stored as positive zero, so no value reads its sign.
     #[test]
     fn negative_zero_is_held_as_positive_zero() {
-        let held = [
+        let zeros = [
             Metres::new(-0.0).unwrap(),
             Metres::from_raw(-0.0),
             Metres::clamped(-0.0),
         ];
-        for value in held {
+        for value in zeros {
             assert!(value.get().is_sign_positive(), "{value}");
             assert_eq!(value, Metres::NEUTRAL);
         }

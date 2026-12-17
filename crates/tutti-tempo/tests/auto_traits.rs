@@ -1,5 +1,5 @@
 //! Every public type of `tutti-tempo` is `Send + Sync`, so a map crosses to the audio thread
-//! and a view is held for a block on it. A type that stops being one fails to compile here.
+//! and a view is kept for a block on it. A type that stops being one fails to compile here.
 
 use tutti_tempo::{
     ClockOrigin, FrameClock, TempoCell, TempoError, TempoMap, TempoPoint, TempoSegment, TempoView,

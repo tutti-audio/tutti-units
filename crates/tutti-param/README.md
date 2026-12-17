@@ -6,7 +6,7 @@
 
 A value shared between a user interface and the audio callback, with its unit in its type: a `Param<Hz>` is a cutoff and cannot be given a decibel value.
 
-- `Param<V>` holds one value that one thread can change while another reads it. The value is a unit or a `Stepped` value (held as its step index) in a shared atomic `f64`. `load` and `store` never lock, allocate or wait, so both are safe in the audio callback. Cloning shares the value; `make_unique` stops sharing: it gives this `Param` its own copy of the current value, and the other clones keep the old one, for rendering a snapshot while the live knobs keep moving.
+- `Param<V>` holds one value that one thread can change while another reads it. The value is a unit or a `Stepped` value (stored as its step index) in a shared atomic `f64`. `load` and `store` never lock, allocate or wait, so both are safe in the audio callback. Cloning shares the value; `make_unique` stops sharing: it gives this `Param` its own copy of the current value, and the other clones keep the old one, for rendering a snapshot while the live knobs keep moving.
 - `ParamCell` is the same shared value as a plain `f64`, with no unit type, for code that holds parameters of different units in one list. `ParamCell::to_unshared` returns a new private cell holding the current value, as `make_unique` does for a `Param`.
 - `Param::to_cell` returns the shared cell as a `ParamCell`, which converts to and from an `Arc<AtomicF64>`; this crate re-exports `atomic_float` as `tutti_param::atomic_float`.
 - `Stepped` is a value with a fixed number of states (a `bool`, a `u8`, or an enum with `#[derive(Stepped)]`): a switch or a mode stored as its step number. Reading a step never fails: an index past the end gives the last state.

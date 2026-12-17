@@ -170,7 +170,7 @@ fn a_ranged_interval_may_end_at_f64_max() {
 }
 
 /// An `f64` raw is stored as `raw + 0.0` by `new` of either form and by an interval's
-/// `clamped`, so negative zero is never held; an integer raw is stored as it is.
+/// `clamped`, so negative zero is never stored; an integer raw is stored as it is.
 #[test]
 fn a_ranged_f64_raw_is_stored_as_canonical_zero() {
     for attr in [

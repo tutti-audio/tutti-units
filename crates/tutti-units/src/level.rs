@@ -169,7 +169,7 @@ impl Amplitude {
     #[inline]
     #[must_use]
     pub fn lerp(self, to: Amplitude, t: crate::Normalized) -> Amplitude {
-        // Rounding can step a hair outside the two ends; the result is held in the range.
+        // Rounding can step a hair outside the two ends; the result stays in the range.
         Amplitude::clamped(self.0 + (to.0 - self.0) * t.get())
     }
 }

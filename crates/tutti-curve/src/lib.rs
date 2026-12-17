@@ -1,6 +1,6 @@
 //! Easing curves and automation: how a value moves from one value to another over time.
 //!
-//! A [`Law`] is the shape of a move: linear, held, a power curve, an exponential or a smooth
+//! A [`Law`] is the shape of a move: linear, a hold, a power curve, an exponential or a smooth
 //! S-curve. A [`Piece`] moves a value from one number to another along a law, and is read at a
 //! progress from 0 to 1. A [`Trajectory`] strings pieces along a timeline measured in beats
 //! ([`Beat`](tutti_units::Beat)): a list of [`Breakpoint`]s, each with a value and the law used

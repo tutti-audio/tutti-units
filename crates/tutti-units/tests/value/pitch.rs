@@ -88,15 +88,15 @@ mod cents_span_range {
         assert_eq!(CentsSpan::NEUTRAL, CentsSpan::NEUTRAL);
     }
 
-    /// A negative zero is accepted and held as positive zero, so no value reads its sign.
+    /// A negative zero is accepted and stored as positive zero, so no value reads its sign.
     #[test]
     fn negative_zero_is_held_as_positive_zero() {
-        let held = [
+        let zeros = [
             CentsSpan::new(-0.0).unwrap(),
             CentsSpan::from_raw(-0.0),
             CentsSpan::clamped(-0.0),
         ];
-        for value in held {
+        for value in zeros {
             assert!(value.get().is_sign_positive(), "{value}");
             assert_eq!(value, CentsSpan::NEUTRAL);
         }

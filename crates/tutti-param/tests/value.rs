@@ -77,7 +77,7 @@ fn every_listed_unit_refuses_non_finite_writes_and_round_trips_what_it_accepts()
 }
 
 /// A range-checked unit judges a write by its own range: the ends are in, past them is out, and
-/// a held read of the same cell saturates.
+/// a read of the same cell saturates.
 #[test]
 fn a_range_checked_unit_refuses_a_write_outside_its_range() {
     assert_eq!(Pan::checked_from_cell(-1.0), Some(Pan::MIN));
@@ -92,7 +92,7 @@ fn a_range_checked_unit_refuses_a_write_outside_its_range() {
     assert_eq!(Q::checked_from_cell(0.0), None);
     assert_eq!(Q::checked_from_cell(-1.0), None);
     assert_eq!(Q::checked_from_cell(0.5), Q::new(0.5));
-    // The held read: every cell has a value, a NaN is the neutral.
+    // The read: every cell has a value, a NaN is the neutral.
     assert_eq!(Pan::from_cell(7.0), Pan::MAX);
     assert_eq!(Pan::from_cell(f64::NAN), Pan::NEUTRAL);
     assert_eq!(Normalized::from_cell(-3.0), Normalized::new(0.0).unwrap());
@@ -125,7 +125,7 @@ fn a_plain_unit_accepts_any_finite_write() {
     assert_eq!(Hz::from_cell(f64::INFINITY), Hz::new(f64::INFINITY));
 }
 
-/// A stepped value is its step index: a write is a whole step in `0..COUNT`, a held read rounds
+/// A stepped value is its step index: a write is a whole step in `0..COUNT`, a read rounds
 /// to the nearest step and holds at the last.
 #[test]
 fn a_stepped_value_is_its_step_index() {

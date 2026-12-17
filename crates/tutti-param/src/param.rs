@@ -94,7 +94,7 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// assert_eq!(on_audio_thread.load(), Hz::new(2_000.0));
 /// ```
 ///
-/// A switch or a mode is a param too, held as its step index:
+/// A switch or a mode is a param too, stored as its step index:
 ///
 /// ```
 /// use tutti_param::{Param, Stepped};

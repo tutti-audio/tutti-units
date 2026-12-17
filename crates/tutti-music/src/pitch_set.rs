@@ -4,7 +4,7 @@ use core::iter::FusedIterator;
 use core::ops::{BitAnd, BitOr, Not};
 use tutti_units::Unit;
 
-/// A set of pitch classes, held as twelve bits.
+/// A set of pitch classes, stored as twelve bits.
 ///
 /// The bits are numbered from a reference note: bit 0 is the reference, bit 1 a semitone above
 /// it, and so on. With C as the reference the set is *absolute*, and bit `n` is the class `n`

@@ -108,7 +108,7 @@ fn a_reversed_or_nan_range_cannot_be_built() {
     assert!(LineRange::new(Db::new(f64::NEG_INFINITY), Db::new(f64::INFINITY)).is_some());
 }
 
-/// A range clamps every value read, a held end and a piece's middle alike.
+/// A range clamps every value read, a fixed end and a piece's middle alike.
 #[test]
 fn a_range_clamps_what_is_read() {
     let mut e = Trajectory::new().with_range(unit_db());

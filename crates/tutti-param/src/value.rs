@@ -101,7 +101,7 @@ impl<S: Stepped> Encoding<S> for ByStep {
 /// assert_eq!(Hz::new(440.0).to_cell(), 440.0);
 /// assert_eq!(Pan::checked_from_cell(0.5), Pan::new(0.5));
 /// assert_eq!(Pan::checked_from_cell(2.0), None); // the unit refuses the write
-/// assert_eq!(Pan::from_cell(2.0), Pan::MAX); // a held cell saturates
+/// assert_eq!(Pan::from_cell(2.0), Pan::MAX); // a stored cell saturates
 /// assert_eq!(<bool as ParamValue>::from_cell(1.0), true);
 /// ```
 pub trait ParamValue: Copy + PartialEq + Send + Sync + 'static {

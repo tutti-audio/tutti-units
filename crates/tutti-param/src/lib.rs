@@ -5,9 +5,9 @@
 //! allocate, so both are safe to do inside the callback. `Param<Hz>` and `Param<Db>` are
 //! different types, so a cutoff cannot be given a level. `V` is any [`ParamValue`]: a unit, or a
 //! [`Stepped`] value, a switch or a mode that is one of a fixed number of steps
-//! (`#[derive(Stepped)]` writes it for an enum), held as its step index.
+//! (`#[derive(Stepped)]` writes it for an enum), stored as its step index.
 //!
-//! The value is held in a shared atomic `f64` cell. [`Param::new`], [`Param::make_unique`] and
+//! The value is stored in a shared atomic `f64` cell. [`Param::new`], [`Param::make_unique`] and
 //! [`ParamCell::to_unshared`] allocate a cell, so call them away from the audio callback.
 //! Cloning a `Param` does not allocate, but it changes a reference count, and dropping the last
 //! clone frees the cell, so do both outside the audio callback too. [`Param::to_cell`] returns

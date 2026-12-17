@@ -317,7 +317,7 @@ mod ranged_derive {
     /// store positive zero, for a range that starts at zero and one that crosses it.
     #[test]
     fn negative_zero_is_held_as_positive_zero() {
-        let held = [
+        let inputs = [
             Closed::new(-0.0).unwrap().get(),
             Big::new(-0.0).unwrap().get(),
             Big::from_raw(-0.0).get(),
@@ -327,7 +327,7 @@ mod ranged_derive {
             Tilt::clamped(-0.0).get(),
             (-Tilt::new(0.0).unwrap()).get(),
         ];
-        for raw in held {
+        for raw in inputs {
             assert_eq!(raw, 0.0);
             assert!(raw.is_sign_positive());
         }

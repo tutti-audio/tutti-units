@@ -551,7 +551,7 @@ fn tempo_on_a_frame_is_the_tempo_at_that_second() {
 /// 120 -> 180 over four beats (tempo linear in time, 1.6 s), 180 to beat 8
 /// (until 1.6 + 4 / 3 s), then 60: inside the ramp the slope is 60 BPM / 1.6 s
 /// = 37.5 BPM per second whatever the span; a span that runs past the ramp's
-/// end is held to it; a step segment has none, and the jump down to 60 at
+/// end stops at it; a step segment has none, and the jump down to 60 at
 /// its end is not part of a span that crosses it; an empty or reversed span
 /// has none.
 #[test]
@@ -567,9 +567,9 @@ fn the_slope_is_held_inside_the_segment_it_starts_in() {
         let got = view.tempo_slope(Seconds::new(from), Seconds::new(to));
         assert!((got - 37.5).abs() < 1e-9, "{from}..{to}: {got}");
     }
-    // The ramp ends at 1.6 s; a span to 2.0 s is held to that end.
-    let held = view.tempo_slope(Seconds::new(1.0), Seconds::new(2.0));
-    assert!((held - 37.5).abs() < 1e-9, "{held}");
+    // The ramp ends at 1.6 s; a span to 2.0 s stops at that end.
+    let clipped = view.tempo_slope(Seconds::new(1.0), Seconds::new(2.0));
+    assert!((clipped - 37.5).abs() < 1e-9, "{clipped}");
     // A step segment, though its end (2.933 s) is crossed: no slope.
     assert_eq!(view.tempo_slope(Seconds::new(2.0), Seconds::new(3.5)), 0.0);
     // Empty and reversed spans.
