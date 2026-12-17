@@ -70,8 +70,8 @@ impl Hz {
 ///
 /// `SampleRate` can be compared. It has no `+`, `*` or `/`: 44.1 kHz plus 48 kHz is not a rate,
 /// a scaled rate is a different device rate, and the ratio of two rates is a conversion ratio
-/// that the code doing the conversion should compute for itself. To scale a rate to a frequency
-/// that is safely below the Nyquist frequency, use [`nyquist_scaled`](SampleRate::nyquist_scaled).
+/// that the code doing the conversion should compute for itself. The Nyquist frequency is
+/// `rate.get() / 2.0`; a design margin below it belongs to the filter design that needs it.
 ///
 /// # Examples
 ///
@@ -130,8 +130,7 @@ impl core::fmt::Display for SampleRate {
 }
 
 // Deliberately absent: `Add`, `Sub`, `Mul<f64>`, `Div<f64>` and `Div<SampleRate>`, as
-// the `# Arithmetic` section of `SampleRate` says. `nyquist_scaled` replaces the scaling, so
-// that an anti-aliasing margin is not a bare float.
+// the `# Arithmetic` section of `SampleRate` says.
 
 impl SampleRate {
     /// 44.1 kHz, the sample rate of audio CDs.
@@ -163,25 +162,6 @@ impl SampleRate {
     #[must_use]
     pub fn one_second(self) -> Samples {
         Seconds::new(1.0).to_samples_ceil(self)
-    }
-
-    /// Returns the Nyquist frequency (half the sample rate) multiplied by `margin`.
-    ///
-    /// A `margin` of 1.0 gives the Nyquist frequency itself. `margin` is limited to
-    /// `0.0..=1.0`, so the result is never above it. Use a margin below 1.0 to keep a filter
-    /// cutoff away from the Nyquist frequency, where some filter designs break down; how far
-    /// depends on the design (a state-variable filter tolerates 0.499).
-    ///
-    /// ```
-    /// use tutti_units::{Hz, SampleRate};
-    /// assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.0), Hz::new(24_000.0));
-    /// assert_eq!(SampleRate::HZ_48000.nyquist_scaled(2.0), Hz::new(24_000.0));
-    /// assert_eq!(SampleRate::HZ_48000.nyquist_scaled(0.5), Hz::new(12_000.0));
-    /// ```
-    #[inline]
-    #[must_use]
-    pub fn nyquist_scaled(self, margin: f64) -> Hz {
-        Hz(self.0 * margin.clamp(0.0, 1.0) * 0.5)
     }
 }
 

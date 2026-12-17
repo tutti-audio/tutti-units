@@ -53,30 +53,6 @@ fn sample_rate_orders_and_bounds_but_does_not_compose() {
     // sample-rate conversion ratio, which a consumer derives with its own guards).
 }
 
-#[test]
-fn nyquist_crosses_from_clock_rate_to_signal_frequency() {
-    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.0), Hz(24_000.0));
-    assert_eq!(SampleRate::HZ_44100.nyquist_scaled(1.0), Hz(22_050.0));
-
-    // The margin is a fraction of *Nyquist*, not of the sample rate. The
-    // call sites this replaced scaled the rate (`sr * 0.499`), so porting
-    // one means doubling its constant — 0.499 of the rate is 0.998 of
-    // Nyquist. Getting that backwards halves every filter's usable range,
-    // so it is pinned here.
-    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.0), Hz(24_000.0));
-    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(0.5), Hz(12_000.0));
-    let svf = SampleRate::HZ_48000.nyquist_scaled(0.998);
-    assert!((svf.get() - 48_000.0 * 0.499).abs() < 1e-9);
-}
-
-#[test]
-fn nyquist_scaled_refuses_to_exceed_nyquist() {
-    // A margin above unity would hand back a frequency above Nyquist —
-    // the exact aliasing bug the clamp exists to stop.
-    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(1.5), Hz(24_000.0));
-    assert_eq!(SampleRate::HZ_48000.nyquist_scaled(-0.2), Hz::ZERO);
-}
-
 /// A rate is finite and above zero: `new` refuses every other raw, and keeps
 /// the smallest positive and the largest finite ones.
 #[test]
@@ -138,11 +114,6 @@ fn a_frequency_narrows_to_the_f32_closed_form() {
     for hz in [20.0_f32, 261.625_58, 440.0, 1_000.0, 18_000.0] {
         let period = Hz(f64::from(hz)).period().unwrap().get() as f32;
         assert!((period - 1.0 / hz).abs() <= period * f32::EPSILON);
-        let nyquist = SampleRate::new(f64::from(hz))
-            .unwrap()
-            .nyquist_scaled(1.0)
-            .get() as f32;
-        assert_eq!(nyquist, hz / 2.0);
     }
 }
 
