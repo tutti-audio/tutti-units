@@ -1,5 +1,8 @@
 //! A tempo map: converts between beats, seconds and audio frames when the tempo changes.
 //!
+//! This crate holds tempo value types and the conversions between beats, seconds and frames, and
+//! nothing else: no playback or signal-processing logic.
+//!
 //! A [`TempoMap`] is a list of [`TempoPoint`]s. At each point the tempo changes to a new value
 //! instantly ([`Transition::Step`]), or glides to the next point's tempo
 //! ([`Transition::RampTime`], tempo changing in proportion to time, or
@@ -62,16 +65,12 @@
 //! # Ok::<(), tutti_tempo::TempoError>(())
 //! ```
 //!
-//! # Counting frames without drift
+//! # Frames and beats at one tempo
 //!
-//! A [`FrameClock`] is a playhead that stores a whole number of frames and computes the beat
-//! from the count each time, so it does not accumulate rounding error: a block at a time and a
-//! frame at a time read the same beats, bit for bit. [`TempoSegment`] converts between frames
-//! and beats at one fixed tempo. [`first_frame_at_or_after`] says which frame a beat falls on
-//! (a beat within [`FRAME_TOLERANCE`] of a frame is on it). A [`FrameClock`] can loop: given a
-//! [`LoopRange`](tutti_units::LoopRange), a loop between two beats, [`FrameClock::advance`]
-//! jumps back to the loop's start when it reaches the loop's end. A `LoopRange` is never empty
-//! or reversed.
+//! [`TempoSegment`] converts between frames and beats at one fixed tempo, and
+//! [`first_frame_at_or_after`] says which frame a beat falls on (a beat within
+//! [`FRAME_TOLERANCE`] of a frame is on it). A playhead that counts frames as a player runs is
+//! not here: this crate holds the conversions and the map, and a player keeps its own clock.
 //!
 //! # Ramps as constant-tempo cells
 //!
@@ -97,7 +96,6 @@
 extern crate alloc;
 
 mod error;
-mod frame_clock;
 mod grid;
 mod map;
 mod point;
@@ -108,7 +106,6 @@ mod view;
 pub use tutti_units;
 
 pub use error::TempoError;
-pub use frame_clock::{ClockOrigin, FrameClock};
 pub use grid::TempoCell;
 pub use map::TempoMap;
 pub use point::{TempoPoint, Transition};

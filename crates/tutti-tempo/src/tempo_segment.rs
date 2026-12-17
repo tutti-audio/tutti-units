@@ -9,8 +9,7 @@ use tutti_units::{Beat, BeatDuration, Bpm, SampleRate};
 /// playhead computed two ways, while an ulp of the beat is under a millionth of a frame:
 /// `ulp(beat) * frames_per_beat < 1e-6`. The worst supported case, 40 BPM at 192 kHz (288 000
 /// frames a beat), holds below beat 2^14 (16 384 beats, 6.8 hours); 120 BPM at 48 kHz holds
-/// below beat 2^18 (36 hours). Past that, a beat an ulp late can land one frame late; a beat a
-/// [`FrameClock`](crate::FrameClock) computed itself still lands on its frame.
+/// below beat 2^18 (36 hours). Past that, a beat an ulp late can land one frame late.
 ///
 /// [`first_frame_at_or_after`] applies it. [`TempoView::frame_at_or_after`](crate::TempoView::frame_at_or_after)
 /// has a second limit, on the frame count, for the same reason: the tolerance is absolute, and
