@@ -316,7 +316,7 @@ mod ranged_derive {
     /// No `f64` unit holds negative zero: `new`, `from_raw`, `clamped` and `Neg` of either form
     /// store positive zero, for a range that starts at zero and one that crosses it.
     #[test]
-    fn negative_zero_is_held_as_positive_zero() {
+    fn negative_zero_is_stored_as_positive_zero() {
         let inputs = [
             Closed::new(-0.0).unwrap().get(),
             Big::new(-0.0).unwrap().get(),

@@ -555,7 +555,7 @@ fn tempo_on_a_frame_is_the_tempo_at_that_second() {
 /// its end is not part of a span that crosses it; an empty or reversed span
 /// has none.
 #[test]
-fn the_slope_is_held_inside_the_segment_it_starts_in() {
+fn the_slope_is_kept_inside_the_segment_it_starts_in() {
     let m = TempoMap::new([
         pt(0.0, 120.0, Transition::RampTime { end: None }),
         pt(4.0, 180.0, Transition::Step),

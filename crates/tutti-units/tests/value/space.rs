@@ -99,7 +99,7 @@ mod metres_range {
 
     /// A negative zero is accepted and stored as positive zero, so no value reads its sign.
     #[test]
-    fn negative_zero_is_held_as_positive_zero() {
+    fn negative_zero_is_stored_as_positive_zero() {
         let zeros = [
             Metres::new(-0.0).unwrap(),
             Metres::from_raw(-0.0),

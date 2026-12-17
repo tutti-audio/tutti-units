@@ -355,7 +355,7 @@ fn a_negative_increment_steps_backwards_by_its_complement() {
 }
 
 #[test]
-fn a_non_finite_increment_is_a_held_phase() {
+fn a_non_finite_increment_is_a_zero_step() {
     for x in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert_eq!(PhaseStep::from(PhaseIncrement(x)), PhaseStep::ZERO);
     }
