@@ -96,8 +96,7 @@ impl Drive {
 ///
 /// # Arithmetic
 ///
-/// `Feedback` has no `+` or `*`, because the result could leave the range. Use
-/// [`stable_pair`](Feedback::stable_pair) to scale two feedback paths that feed the same loop.
+/// `Feedback` has no `+` or `*`, because the result could leave the range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -107,32 +106,6 @@ pub struct Feedback(f64);
 impl Feedback {
     /// The largest feedback, 0.99.
     pub const MAX_STABLE: Feedback = Feedback::MAX;
-
-    /// Returns the pair `(direct, cross)`, scaled down together if needed, keeping their
-    /// ratio, so that their sum is at most [`MAX_STABLE`](Self::MAX_STABLE) (to within `f64`
-    /// rounding).
-    ///
-    /// Use it when two feedback paths feed the same loop, as in a stereo delay with
-    /// cross-feedback: each at the maximum would give a combined 1.98, and the loop would
-    /// grow without end. A pair already within the limit is returned unchanged.
-    ///
-    /// ```
-    /// use tutti_units::Feedback;
-    ///
-    /// let (direct, cross) = Feedback::stable_pair(Feedback::MAX_STABLE, Feedback::MAX_STABLE);
-    /// assert!((direct.get() + cross.get() - 0.99).abs() < 1e-12);
-    /// assert_eq!(direct, cross);
-    /// ```
-    #[inline]
-    #[must_use]
-    pub fn stable_pair(direct: Feedback, cross: Feedback) -> (Feedback, Feedback) {
-        let total = direct.0 + cross.0;
-        if total <= Self::MAX_STABLE.0 {
-            return (direct, cross);
-        }
-        let scale = Self::MAX_STABLE.0 / total;
-        (Feedback(direct.0 * scale), Feedback(cross.0 * scale))
-    }
 }
 
 /// The coefficient `g` of an all-pass filter `(z^-D - g) / (1 - g z^-D)`.
@@ -322,7 +295,7 @@ pub struct BitDepth(f64);
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `Feedback * f64`: scaling walks a coefficient across the stability bound unchecked. `Feedback::new` / `from_raw` / `stable_pair` are the ways in.
+/// - `Feedback * f64`: scaling walks a coefficient across the stability bound unchecked. `Feedback::new` / `from_raw` are the ways in.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Feedback;

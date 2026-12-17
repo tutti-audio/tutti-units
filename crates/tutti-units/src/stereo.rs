@@ -1,6 +1,8 @@
 //! `Pan`, `Balance`, `StereoWidth`, `Spread` and `Mix`.
 
-use crate::{Amplitude, Unit};
+#[cfg(doc)]
+use crate::Amplitude;
+use crate::Unit;
 #[cfg(doc)]
 use crate::{Azimuth, Bipolar};
 
@@ -42,9 +44,9 @@ impl Pan {
 /// (only the left channel) through 0.0 (both unchanged) to 1.0 (only the right channel).
 ///
 /// It only turns the louder side's partner down and never turns the other side up, so the centre
-/// is exactly unity gain, where the equal-power law of a [`Pan`] gives -3 dB on each side. See
-/// [`gains`](Balance::gains) for the formula. A `Balance` and a `Pan` are different types with no
-/// conversion between them: a balance only attenuates, and a pan places a source.
+/// is exactly unity gain, where the equal-power law of a [`Pan`] gives -3 dB on each side.
+/// A `Balance` and a `Pan` are different types with no conversion between them: a balance only
+/// attenuates, and a pan places a source.
 ///
 /// # Arithmetic
 ///
@@ -59,27 +61,6 @@ impl Balance {
     pub const LEFT: Balance = Balance::MIN;
     /// Only the right channel, 1.0.
     pub const RIGHT: Balance = Balance::MAX;
-
-    /// Returns the amplitudes to apply to the `(left, right)` channels:
-    /// `(min(1, 1 - b), min(1, 1 + b))`.
-    ///
-    /// The result is `(1, 1)` at the centre, `(1, 0)` at [`LEFT`](Self::LEFT) and `(0, 1)` at
-    /// [`RIGHT`](Self::RIGHT). Neither exceeds 1.
-    ///
-    /// ```
-    /// use tutti_units::{Amplitude, Balance};
-    /// assert_eq!(Balance::LEFT.gains(), (Amplitude::UNITY, Amplitude::SILENT));
-    /// assert_eq!(Balance::default().gains(), (Amplitude::UNITY, Amplitude::UNITY));
-    /// ```
-    #[inline]
-    #[must_use]
-    pub fn gains(self) -> (Amplitude, Amplitude) {
-        let b = self.0;
-        (
-            Amplitude::clamped((1.0 - b).min(1.0)),
-            Amplitude::clamped((1.0 + b).min(1.0)),
-        )
-    }
 }
 
 /// The width of a stereo image, from 0.0 (mono) through 1.0 (unchanged) up to 12.0.
@@ -198,6 +179,3 @@ impl Mix {
 /// ```
 #[cfg(doctest)]
 struct OmittedStereoOperators;
-
-#[cfg(test)]
-mod tests;

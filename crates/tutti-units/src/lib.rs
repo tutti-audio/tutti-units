@@ -43,6 +43,9 @@
 //! decay ([`Tail`]) of an audio effect, counts of events ([`Blocks`], [`Losses`], ...), and
 //! [`ParamId`], the number a plugin gives a parameter.
 //!
+//! This crate holds quantities, their ranges and the conversions between them, and nothing
+//! else: a signal-processing algorithm or a policy belongs in a crate above it.
+//!
 //! Every item is at the crate root, so `tutti_units::Bpm` and `tutti_units::Samples` resolve
 //! directly; the modules are private. To define a unit of your own, use `#[derive(Unit)]`: see
 //! [`Unit`](derive@Unit). The crate that uses the derive needs only `tutti-units`.
