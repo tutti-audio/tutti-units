@@ -22,7 +22,7 @@ use crate::{Hz, SampleRate, Samples, Unit};
 /// assert_eq!(Seconds::new(0.5) + Seconds::new(0.25), Seconds::new(0.75));
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Atomic)]
 pub struct Seconds(f64);
@@ -145,7 +145,7 @@ impl Seconds {
 /// assert_eq!(TimecodeFrames::from_count(25).round(), 25);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct TimecodeFrames(f64);

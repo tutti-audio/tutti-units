@@ -21,7 +21,7 @@ use crate::{Radians, Samples, Seconds, Unit};
 /// assert_eq!(Hz::new(880.0) / Hz::new(440.0), 2.0);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Additive, Signed, Scalable, Ratio, Atomic)]
 pub struct Hz(f64);
@@ -83,7 +83,7 @@ impl Hz {
 /// assert_eq!(SampleRate::from_hz(48_000), Some(SampleRate::HZ_48000));
 /// ```
 #[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct SampleRate(f64);

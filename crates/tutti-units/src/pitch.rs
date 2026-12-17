@@ -14,7 +14,7 @@ use crate::{Hz, Unit};
 /// assert_eq!(Semitones::OCTAVE.to_pitch_ratio(), 2.0);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct Semitones(f64);
@@ -62,7 +62,7 @@ impl Semitones {
 /// 100 times too large to be a number of semitones. Use [`to_semitones`](Cents::to_semitones)
 /// to convert.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Atomic)]
 pub struct Cents(f64);
@@ -126,7 +126,7 @@ impl Cents {
 /// assert_eq!(CentsSpan::clamped(-1.0), CentsSpan::NEUTRAL);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct CentsSpan(f64);
@@ -170,7 +170,7 @@ impl CentsSpan {
 /// assert_eq!(FrequencyRatio::new(0.0), None);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FrequencyRatio(f64);

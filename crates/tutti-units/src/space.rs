@@ -26,7 +26,7 @@ use crate::{Radians, Seconds, Unit};
 /// assert_eq!(Azimuth::new(170.0).shortest_arc_to(Azimuth::new(-170.0)), ArcDegrees::new(20.0));
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Signed, Circular, Atomic)]
 pub struct Azimuth(f64);
@@ -99,7 +99,7 @@ impl Azimuth {
 /// `Elevation` has no `+`, because the sum could pass a pole and a plain sum would not stop
 /// there: use `Elevation::clamped(elevation.get() + arc.get())`.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = -90.0, max = 90.0, neutral = 0.0), Atomic)]
 pub struct Elevation(f64);
@@ -157,7 +157,7 @@ impl Direction {
 /// [`Azimuth::rotate_by`]; `Azimuth + ArcDegrees` is not implemented, because it would not wrap
 /// the result into the canonical range.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct ArcDegrees(f64);
@@ -185,7 +185,7 @@ pub struct ArcDegrees(f64);
 /// assert_eq!(Metres::new(-1.0), None);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct Metres(f64);
@@ -264,7 +264,7 @@ impl core::ops::Div<Speed> for Metres {
 /// assert_eq!(Speed::new(0.0), None);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct Speed(f64);

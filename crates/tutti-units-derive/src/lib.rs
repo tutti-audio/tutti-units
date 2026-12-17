@@ -71,28 +71,33 @@ use quote::quote;
 /// | `Modular` | `Rem` |
 /// | `Affine(Dur)` | for a position type: `Self - Self` giving `Dur`, `Self + Dur` and `Self - Dur` with the `*Assign` forms, and no `Self + Self`; `Dur` must be a tuple struct whose field is visible where the position type is written |
 /// | `Serde` | `Serialize` and `Deserialize` as an `f64`; NaN is refused in both directions and an infinity is kept |
-/// | `Atomic` | `AtomicWord` of `tutti_rt_atomic_cell`, storing the bits of the `f64` |
+/// | `Atomic` | a compile-time check that the type is `NoUninit`, the bound of a `tutti_rt_metrics::gauge` value; you derive `NoUninit` beside `#[repr(transparent)]` |
 /// | `Circular` | sets `Unit::CIRCULAR` to `true`, for a value that is an angle on a circle, so that a move between two values takes the shorter way round |
 ///
 /// `Serde` requires the `serde` crate as a dependency of the crate where you write the derive,
 /// named `serde`. Bare `Serde` generates no `cfg`; to make serde optional write
 /// `Serde(feature = "serde")`, which puts `#[cfg(feature = "serde")]` and
 /// `#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]` on every generated serde impl, so docs.rs
-/// shows the feature. `Atomic` needs nothing beyond `tutti-units`:
-/// the generated code reaches `tutti_rt_atomic_cell` through the re-export
-/// `tutti_units::tutti_rt_atomic_cell`.
+/// shows the feature.
+///
+/// `Atomic` makes the type a value a gauge can keep. The derive cannot write the `NoUninit`
+/// impl (it is `unsafe`, and the crates forbid unsafe code), so you derive it with the `bytemuck`
+/// crate, with its `derive` feature, beside `#[repr(transparent)]`; `Atomic` then refuses to
+/// compile if the type is not `NoUninit`. A range-checked type needs the same: a gauge reads
+/// back a value its writer stored, so the value is in range.
 ///
 /// ```
 /// use tutti_units::Unit;
 ///
 /// /// A length in metres.
-/// #[derive(Clone, Copy, Debug, PartialEq, Unit)]
+/// #[repr(transparent)]
+/// #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 /// #[unit(Ordered, Additive, Atomic)]
 /// pub struct Length(f64);
 ///
-/// // `Atomic` needs no dependency but `tutti-units`, which re-exports the crate it names.
-/// use tutti_units::tutti_rt_atomic_cell::AtomicWord;
-/// assert_eq!(Length::from_word(Length::new(2.5).to_word()), Some(Length::new(2.5)));
+/// let (mut writer, reader) = tutti_units::tutti_rt_metrics::gauge(Length::new(0.0));
+/// writer.set(Length::new(2.5));
+/// assert_eq!(reader.get(), Length::new(2.5));
 ///
 /// let total = Length::new(1.5) + Length::new(2.0);
 /// assert_eq!(total.get(), 3.5);
@@ -105,7 +110,7 @@ use quote::quote;
 /// The field is a primitive integer and there is no `range(..)`. The derive generates `Display`.
 /// `Counted` adds `ZERO`, `new` and `get`. `Saturating` (which needs `Counted`) adds `+`, `+=`
 /// and `Sum`, which stop at the largest value instead of wrapping; a count has no `-` or `*`.
-/// `Atomic` implements `tutti_rt_atomic_cell::Count`, so the count can be kept in an atomic
+/// `Atomic` implements `tutti_rt_metrics::Count`, so the count can be kept in an atomic
 /// counter; it requires a `u64` or `usize` field, and a `usize` is read back as `usize::MAX` if
 /// the stored number does not fit.
 ///
@@ -117,7 +122,7 @@ use quote::quote;
 /// #[unit(Counted, Saturating, Atomic)]
 /// pub struct Dropped(u64);
 ///
-/// use tutti_units::tutti_rt_atomic_cell::Count;
+/// use tutti_units::tutti_rt_metrics::Count;
 /// assert_eq!(Dropped::from_words(Dropped::new(7).to_words()), Dropped::new(7));
 /// assert_eq!(Dropped::new(u64::MAX) + Dropped::new(1), Dropped::new(u64::MAX));
 /// assert_eq!(Dropped::ZERO.to_string(), "0");
@@ -129,8 +134,8 @@ use quote::quote;
 /// `TryFrom` (whose error is `OutOfRange<Self>`, one error type for every such type), a `From`
 /// conversion back to the field's type, and the impl of `RangeChecked`. For an `f64` field it
 /// also generates the impl of `Quantity`. Only `Atomic` and `Serde` may be listed with it:
-/// `Atomic` refuses a stored value outside the range, and `Serde` refuses it when deserializing,
-/// with the text of the error. Test every such type at its edges: a value inside the range
+/// `Atomic` needs `NoUninit` as above, and `Serde` refuses a value outside the range when
+/// deserializing, with the text of the error. Test every such type at its edges: a value inside the range
 /// builds, and one outside it, NaN and the infinities included, is refused.
 ///
 /// The type must derive `Clone`, `Copy`, `Debug` and `PartialEq` beside `Unit`, as the examples

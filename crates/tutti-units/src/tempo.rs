@@ -27,7 +27,7 @@ use crate::{At, OutOfRange, SampleRate, Seconds, Unit};
 /// assert_eq!(later.floor(), Beat::new(3.0));
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Affine(BeatDuration), Atomic)]
 pub struct Beat(f64);
@@ -103,7 +103,7 @@ impl From<Beat> for At {
 /// assert_eq!(Bpm::new(f64::NAN), None);
 /// ```
 #[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
 pub struct Bpm(f64);
@@ -230,7 +230,7 @@ impl core::fmt::Display for Bpm {
 /// duration to give an `f64`, and `%` gives a remainder with the sign of the dividend; use
 /// [`rem_euclid`](BeatDuration::rem_euclid) to wrap a negative duration into a span.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(
     Default, Ordered, Bounded, Additive, Signed, Scalable, Ratio, Modular, Atomic
@@ -299,7 +299,7 @@ impl BeatDuration {
 /// assert_eq!(FramesPerBeat::new(f64::INFINITY), None);
 /// ```
 #[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
 pub struct FramesPerBeat(f64);
@@ -327,7 +327,7 @@ impl FramesPerBeat {
 /// larger length gives a slower cycle. It is not an [`Hz`](crate::Hz): the two are inverse, so
 /// doubling the length halves the rate. [`Beat::to_cycles`] converts a position to cycles.
 #[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
 pub struct BeatsPerCycle(f64);
@@ -379,7 +379,7 @@ impl TryFrom<BeatDuration> for BeatsPerCycle {
 /// assert_eq!(PlaybackRate::clamped(8.0), PlaybackRate::MAX);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
 pub struct PlaybackRate(f64);
@@ -410,7 +410,7 @@ impl PlaybackRate {
 /// assert_eq!(StretchFactor::clamped(8.0), StretchFactor::MAX);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.25, max = 4.0, neutral = 1.0), Atomic)]
 pub struct StretchFactor(f64);

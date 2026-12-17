@@ -3,7 +3,7 @@
 
 use core::iter::Sum;
 use core::ops::{Add, AddAssign};
-use tutti_rt_atomic_cell::Count;
+use tutti_rt_metrics::Count;
 
 use crate::Unit;
 

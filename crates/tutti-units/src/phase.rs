@@ -30,7 +30,7 @@ use crate::{Hz, SampleRate, Unit};
 /// assert_eq!(advanced, Phase::new(0.25));
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(what = "within 0 (included) and 1 (excluded)", valid = |raw| raw >= 0.0 && raw < 1.0), Atomic)]
 pub struct Phase(f64);
@@ -140,7 +140,7 @@ impl Phase {
 /// phase with [`Phase::wrapping_add`]; `Phase + PhaseIncrement` is not implemented, because it
 /// would not wrap.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Signed, Scalable, Atomic)]
 pub struct PhaseIncrement(f64);
@@ -286,7 +286,7 @@ impl From<PhaseIncrement> for PhaseStep {
 /// 0.1 radians when they are a tenth of a turn apart. Compare the results of
 /// [`wrapped_signed`](Radians::wrapped_signed) instead.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Additive, Signed, Scalable, Atomic)]
 pub struct Radians(f64);

@@ -35,7 +35,8 @@ pub(crate) enum Ability {
     /// read back through `TryFrom<Raw>`. `Serde(feature = "name")` carries the cargo feature
     /// the impls are written under, as `#[cfg(feature = "name")]`; bare `Serde` carries no `cfg`.
     Serde(Option<LitStr>),
-    /// `AtomicWord` of a float and `Count` of a count, from `tutti-rt-atomic-cell`.
+    /// A float's check that it is `NoUninit` (a gauge's value) and `Count` of a count, both of
+    /// `tutti-rt-metrics`.
     Atomic,
     /// `Unit::CIRCULAR` is true: the value is a position on a circle.
     Circular,
@@ -472,33 +473,24 @@ fn serde_ranged(target: Target, gate: &TokenStream2) -> TokenStream2 {
     }
 }
 
-/// `AtomicWord` of an `f64` unit (the bits of the `f64`, so a value round-trips bit for bit; a
-/// range-checked unit decodes through its own `new`, which refuses a word outside its range) or
-/// `Count` of a `u64` or `usize` count (one word, which a `usize` reads as `usize::MAX` when it
-/// does not fit). The paths go through `tutti_units`, which re-exports `tutti_rt_atomic_cell`.
+/// For an `f64` unit (range-checked or not), a compile-time check that the type is `NoUninit`,
+/// which is what `tutti_rt_metrics::gauge` needs of its value; the user derives `NoUninit` beside
+/// `#[repr(transparent)]`, because a derive cannot write the `unsafe impl` (the crate forbids
+/// unsafe code) or add a derive to the type it is written on. A value read from a gauge is one a
+/// writer stored, so a range-checked unit is in range by construction. For a `u64` or `usize`
+/// count, `Count` of one word, which a `usize` reads as `usize::MAX` when it does not fit. The
+/// paths go through `tutti_units`, which re-exports `tutti_rt_metrics`.
 fn atomic(target: Target, form: Form) -> TokenStream2 {
     let Target { ty, .. } = target;
     let cell = units_crate();
     match form {
         Form::Float | Form::Ranged => {
-            let decode = if form == Form::Ranged {
-                quote!(Self::new(f64::from_bits(word)))
-            } else {
-                quote!(::core::option::Option::Some(Self(f64::from_bits(word))))
-            };
             quote! {
-                /// Stores the value as the bits of its `f64`.
-                impl #cell::tutti_rt_atomic_cell::AtomicWord for #ty {
-                    #[inline]
-                    fn to_word(self) -> u64 {
-                        self.0.to_bits()
-                    }
-
-                    #[inline]
-                    fn from_word(word: u64) -> ::core::option::Option<Self> {
-                        #decode
-                    }
-                }
+                // `Atomic` on a float unit needs `#[derive(NoUninit)]` and `#[repr(transparent)]`.
+                const _: fn() = || {
+                    fn needs_no_uninit<T: #cell::tutti_rt_metrics::NoUninit>() {}
+                    needs_no_uninit::<#ty>();
+                };
             }
         }
         Form::Count => {
@@ -518,7 +510,7 @@ fn atomic(target: Target, form: Form) -> TokenStream2 {
             };
             quote! {
                 #[doc = #doc]
-                impl #cell::tutti_rt_atomic_cell::Count for #ty {
+                impl #cell::tutti_rt_metrics::Count for #ty {
                     type Words = [u64; 1];
                     #[inline]
                     fn to_words(self) -> [u64; 1] {

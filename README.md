@@ -68,7 +68,7 @@ Rust 1.100, the toolchain `rust-toolchain.toml` pins. Raising it is a minor rele
 
 ## Releasing
 
-`tutti-units` depends on `tutti-rt-atomic-cell` from the sibling repository
+`tutti-units` depends on `tutti-rt-metrics` from the sibling repository
 [tutti-rt](https://github.com/tutti-audio/tutti-rt), a git dependency until that crate is
 published, and crates.io refuses a crate with a git dependency. tutti-rt's crates are published
 first; then `tutti-units`, and after it the crates that depend on it (release-plz publishes them in

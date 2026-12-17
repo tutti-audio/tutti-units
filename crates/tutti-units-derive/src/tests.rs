@@ -390,7 +390,7 @@ fn a_quantity_writes_its_base_and_each_ability_it_lists() {
         "PartialOrd for",
         "Add for",
         "Neg for",
-        "AtomicWord",
+        "NoUninit",
         "Serialize",
     ] {
         assert!(
@@ -418,7 +418,7 @@ fn a_quantity_writes_its_base_and_each_ability_it_lists() {
         (quote!(Affine(D)), "SubAssign < D > for S"),
         (quote!(Serde), "Serialize for S"),
         (quote!(Serde), "Deserialize < 'de > for S"),
-        (quote!(Atomic), "AtomicWord for S"),
+        (quote!(Atomic), "NoUninit > () { } needs_no_uninit :: < S >"),
         (quote!(Circular), "const CIRCULAR : bool = true"),
     ] {
         let out = unit_out(quote! {
@@ -560,7 +560,7 @@ fn a_count_writes_display_and_only_the_abilities_it_lists() {
 }
 
 /// `Atomic` writes `Count` of one `u64` tally, a `usize` reading as `usize::MAX` past its
-/// width, and, beside a range, an `AtomicWord` that decodes through `new`.
+/// width, and, on a float unit with or without a range, a check that the type is `NoUninit`.
 #[test]
 fn an_atomic_ability_writes_the_word_of_its_form() {
     let wide = unit_out(quote! {
@@ -579,23 +579,23 @@ fn an_atomic_ability_writes_the_word_of_its_form() {
         narrow.contains("self . 0 as u64") && narrow.contains("unwrap_or (usize :: MAX)"),
         "{narrow}"
     );
-    let float = unit_out(quote! {
-        #[unit(Atomic)]
-        struct F(f64);
-    });
-    assert!(
-        float.contains("Some (Self (f64 :: from_bits (word)))")
-            && float.contains("self . 0 . to_bits ()"),
-        "{float}"
-    );
-    let checked = unit_out(quote! {
-        #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
-        struct R(f64);
-    });
-    assert!(
-        checked.contains("Self :: new (f64 :: from_bits (word))"),
-        "{checked}"
-    );
+    for source in [
+        quote! {
+            #[unit(Atomic)]
+            struct F(f64);
+        },
+        quote! {
+            #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
+            struct F(f64);
+        },
+    ] {
+        let float = unit_out(source);
+        assert!(
+            float.contains("NoUninit > () { } needs_no_uninit :: < F >")
+                && !float.contains("to_bits"),
+            "{float}"
+        );
+    }
 }
 
 /// A refused attribute names the type and says why: an unknown or repeated ability, one

@@ -30,17 +30,17 @@ serde = { version = "1.0.200", optional = true, default-features = false, featur
 tutti-units-derive = { version = "=0.1.0", path = "../tutti-units-derive" }
 # The `Error` derive of the crate's error types, with core's `Error`.
 thiserror = { workspace = true }
-# The counts and the float units are stored in an atomic word: this crate implements
-# the traits that say how (`Count`, `AtomicWord`) for its own types.
-tutti-rt-atomic-cell = { git = "https://github.com/tutti-audio/tutti-rt", rev = "9bbe158f54e65a3e6c680288386d835326410e2d", version = "0.1.0" }
+# The counts implement `Count` and the float units are `NoUninit`, the traits `tutti-rt-metrics`
+# needs to keep them in a counter and a gauge. Its crates share one revision.
+tutti-rt-metrics = { git = "https://github.com/tutti-audio/tutti-rt", rev = "5980db19d72590cb8a7694fec5e340728c7b8de5", version = "0.1.0" }
+# `#[derive(NoUninit)]` on the float units, the bound of a gauge's value (derive only; no unsafe here).
+bytemuck = { version = "1.16", features = ["derive"] }
 
 [dev-dependencies]
 # The range contract every range-checked type is tested against.
 tutti-test-support = { path = "../../testing/tutti-test-support" }
 # The range-checked types' serde is tested against a real format.
 serde_json = "1.0.100"
-# The counts are exercised through a real counter and gauge.
-tutti-rt-gauge = { git = "https://github.com/tutti-audio/tutti-rt", rev = "9bbe158f54e65a3e6c680288386d835326410e2d", version = "0.1.0" }
 
 [package.metadata.docs.rs]
 all-features = true

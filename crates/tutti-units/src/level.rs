@@ -23,7 +23,7 @@ use crate::{Seconds, Unit};
 /// assert_eq!(Db::default(), Db::UNITY);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Db(f64);
@@ -124,7 +124,7 @@ impl Db {
 /// assert_eq!(Amplitude::new(-1.0), None);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX), Atomic)]
 pub struct Amplitude(f64);
@@ -198,7 +198,7 @@ impl Amplitude {
 /// assert_eq!(Gain::INVERTING * Gain::INVERTING, Gain::UNITY);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Gain(f64);

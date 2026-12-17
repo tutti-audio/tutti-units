@@ -32,3 +32,5 @@ tutti-param = { path = "../tutti-param" }
 # The `Serde` tests derive without a `serde` feature, so the deriving crate names `serde` itself.
 serde = { version = "1.0.200", default-features = false }
 serde_json = "1.0.100"
+# The `Atomic` doctest derives `NoUninit` on its unit.
+bytemuck = { version = "1.16", features = ["derive"] }

@@ -2,7 +2,7 @@
 # crates that changed, checks each bump with cargo-semver-checks, and publishes
 # the crates in dependency order once that PR merges.
 #
-# Order: `tutti-units` depends on `tutti-rt-atomic-cell`, a crate of the sibling repository
+# Order: `tutti-units` depends on `tutti-rt-metrics`, a crate of the sibling repository
 # tutti-rt that is a git dependency until it is published. crates.io refuses a crate with a git
 # dependency, so tutti-rt's crates must be published first; only then can `tutti-units` (and so
 # every crate here, all of which depend on it) be.

@@ -32,7 +32,7 @@ use crate::{Quantity, Unit};
 /// assert!(Velocity::SILENT < Velocity::MAX);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0), Atomic)]
 pub struct Velocity(f64);
@@ -90,7 +90,7 @@ impl Velocity {
 /// assert_eq!(Bipolar::clamped(1.5), Bipolar::MAX);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Bipolar(f64);
@@ -119,7 +119,7 @@ impl Bipolar {}
 /// assert_eq!(Normalized::clamped(f64::NAN), Normalized::new(0.0).unwrap());
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Normalized(f64);

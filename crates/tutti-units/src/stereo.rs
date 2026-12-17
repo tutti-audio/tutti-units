@@ -27,7 +27,7 @@ use crate::{Azimuth, Bipolar};
 /// assert_eq!(Pan::clamped(1.5), Pan::RIGHT);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Pan(f64);
@@ -50,7 +50,7 @@ impl Pan {
 ///
 /// `Balance` can be compared, but it has no `+` or `*`, like [`Pan`].
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Balance(f64);
@@ -89,7 +89,7 @@ impl Balance {
 /// louder: it is not an [`Amplitude`]. [`new`](StereoWidth::new) returns `None` outside the range;
 /// [`clamped`](StereoWidth::clamped) limits the value instead, and gives 1.0 for NaN.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 12.0, neutral = 1.0), Atomic)]
 pub struct StereoWidth(f64);
@@ -104,7 +104,7 @@ impl StereoWidth {
 ///
 /// It is not a [`Mix`]: it blends no pair of signals, although it has the same range.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Spread(f64);
@@ -130,7 +130,7 @@ impl Spread {
 /// and `mix * 0.5` would read as dimming the wet signal when it actually moves the crossfade
 /// point.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 1.0), Atomic)]
 pub struct Mix(f64);

@@ -32,7 +32,7 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 /// assert_eq!(SampleSpan::new(-1.0), None);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct SampleSpan(f64);
@@ -168,7 +168,7 @@ impl core::ops::Div for SampleSpan {
 /// assert_eq!(position.to_samples_ceil(), Samples::new(16));
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Default, Ordered, Bounded, Additive, Scalable, Atomic)]
 pub struct SamplePosition(f64);

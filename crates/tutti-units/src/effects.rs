@@ -29,7 +29,7 @@ use crate::{Radians, Unit};
 /// assert_eq!(Q::clamped(-1.0).get(), f64::MIN_POSITIVE);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct Q(f64);
@@ -53,7 +53,7 @@ impl Q {
 ///
 /// `Resonance` has no `+` or `*`, because the result could not be checked against the range.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
 pub struct Resonance(f64);
@@ -73,7 +73,7 @@ impl Resonance {
 /// `Drive` can be compared. It has no `+` or `*`: twice the drive is not twice anything, because
 /// the response of the curve is not linear.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Atomic)]
 pub struct Drive(f64);
@@ -99,7 +99,7 @@ impl Drive {
 /// `Feedback` has no `+` or `*`, because the result could leave the range. Use
 /// [`stable_pair`](Feedback::stable_pair) to scale two feedback paths that feed the same loop.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 0.99, neutral = 0.0), Atomic)]
 pub struct Feedback(f64);
@@ -158,7 +158,7 @@ impl Feedback {
 /// let _ = AllPassCoefficient::NEUTRAL * 2.0;
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(
     range(
@@ -193,7 +193,7 @@ pub struct AllPassCoefficient(f64);
 /// let _ = PerTripDecay::NEUTRAL * 2.0;
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = 0.999_999_999_999_999_9, neutral = 0.0), Atomic)]
 pub struct PerTripDecay(f64);
@@ -217,7 +217,7 @@ impl PerTripDecay {
 /// `CompressionRatio` can be compared. It has no `+` or `*`: 4:1 plus 4:1 is not 8:1, and
 /// doubling a ratio does not double the gain reduction.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Atomic)]
 pub struct CompressionRatio(f64);
@@ -250,7 +250,7 @@ impl CompressionRatio {
 ///
 /// `HoldFactor` has no `+` or `*`: a scaled factor could fall below 1 or between whole frames.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 1.0, max = 4294967295.0, neutral = 1.0), Atomic)]
 pub struct HoldFactor(f64);
@@ -275,7 +275,7 @@ pub struct HoldFactor(f64);
 /// assert_eq!(ModulationIndex::new(-1.0), None);
 /// ```
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
 pub struct ModulationIndex(f64);
@@ -310,7 +310,7 @@ impl ModulationIndex {
 /// `BitDepth` has no `+` or `*`: the bits of a quantizer are chosen, not accumulated, and twice
 /// the bits is not twice anything audible.
 #[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = 1.0, max = 32.0, neutral = 8.0), Atomic)]
 pub struct BitDepth(f64);

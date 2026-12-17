@@ -1,9 +1,7 @@
-//! The counts and the float quantities in an atomic word: a counter keeps each tally, a
-//! gauge and a cell keep each quantity's bits, and a range-checked quantity refuses a word
-//! outside its range.
+//! The counts and the float quantities in an atomic word: a counter keeps each tally and a
+//! gauge keeps each quantity's bits, a range-checked quantity included.
 
-use tutti_rt_atomic_cell::{AtomicCell, AtomicWord, Count};
-use tutti_rt_gauge::{counter, gauge};
+use tutti_rt_metrics::{Count, counter, gauge};
 use tutti_units::{
     Beat, Blocks, Bpm, Calls, Chunks, ClippedSamples, Db, Hz, Losses, Messages, Pan, PlaybackRate,
     Recoveries, Resyncs, SampleRate, Samples, Seconds,
@@ -54,48 +52,45 @@ fn losses_are_four_tallies_in_field_order() {
     assert_eq!((read.refused, read.late, read.lost), (u64::MAX, 2, 0));
 }
 
-/// A float quantity is its raw's bits, so a gauge and a cell read back exactly what was
-/// written, a NaN payload included.
+/// A float quantity is its raw's bits, so a gauge reads back exactly what was written, a NaN
+/// payload included.
 #[test]
 fn a_float_quantity_is_its_raw_bits() {
-    assert_eq!(Hz::new(440.0).to_word(), 440.0_f64.to_bits());
-    assert_eq!(Db::from_word(Db::new(-6.0).to_word()), Some(Db::new(-6.0)));
-    let payload = f64::from_bits(0x7ff8_0000_0000_beef);
-    assert_eq!(Seconds::new(payload).to_word(), payload.to_bits());
-    assert_eq!(
-        Seconds::from_word(payload.to_bits()).map(|s| s.get().to_bits()),
-        Some(payload.to_bits())
-    );
-
     let (mut writer, level) = gauge(Db::UNITY);
     writer.set(Db::new(-18.5));
     assert_eq!(level.get(), Db::new(-18.5));
 
-    let cell = AtomicCell::new(Beat::new(2.5));
-    cell.store(Beat::new(-4.0));
-    assert_eq!(cell.load(), Beat::new(-4.0));
+    let (mut writer, hertz) = gauge(Hz::new(0.0));
+    writer.set(Hz::new(440.0));
+    assert_eq!(hertz.get().get().to_bits(), 440.0_f64.to_bits());
+
+    let payload = f64::from_bits(0x7ff8_0000_0000_beef);
+    let (mut writer, seconds) = gauge(Seconds::new(0.0));
+    writer.set(Seconds::new(payload));
+    assert_eq!(seconds.get().get().to_bits(), payload.to_bits());
+
+    let (mut writer, beat) = gauge(Beat::new(2.5));
+    writer.set(Beat::new(-4.0));
+    assert_eq!(beat.get(), Beat::new(-4.0));
 }
 
-/// A range-checked quantity decodes through its own `new`: a word outside the range is no
-/// value, and a decode never clamps.
+/// A range-checked quantity goes through a gauge as the value it was built with, and what
+/// the gauge reads is a value its writer stored, so it is in range.
 #[test]
-fn a_range_checked_quantity_refuses_a_word_outside_its_range() {
-    assert_eq!(Pan::from_word(0.5_f64.to_bits()), Pan::new(0.5));
-    assert_eq!(Pan::from_word(2.0_f64.to_bits()), None);
-    assert_eq!(Pan::from_word(f64::NAN.to_bits()), None);
-    assert_eq!(SampleRate::from_word(0.0_f64.to_bits()), None);
-    assert_eq!(
-        SampleRate::from_word(48_000.0_f64.to_bits()),
-        Some(SampleRate::HZ_48000)
-    );
-    assert_eq!(Bpm::from_word(0.0_f64.to_bits()), None);
-    assert_eq!(PlaybackRate::from_word(8.0_f64.to_bits()), None);
-    assert_eq!(
-        PlaybackRate::from_word(0.5_f64.to_bits()),
-        PlaybackRate::new(0.5)
-    );
+fn a_range_checked_quantity_round_trips_through_a_gauge() {
+    let (mut writer, pan) = gauge(Pan::new(0.0).unwrap());
+    writer.set(Pan::new(0.5).unwrap());
+    assert_eq!(pan.get(), Pan::new(0.5).unwrap());
 
-    let cell = AtomicCell::new(Bpm::new(120.0).unwrap());
-    cell.store(Bpm::new(90.0).unwrap());
-    assert_eq!(cell.load(), Bpm::new(90.0).unwrap());
+    let (mut writer, rate) = gauge(SampleRate::HZ_48000);
+    writer.set(SampleRate::new(44_100.0).unwrap());
+    assert_eq!(rate.get(), SampleRate::new(44_100.0).unwrap());
+
+    let (mut writer, tempo) = gauge(Bpm::new(120.0).unwrap());
+    writer.set(Bpm::new(90.0).unwrap());
+    assert_eq!(tempo.get(), Bpm::new(90.0).unwrap());
+
+    let (mut writer, speed) = gauge(PlaybackRate::new(1.0).unwrap());
+    writer.set(PlaybackRate::new(0.5).unwrap());
+    assert_eq!(speed.get(), PlaybackRate::new(0.5).unwrap());
 }
