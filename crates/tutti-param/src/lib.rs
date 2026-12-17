@@ -1,5 +1,9 @@
 //! A value shared between a user interface and the audio callback, with its unit in its type.
 //!
+//! This crate holds value types: a cell that carries one unit-typed value between threads, and
+//! the keys and encodings that name it. It holds no DSP or playback logic: smoothing,
+//! interpolation and stepping policies belong in the crate that runs them.
+//!
 //! [`Param<V>`] holds one value, such as a filter cutoff in [`Hz`](tutti_units::Hz), that one
 //! thread can change while the audio callback reads it. Reading and writing never block or
 //! allocate, so both are safe to do inside the callback. `Param<Hz>` and `Param<Db>` are

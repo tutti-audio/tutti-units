@@ -6,6 +6,8 @@
 
 A value shared between a user interface and the audio callback, with its unit in its type: a `Param<Hz>` is a cutoff and cannot be given a decibel value.
 
+**Scope:** value types: a cell that carries one unit-typed value between threads, and the keys and encodings that name it. DSP and playback logic (applying a value to a signal, smoothing, interpolation and stepping policies) lives in the crate that runs it.
+
 - `Param<V>` holds one value that one thread can change while another reads it. The value is a unit or a `Stepped` value (stored as its step index) in a shared atomic `f64`. `load` and `store` never lock, allocate or wait, so both are safe in the audio callback. Cloning shares the value; `make_unique` stops sharing: it gives this `Param` its own copy of the current value, and the other clones keep the old one, for rendering a snapshot while the live knobs keep moving.
 - `ParamCell` is the same shared value as a plain `f64`, with no unit type, for code that holds parameters of different units in one list. `ParamCell::to_unshared` returns a new private cell holding the current value, as `make_unique` does for a `Param`.
 - `Param::to_cell` returns the shared cell as a `ParamCell`, which converts to and from an `Arc<AtomicF64>`; this crate re-exports `atomic_float` as `tutti_param::atomic_float`.
