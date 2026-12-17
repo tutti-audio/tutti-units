@@ -38,16 +38,11 @@ let _ = Hz::new(1_000.0) + Db::new(-6.0);
 
 ## What belongs here
 
-This repository is value types: a value's range and checks, conversions between quantities, the plain maths of a quantity (`Phase::sin`, `Azimuth::shortest_arc_to`) and constants named with DSP terms. It holds no DSP or playback logic: applying a value to a signal, interpolation and stepping policies, loop playback and design margins live in the crate that runs them. Every crate here follows this rule, `tutti-music`, `tutti-tempo` and `tutti-param` included.
+This repository is value types only: a quantity, its range and checks, the conversions between quantities (a time and a rate give a frame count, a frequency and a rate give a phase increment, decibels give a gain) and the plain maths of its own quantity (`Phase::sin`, `Azimuth::shortest_arc_to`). A constant that is a fact about a quantity may carry a DSP name (`PhaseIncrement::NYQUIST`, half a cycle a frame). A value a user sets and an app stores stays here even when an algorithm reads it, for example `Ballistics`, an attack and a release time. Every crate here follows this rule, `tutti-music`, `tutti-tempo`, `tutti-curve` and `tutti-param` included.
 
-tutti-units holds quantities, their ranges, and the conversions between quantities: a time and a rate give a frame
-count, a frequency and a rate give a phase increment, decibels give a gain. It holds a constant that is a fact about a
-quantity (`PhaseIncrement::NYQUIST`, half a cycle a frame).
+It holds no logic: nothing that applies a value to a signal, no interpolation or stepping policy, no loop playback or per-frame clock, and no design margin, filter or smoothing figure. An algorithm's figures, margins and clamps live in its crate in [tutti-dsp](https://github.com/tutti-audio/tutti-dsp) (a one-pole coefficient is `tutti-dsp-section`'s); a playback clock or loop lives with the player. Views of audio data are [tutti-buffers](https://github.com/tutti-audio/tutti-buffers)'; real-time primitives are [tutti-rt](https://github.com/tutti-audio/tutti-rt)'s.
 
-It does not hold an algorithm's figures or policies. A filter coefficient, a smoothing coefficient, a clamp an algorithm
-chooses: these live in the crate of the algorithm (in tutti-dsp, one-pole figures are `tutti-dsp-one-pole`'s). A value a
-user sets and an app stores stays here even when an algorithm reads it, for example `Ballistics`, an attack and a release
-time; the algorithm turns it into its own figures.
+In the stack, `tutti-units` depends only on `tutti-rt-metrics` from tutti-rt; tutti-buffers, tutti-midi-spec, tutti-midi-platform, tutti-midi and tutti-dsp are built on it.
 
 ## Crates
 
