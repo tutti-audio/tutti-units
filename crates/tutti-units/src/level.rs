@@ -1,4 +1,4 @@
-//! `Db`, `Amplitude`, `Gain` and `Ballistics`.
+//! `Db`, `FiniteDb`, `Amplitude`, `Gain` and `Ballistics`.
 
 #[cfg(doc)]
 use crate::Feedback;
@@ -92,6 +92,35 @@ impl Db {
     #[must_use]
     pub fn from_power(power: f64) -> Db {
         Db(10.0 * libm::log10(power))
+    }
+}
+
+/// A level in decibels that is a number: finite, so a threshold is never NaN or an infinity.
+///
+/// [`new`](FiniteDb::new) returns `None` for NaN and the infinities (`Db` itself holds
+/// negative infinity for silence). Convert to [`Db`] with [`db`](FiniteDb::db).
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Db, FiniteDb};
+///
+/// assert_eq!(FiniteDb::new(-20.0).map(FiniteDb::db), Some(Db::new(-20.0)));
+/// assert_eq!(FiniteDb::new(f64::NAN), None);
+/// assert_eq!(FiniteDb::new(f64::NEG_INFINITY), None);
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
+#[unit(Serde(feature = "serde"))]
+#[unit(range(what = "finite", valid = |raw| raw.is_finite()))]
+pub struct FiniteDb(f64);
+
+impl FiniteDb {
+    /// The level as a [`Db`].
+    #[inline]
+    #[must_use]
+    pub fn db(self) -> Db {
+        Db::new(self.get())
     }
 }
 

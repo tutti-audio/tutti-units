@@ -1,4 +1,4 @@
-//! Frequency and rate: `Hz` and `SampleRate`.
+//! Frequency and rate: `Hz`, `PositiveHz`, `NonNegativeHz` and `SampleRate`.
 
 use crate::{Radians, Samples, Seconds, Unit};
 
@@ -51,6 +51,65 @@ impl Hz {
     #[must_use]
     pub fn to_radians_per_frame(self, rate: SampleRate) -> Radians {
         Radians::new(core::f64::consts::TAU * (self.get() / rate.get()))
+    }
+}
+
+/// A frequency above zero and finite: a bin spacing, the lowest bin of a transform or any
+/// frequency that is a divisor or a logarithm's argument.
+///
+/// [`new`](PositiveHz::new) returns `None` for zero, a negative value, NaN and the infinities.
+/// Convert to [`Hz`] with [`hz`](PositiveHz::hz).
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Hz, PositiveHz};
+///
+/// assert_eq!(PositiveHz::new(440.0).map(PositiveHz::hz), Some(Hz::new(440.0)));
+/// assert_eq!(PositiveHz::new(0.0), None);
+/// assert_eq!(PositiveHz::new(-1.0), None);
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
+#[unit(Serde(feature = "serde"))]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX))]
+pub struct PositiveHz(f64);
+
+impl PositiveHz {
+    /// The frequency as a [`Hz`].
+    #[inline]
+    #[must_use]
+    pub fn hz(self) -> Hz {
+        Hz::new(self.get())
+    }
+}
+
+/// A frequency from zero up and finite: the edge of a band, where zero is the DC bin.
+///
+/// [`new`](NonNegativeHz::new) returns `None` for a negative value, NaN and the infinities.
+/// Convert to [`Hz`] with [`hz`](NonNegativeHz::hz).
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Hz, NonNegativeHz};
+///
+/// assert_eq!(NonNegativeHz::new(0.0).map(NonNegativeHz::hz), Some(Hz::ZERO));
+/// assert_eq!(NonNegativeHz::new(-1.0), None);
+/// assert_eq!(NonNegativeHz::new(f64::INFINITY), None);
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
+#[unit(Serde(feature = "serde"))]
+#[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0))]
+pub struct NonNegativeHz(f64);
+
+impl NonNegativeHz {
+    /// The frequency as a [`Hz`].
+    #[inline]
+    #[must_use]
+    pub fn hz(self) -> Hz {
+        Hz::new(self.get())
     }
 }
 

@@ -1,5 +1,47 @@
 //! The `frequency` domain's value tests: range contracts and trait impls, one module per concern.
 
+mod bounded_frequency_range {
+    //! `PositiveHz` and `NonNegativeHz` keep the range-checked contract.
+    #![cfg(feature = "serde")]
+
+    use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
+    use tutti_units::{Hz, NonNegativeHz, PositiveHz};
+
+    /// A positive frequency is above zero and finite; none clamps.
+    #[test]
+    fn a_positive_frequency_is_above_zero() {
+        let c = RangeContract {
+            new: PositiveHz::new,
+            get: PositiveHz::get,
+            valid: &[f64::MIN_POSITIVE, 0.5, 440.0, f64::MAX],
+            invalid: &[0.0, -0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY],
+        };
+        check_range_contract(&c);
+        check_range_serde(&c);
+        assert_eq!(PositiveHz::new(440.0).unwrap().hz(), Hz::new(440.0));
+    }
+
+    /// A band edge is a frequency from zero up that is finite; none clamps.
+    #[test]
+    fn a_band_edge_is_finite_and_not_negative() {
+        let c = RangeContract {
+            new: NonNegativeHz::new,
+            get: NonNegativeHz::get,
+            valid: &[0.0, 0.5, 24_000.0, f64::MAX],
+            invalid: &[
+                -1.0,
+                -f64::MIN_POSITIVE,
+                f64::NAN,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            ],
+        };
+        check_range_contract(&c);
+        check_range_serde(&c);
+        assert_eq!(NonNegativeHz::new(440.0).unwrap().hz(), Hz::new(440.0));
+    }
+}
+
 mod sample_rate_range {
     //! `SampleRate` keeps the range-checked contract: `new` refuses, `TryFrom` and serde
     //! agree with it.

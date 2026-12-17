@@ -134,9 +134,9 @@ pub use effects::{
     AllPassCoefficient, BitDepth, CompressionRatio, Drive, Feedback, HoldFactor, ModulationIndex,
     PerTripDecay, Q, Resonance,
 };
-pub use frequency::{Hz, SampleRate};
+pub use frequency::{Hz, NonNegativeHz, PositiveHz, SampleRate};
 pub use latency::{Latency, Tail};
-pub use level::{Amplitude, Ballistics, Db, Gain, TryFromBallisticsError};
+pub use level::{Amplitude, Ballistics, Db, FiniteDb, Gain, TryFromBallisticsError};
 pub use phase::{Phase, PhaseIncrement, PhaseStep, Radians, RunningPhase};
 pub use pitch::{Cents, CentsSpan, FrequencyRatio, Semitones};
 pub use position::{ReadPosition, SamplePosition, SampleSpan};

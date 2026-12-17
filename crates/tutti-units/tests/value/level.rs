@@ -1,5 +1,29 @@
 //! The `level` domain's value tests: range contracts and trait impls, one module per concern.
 
+mod finite_db_range {
+    //! `FiniteDb` keeps the range-checked contract.
+
+    #[cfg(feature = "serde")]
+    use crate::range_contract::check_range_serde;
+    use crate::range_contract::{RangeContract, check_range_contract};
+    use tutti_units::{Db, FiniteDb};
+
+    /// A threshold is a finite level; none clamps.
+    #[test]
+    fn a_threshold_is_a_finite_level() {
+        let c = RangeContract {
+            new: FiniteDb::new,
+            get: FiniteDb::get,
+            valid: &[-120.0, -20.0, 0.0, 6.0, f64::MAX, -f64::MAX],
+            invalid: &[f64::NAN, f64::INFINITY, f64::NEG_INFINITY],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+        assert_eq!(FiniteDb::new(-20.0).unwrap().db(), Db::new(-20.0));
+    }
+}
+
 mod amplitude_range {
     //! `Amplitude` keeps the range-checked contract, and its product stays in the range.
 
