@@ -6,7 +6,7 @@
 
 Easing curves and automation: a few ways a value can move between two points, and a list of timed points that describes how a setting changes over a song.
 
-**Scope:** curve value types only. A signal-processing algorithm or runtime state does not belong here.
+**Scope:** curve value types only: a law's shape and the value of a piece or a lane at a progress or a beat. A signal-processing algorithm, a player or runtime state does not belong here.
 
 A `Law` is one of seven easing shapes (linear, hold, power in, power out, power in-out, exponential, smootherstep); it is a small `Copy` value and evaluating it does not allocate. A `Trajectory` is a parameter's value over time: breakpoints on a beat timeline, each with a value in a unit from `tutti-units` and the law used to reach the next. Built on [`tutti-units`](https://docs.rs/tutti-units), which the crate re-exports as `tutti_curve::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version. `no_std` with `alloc`; `serde` behind a feature.
 

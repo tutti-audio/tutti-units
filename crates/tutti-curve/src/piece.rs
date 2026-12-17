@@ -74,8 +74,8 @@ impl Piece {
     #[must_use]
     pub fn value_circular(self, t: Normalized) -> f64 {
         let g = self.law.eval(t).get();
-        Azimuth::new(self.from)
-            .lerp_shortest(Azimuth::new(self.to), g)
+        let from = Azimuth::new(self.from);
+        from.rotate_by(from.shortest_arc_to(Azimuth::new(self.to)) * g)
             .get()
     }
 }
