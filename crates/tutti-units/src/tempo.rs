@@ -523,8 +523,8 @@ struct OmittedTempoOperators;
 /// use tutti_units::{Beat, LoopRange};
 ///
 /// let region = LoopRange::new(Beat::new(4.0), Beat::new(8.0)).unwrap();
-/// // Past the end a beat wraps back, keeping its overshoot.
-/// assert_eq!(region.wrap(Beat::new(9.5)), Beat::new(5.5));
+/// assert!(region.contains(Beat::new(7.5)));
+/// assert!(!region.contains(Beat::new(8.0)));
 /// // An empty or reversed region is no region.
 /// assert!(LoopRange::new(Beat::new(8.0), Beat::new(8.0)).is_none());
 /// ```
@@ -643,45 +643,6 @@ impl LoopRange {
     #[must_use]
     pub fn contains(self, beat: Beat) -> bool {
         beat >= self.start && beat < self.end
-    }
-
-    /// Returns where a playhead lands after moving from `from` to `to` while this loop is
-    /// active.
-    ///
-    /// If the move crosses the end of the loop, the result wraps back into the loop, keeping the
-    /// overshoot. If `from` is already at or past the end, the loop is not active yet and `to`
-    /// is returned unchanged: turning on a loop that ends behind the playhead does not make the
-    /// playhead jump.
-    ///
-    /// ```
-    /// use tutti_units::{Beat, LoopRange};
-    /// let region = LoopRange::new(Beat::new(4.0), Beat::new(8.0)).unwrap();
-    /// assert_eq!(region.advance(Beat::new(7.5), Beat::new(8.5)), Beat::new(4.5));
-    /// assert_eq!(region.advance(Beat::new(9.0), Beat::new(9.5)), Beat::new(9.5));
-    /// ```
-    #[inline]
-    pub fn advance(self, from: Beat, to: Beat) -> Beat {
-        if from < self.end { self.wrap(to) } else { to }
-    }
-
-    /// Returns `beat` wrapped back into the loop, keeping any overshoot past the end.
-    ///
-    /// A beat below the end is returned unchanged.
-    #[inline]
-    pub fn wrap(self, beat: Beat) -> Beat {
-        if beat < self.end {
-            return beat;
-        }
-        let wrapped = self.start + (beat - self.start).rem_euclid(self.length());
-        // `start + rem` can round up to `end` when `rem` is within an ulp of
-        // the length (a sub-frame loop makes that common). `end` is outside
-        // the region, and a clock parked on it would read the loop as armed
-        // behind and stop wrapping: clamp to the last beat inside.
-        if wrapped < self.end {
-            wrapped
-        } else {
-            Beat::new(self.end.get().next_down()).max(self.start)
-        }
     }
 }
 

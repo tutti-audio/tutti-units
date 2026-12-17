@@ -43,8 +43,11 @@
 //! decay ([`Tail`]) of an audio effect, counts of events ([`Blocks`], [`Losses`], ...), and
 //! [`ParamId`], the number a plugin gives a parameter.
 //!
-//! This crate holds quantities, their ranges and the conversions between them, and nothing
-//! else: a signal-processing algorithm or a policy belongs in a crate above it.
+//! This crate holds value types: quantities, their ranges and checks, the conversions between
+//! them, the plain maths of a quantity ([`Phase::sin`], [`Azimuth::shortest_arc_to`]) and
+//! constants named with DSP terms ([`PhaseIncrement::NYQUIST`]). It holds no DSP or playback
+//! logic: applying a value to a signal, interpolation and stepping policies, loop playback and
+//! design margins belong in the crate that runs them.
 //!
 //! Every item is at the crate root, so `tutti_units::Bpm` and `tutti_units::Samples` resolve
 //! directly; the modules are private. To define a unit of your own, use `#[derive(Unit)]`: see

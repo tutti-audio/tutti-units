@@ -38,6 +38,8 @@ let _ = Hz::new(1_000.0) + Db::new(-6.0);
 
 ## What belongs here
 
+This repository is value types: a value's range and checks, conversions between quantities, the plain maths of a quantity (`Phase::sin`, `Azimuth::shortest_arc_to`) and constants named with DSP terms. It holds no DSP or playback logic: applying a value to a signal, interpolation and stepping policies, loop playback and design margins live in the crate that runs them. Every crate here follows this rule, `tutti-music`, `tutti-tempo` and `tutti-param` included.
+
 tutti-units holds quantities, their ranges, and the conversions between quantities: a time and a rate give a frame
 count, a frequency and a rate give a phase increment, decibels give a gain. It holds a constant that is a fact about a
 quantity (`PhaseIncrement::NYQUIST`, half a cycle a frame).
@@ -54,7 +56,7 @@ time; the algorithm turns it into its own figures.
 | [`tutti-units`](crates/tutti-units) | The unit types and their algebra. `no_std`, no allocation. |
 | [`tutti-param`](crates/tutti-param) | `Param<V>`: a value that one thread can change while another reads it without blocking, with the unit in its type; `Stepped` for switches and modes. `no_std` with `alloc`; needs 64-bit atomics. |
 | [`tutti-music`](crates/tutti-music) | Notes, note values, time signatures and bar numbers, chords, scales and keys, and SMPTE timecode. `no_std` with `alloc`. |
-| [`tutti-tempo`](crates/tutti-tempo) | `TempoMap`, which converts between beats, seconds and audio frames through tempo changes and ramps, and `FrameClock`, a playhead that counts frames. `no_std` with `alloc`. |
+| [`tutti-tempo`](crates/tutti-tempo) | `TempoMap`, which converts between beats, seconds and audio frames through tempo changes and ramps. `no_std` with `alloc`. |
 | [`tutti-curve`](crates/tutti-curve) | Easing curves, crossfade gains and `Trajectory`, a parameter's value over time as breakpoints on a beat timeline. `no_std` with `alloc`. |
 | [`tutti-units-derive`](crates/tutti-units-derive) | `#[derive(Unit)]`, used through `tutti-units`, and `#[derive(Stepped)]`, used through `tutti-param`. |
 

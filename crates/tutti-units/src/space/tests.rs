@@ -54,12 +54,6 @@ fn azimuth_takes_the_short_way_across_the_seam() {
     let to = Azimuth(-170.0);
     assert_eq!(from.shortest_arc_to(to), ArcDegrees(20.0));
     assert_eq!(to.shortest_arc_to(from), ArcDegrees(-20.0));
-
-    // And the interpolator built on it crosses the seam rather than
-    // retreating from it: halfway from 170 to -170 is 180, not 0.
-    assert_eq!(from.lerp_shortest(to, 0.5), Azimuth(-180.0));
-    assert_eq!(from.lerp_shortest(to, 0.0), from);
-    assert_eq!(from.lerp_shortest(to, 1.0), to);
 }
 
 #[test]
@@ -91,15 +85,6 @@ fn elevation_saturates_where_azimuth_wraps() {
     // Ordering is meaningful here and absent on `Azimuth`.
     assert!(Elevation::DOWN < Elevation::NEUTRAL);
     assert!(Elevation::NEUTRAL < Elevation::UP);
-}
-
-#[test]
-fn elevation_lerp_needs_no_seam_handling() {
-    assert_eq!(Elevation(0.0).lerp(Elevation(90.0), 0.5), Elevation(45.0));
-    assert_eq!(
-        Elevation(-90.0).lerp(Elevation(90.0), 0.5),
-        Elevation::NEUTRAL
-    );
 }
 
 #[test]

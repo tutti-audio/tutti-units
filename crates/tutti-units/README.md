@@ -6,7 +6,7 @@
 
 Types for audio quantities such as hertz, decibels, seconds, beats and numbers of frames, so that a frequency cannot be passed where a duration is expected, and decibels cannot be multiplied as if they were a linear amplitude.
 
-**Scope:** quantities, their ranges and the conversions between them. An algorithm or a policy does not belong here.
+**Scope:** value types: quantities, their ranges and checks, the conversions between them, the plain maths of a quantity (`Phase::sin`, `Azimuth::shortest_arc_to`) and constants named with DSP terms (`PhaseIncrement::NYQUIST`). DSP and playback logic (applying a value to a signal, interpolation and stepping policies, loop playback, design margins) lives in the crate that runs it.
 
 - Each type converts to the others by a named method (`Db::to_amplitude`, `Seconds::to_samples_ceil`), and offers only the arithmetic that means something for it. Where a type leaves out an operator and has a method for the operation that is meant, its docs say so.
 - A quantity that must stay in a range (`SampleRate`, `Bpm`, `Pan`, ...) only holds values in a range: `new` returns `None` for a value outside it and never clamps. `#[derive(Unit)]` can create such a type for your own quantities: `#[unit(range(..))]` for a type that holds a range, and `#[unit(Ordered, Additive, ..)]` for a plain number with the operators you list.

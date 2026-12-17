@@ -164,14 +164,6 @@ impl Amplitude {
     pub const SILENT: Amplitude = Amplitude::MIN;
     /// The amplitude 1.0, which leaves a signal unchanged.
     pub const UNITY: Amplitude = Amplitude(1.0);
-
-    /// Returns the amplitude `t` of the way from `self` to `to`: `self` at 0.0 and `to` at 1.0.
-    #[inline]
-    #[must_use]
-    pub fn lerp(self, to: Amplitude, t: crate::Normalized) -> Amplitude {
-        // Rounding can step a hair outside the two ends; the result stays in the range.
-        Amplitude::clamped(self.0 + (to.0 - self.0) * t.get())
-    }
 }
 
 /// A multiplier applied to a signal, which may be negative and so invert it: a polarity flip or a
@@ -187,14 +179,14 @@ impl Amplitude {
 ///
 /// `Gain` can be compared, added (the gain of two parallel paths), subtracted, negated, and
 /// multiplied by another `Gain` (stages in series). It has no `*` by an `f64` and no `/`; use
-/// [`apply`](Gain::apply) to scale a sample and [`recip`](Gain::recip) for the reciprocal.
+/// [`recip`](Gain::recip) for the reciprocal.
 ///
 /// # Examples
 ///
 /// ```
 /// use tutti_units::Gain;
 ///
-/// assert_eq!(Gain::INVERTING.apply(0.5), -0.5);
+/// assert_eq!(Gain::INVERTING * Gain::new(0.5), Gain::new(-0.5));
 /// assert_eq!(Gain::INVERTING * Gain::INVERTING, Gain::UNITY);
 /// ```
 #[repr(transparent)]
@@ -202,8 +194,8 @@ impl Amplitude {
 #[unit(Serde(feature = "serde"))]
 #[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Gain(f64);
-// NOT `Scalable`: a `Gain * f64` would read differently from applying the gain to a
-// sample for the same `x * 0.5`. Apply with `apply`; compose gains with `Gain * Gain`.
+// NOT `Scalable`: a `Gain * f64` would read differently from scaling a signal by the gain
+// for the same `x * 0.5`. Compose gains with `Gain * Gain`.
 // NOT `Div` / `Ratio`: a quotient of gains divides by a zero gain. `recip` is
 // the one reciprocal, and refuses zero.
 // NOT a dB view: a negative gain has no logarithm. Take `to_amplitude` and its
@@ -230,13 +222,6 @@ impl Gain {
     #[must_use]
     pub fn magnitude(self) -> Amplitude {
         Amplitude::clamped(self.0.abs())
-    }
-
-    /// Returns `sample` multiplied by this gain.
-    #[inline]
-    #[must_use]
-    pub fn apply(self, sample: f64) -> f64 {
-        self.0 * sample
     }
 
     /// Returns `1 / g`, or `None` if the result is not finite (the gain is zero, so small that
@@ -399,14 +384,14 @@ impl TryFrom<(f64, f64)> for Ballistics {
 /// let _ = Db::new(-6.0) / Db::new(-3.0);
 /// ```
 ///
-/// - `Amplitude + Amplitude`: cascading gains multiply; summing is what the signals do, not their gains. A ramp between two amplitudes is `Amplitude::lerp`.
+/// - `Amplitude + Amplitude`: cascading gains multiply; summing is what the signals do, not their gains.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Amplitude;
 /// let _ = Amplitude::new(0.5) + Amplitude::new(0.25);
 /// ```
 ///
-/// - `Gain * f64`, `f64 * Gain`, `Gain / f64`: `Amplitude` is scalable, so the same `x * 0.5` would read as scaling the gain there and as applying it here. `Gain::apply` applies a gain to a sample; compose with `Gain * Gain`.
+/// - `Gain * f64`, `f64 * Gain`, `Gain / f64`: `Amplitude` is scalable, so the same `x * 0.5` would scale the gain there, and a gain here is a multiplier of a signal, not a value to scale. Compose with `Gain * Gain`.
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::Gain;

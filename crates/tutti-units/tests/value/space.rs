@@ -173,9 +173,9 @@ mod spatial_range {
         assert_eq!(-Elevation::DOWN, Elevation::UP);
     }
 
-    /// A tilt past a pole stops there, and an interpolation never leaves the poles.
+    /// A tilt past a pole stops there.
     #[test]
-    fn a_tilt_past_a_pole_saturates_and_and_lerp_stays_between_them() {
+    fn a_tilt_past_a_pole_saturates() {
         assert_eq!(
             Elevation::clamped(Elevation::UP.get() + 10.0),
             Elevation::UP
@@ -188,21 +188,13 @@ mod spatial_range {
             Elevation::clamped(Elevation::NEUTRAL.get() + 30.0),
             Elevation::new(30.0).unwrap()
         );
-        for t in [-2.0, 0.0, 0.25, 1.0, 3.0] {
-            let e = Elevation::DOWN.lerp(Elevation::UP, t);
-            assert!((-90.0..=90.0).contains(&e.get()), "t {t}: {e:?}");
-        }
     }
 
-    /// A NaN tilt or interpolation parameter reads level, as `from_raw` does.
+    /// A NaN tilt reads level, as `from_raw` does.
     #[test]
-    fn a_nan_tilt_and_lerp_map_to_level() {
+    fn a_nan_tilt_maps_to_level() {
         assert_eq!(
             Elevation::clamped(Elevation::UP.get() + f64::NAN),
-            Elevation::NEUTRAL
-        );
-        assert_eq!(
-            Elevation::DOWN.lerp(Elevation::UP, f64::NAN),
             Elevation::NEUTRAL
         );
     }

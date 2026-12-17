@@ -1,7 +1,5 @@
 use super::*;
 
-use crate::Normalized;
-
 fn pair(attack: f64, release: f64) -> Ballistics {
     Ballistics::new(Seconds::new(attack), Seconds::new(release)).expect("a valid pair")
 }
@@ -166,15 +164,6 @@ fn gains_sum_and_negate() {
 }
 
 #[test]
-fn a_gain_applies_to_a_sample_with_its_sign() {
-    assert_eq!(Gain(0.5).apply(0.8), 0.4);
-    assert_eq!(Gain::INVERTING.apply(0.25), -0.25);
-    assert_eq!(Gain::UNITY.apply(0.3), 0.3);
-    assert_eq!(Gain(-2.0).apply(0.5), -1.0);
-    assert_eq!(Gain::SILENT.apply(0.5), 0.0);
-}
-
-#[test]
 fn a_gain_converts_to_and_from_an_amplitude() {
     assert_eq!(Gain::from(Amplitude(0.5)), Gain(0.5));
     assert_eq!(Gain::from(Amplitude::UNITY), Gain::UNITY);
@@ -325,12 +314,4 @@ fn twenty_db_is_ten_and_minus_six_db_is_a_half() {
     assert_eq!(Db(20.0).to_amplitude().get(), 10.0);
     assert!((Db(-6.020_599_913_279_624).to_amplitude().get() - 0.5).abs() < 1e-12);
     assert_eq!(Db(0.0).to_amplitude().get(), 1.0);
-}
-
-#[test]
-fn an_amplitude_lerp_is_its_ends_at_zero_and_one_and_the_mean_at_a_half() {
-    let (a, b) = (Amplitude(0.25), Amplitude(1.75));
-    assert_eq!(a.lerp(b, Normalized::new(0.0).unwrap()), a);
-    assert_eq!(a.lerp(b, Normalized::new(1.0).unwrap()), b);
-    assert_eq!(a.lerp(b, Normalized::new(0.5).unwrap()), Amplitude(1.0));
 }

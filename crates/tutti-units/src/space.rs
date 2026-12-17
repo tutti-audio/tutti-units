@@ -65,15 +65,6 @@ impl Azimuth {
         Azimuth(self.0 + arc.0).wrap()
     }
 
-    /// Returns the bearing `t` of the way from `self` to `to`, going the short way round.
-    ///
-    /// `t` is in `0..=1`: 0 gives `self` and 1 gives `to`.
-    #[inline]
-    #[must_use]
-    pub fn lerp_shortest(self, to: Azimuth, t: f64) -> Azimuth {
-        self.rotate_by(self.shortest_arc_to(to) * t)
-    }
-
     /// Returns the bearing in degrees as an angle in radians, without wrapping it.
     ///
     /// ```
@@ -109,15 +100,6 @@ impl Elevation {
     pub const DOWN: Elevation = Elevation::MIN;
     /// Straight up, 90 degrees.
     pub const UP: Elevation = Elevation::MAX;
-
-    /// Returns the elevation `t` of the way from `self` to `to`.
-    ///
-    /// `t` is in `0..=1`: 0 gives `self` and 1 gives `to`.
-    #[inline]
-    #[must_use]
-    pub fn lerp(self, to: Elevation, t: f64) -> Elevation {
-        Elevation::from_raw(self.0 + (to.0 - self.0) * t)
-    }
 
     /// Returns the elevation in degrees as an angle in radians, within `-pi / 2..=pi / 2`.
     ///
