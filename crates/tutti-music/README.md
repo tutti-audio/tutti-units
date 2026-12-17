@@ -6,6 +6,8 @@
 
 Notes, chords, scales, time signatures, bar numbers and SMPTE timecode, each as its own Rust type.
 
+**Scope:** value types: a value's range and checks, conversions between quantities, the plain maths of a quantity and constants named with DSP terms. DSP and playback logic (applying a value to a signal, interpolation and stepping policies, loop playback, design margins) lives in the crate that runs it.
+
 It builds on [`tutti-units`](https://docs.rs/tutti-units), which it re-exports as `tutti_music::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version. It holds no audio: use it on its own, for example in a score editor or a sequencer that never renders. It is `no_std` with `alloc`.
 
 What is in it:

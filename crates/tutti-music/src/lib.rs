@@ -1,6 +1,9 @@
 //! Notes, chords, scales, time signatures, bar numbers and SMPTE timecode, each as its own Rust
 //! type.
 //!
+//! This crate holds music-theory value types and the conversions between them, and nothing
+//! else: no DSP or playback logic.
+//!
 //! Positions are measured in quarter-note beats ([`tutti_units::Beat`]). To turn beats into
 //! seconds or frames, use `tutti-tempo`.
 //!
