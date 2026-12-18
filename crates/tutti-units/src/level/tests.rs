@@ -315,3 +315,15 @@ fn twenty_db_is_ten_and_minus_six_db_is_a_half() {
     assert!((Db(-6.020_599_913_279_624).to_amplitude().get() - 0.5).abs() < 1e-12);
     assert_eq!(Db(0.0).to_amplitude().get(), 1.0);
 }
+
+/// A level in nepers is `db * ln(10) / 20`: 20 dB is `ln 10` Np, and a level and its negation
+/// are opposite.
+#[test]
+fn nepers_are_the_amplitude_neper() {
+    assert_eq!(Db::UNITY.nepers(), 0.0);
+    assert!((Db::new(20.0).nepers() - core::f64::consts::LN_10).abs() < 1e-15);
+    assert!((Db::new(-20.0).nepers() + core::f64::consts::LN_10).abs() < 1e-15);
+    // A factor of e in amplitude is one neper.
+    let one_np = Db::from_amplitude(Amplitude::new(core::f64::consts::E).unwrap());
+    assert!((one_np.nepers() - 1.0).abs() < 1e-15);
+}

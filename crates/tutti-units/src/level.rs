@@ -85,6 +85,22 @@ impl Db {
         Db(20.0 * libm::log10(amp.0))
     }
 
+    /// Returns this level in nepers, `db * ln(10) / 20`.
+    ///
+    /// This is the neper of a field quantity such as amplitude, as the amplitude conversions
+    /// of `Db` use: 20 dB is a factor of 10 in amplitude, which is `ln(10)` nepers. The result is a bare `f64`.
+    ///
+    /// ```
+    /// use tutti_units::Db;
+    /// assert_eq!(Db::new(0.0).nepers(), 0.0);
+    /// assert!((Db::new(20.0).nepers() - core::f64::consts::LN_10).abs() < 1e-15);
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn nepers(self) -> f64 {
+        self.0 * core::f64::consts::LN_10 / 20.0
+    }
+
     /// Returns the level of a power ratio in decibels, `10 * log10(power)`.
     ///
     /// For example 0.5 gives about -3.01 dB. Zero gives `-inf` and a negative value gives NaN.
