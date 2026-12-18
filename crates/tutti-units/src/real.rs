@@ -204,6 +204,9 @@ pub trait Real:
     /// The base-10 logarithm.
     #[must_use]
     fn log10(self) -> Self;
+    /// The base-2 logarithm.
+    #[must_use]
+    fn log2(self) -> Self;
     /// The value to the power `y`.
     #[must_use]
     fn powf(self, y: Self) -> Self;
@@ -222,6 +225,22 @@ pub trait Real:
     /// The arctangent, in radians, within `-π/2..=π/2`.
     #[must_use]
     fn atan(self) -> Self;
+    /// The arcsine, in radians, within `-π/2..=π/2`; NaN outside `-1..=1`.
+    #[must_use]
+    fn asin(self) -> Self;
+    /// The arccosine, in radians, within `0..=π`; NaN outside `-1..=1`.
+    #[must_use]
+    fn acos(self) -> Self;
+    /// The hyperbolic sine.
+    #[must_use]
+    fn sinh(self) -> Self;
+    /// The hyperbolic cosine.
+    #[must_use]
+    fn cosh(self) -> Self;
+    /// The length of the hypotenuse of a right triangle with sides `self` and `other`,
+    /// `sqrt(self² + other²)`, without an intermediate overflow or underflow.
+    #[must_use]
+    fn hypot(self, other: Self) -> Self;
     /// The angle of the point `(other, self)` from the positive x axis, in
     /// radians: the four-quadrant arctangent of `self / other`.
     #[must_use]
@@ -262,7 +281,8 @@ macro_rules! real_impl {
         $abs:ident, $floor:ident, $ceil:ident, $round:ident, $roundeven:ident, $atan:ident,
         $sqrt:ident, $exp:ident, $expm1:ident, $log1p:ident, $exp2:ident,
         $ln:ident, $log10:ident, $pow:ident, $sin:ident, $cos:ident, $tan:ident,
-        $tanh:ident, $atan2:ident, $fma:ident, $min:ident, $max:ident, $copysign:ident
+        $tanh:ident, $atan2:ident, $fma:ident, $min:ident, $max:ident, $copysign:ident,
+        $log2:ident, $asin:ident, $acos:ident, $sinh:ident, $cosh:ident, $hypot:ident
     ) => {
         impl Real for $t {
             const MAX: Self = $t::MAX;
@@ -348,6 +368,10 @@ macro_rules! real_impl {
                 libm::$log10(self)
             }
             #[inline]
+            fn log2(self) -> Self {
+                libm::$log2(self)
+            }
+            #[inline]
             fn powf(self, y: Self) -> Self {
                 libm::$pow(self, y)
             }
@@ -366,6 +390,26 @@ macro_rules! real_impl {
             #[inline]
             fn tanh(self) -> Self {
                 libm::$tanh(self)
+            }
+            #[inline]
+            fn asin(self) -> Self {
+                libm::$asin(self)
+            }
+            #[inline]
+            fn acos(self) -> Self {
+                libm::$acos(self)
+            }
+            #[inline]
+            fn sinh(self) -> Self {
+                libm::$sinh(self)
+            }
+            #[inline]
+            fn cosh(self) -> Self {
+                libm::$cosh(self)
+            }
+            #[inline]
+            fn hypot(self, other: Self) -> Self {
+                libm::$hypot(self, other)
             }
             #[inline]
             fn atan2(self, other: Self) -> Self {
@@ -422,11 +466,12 @@ mod sealed {
 
 real_impl!(
     f32, fabsf, floorf, ceilf, roundf, roundevenf, atanf, sqrtf, expf, expm1f, log1pf, exp2f, logf,
-    log10f, powf, sinf, cosf, tanf, tanhf, atan2f, fmaf, fminf, fmaxf, copysignf
+    log10f, powf, sinf, cosf, tanf, tanhf, atan2f, fmaf, fminf, fmaxf, copysignf, log2f, asinf,
+    acosf, sinhf, coshf, hypotf
 );
 real_impl!(
     f64, fabs, floor, ceil, round, roundeven, atan, sqrt, exp, expm1, log1p, exp2, log, log10, pow,
-    sin, cos, tan, tanh, atan2, fma, fmin, fmax, copysign
+    sin, cos, tan, tanh, atan2, fma, fmin, fmax, copysign, log2, asin, acos, sinh, cosh, hypot
 );
 
 #[cfg(test)]

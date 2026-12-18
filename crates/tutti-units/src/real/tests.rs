@@ -300,3 +300,45 @@ fn f32_fraction_crossings_truncate_exactly_below_one() {
 fn f64_fraction_crossings_truncate_exactly_below_one() {
     fraction_pins::<f64>();
 }
+
+fn near<R: Real>(got: R, want: f64) {
+    let (got, tol): (f64, f64) = (got.into(), 4.0 * R::EPSILON.into());
+    assert!(
+        (got - want).abs() <= tol * want.abs().max(1.0),
+        "{got} is not {want}"
+    );
+}
+
+/// Each function is checked against an exact identity.
+fn identities<R: Real + From<f32>>() {
+    let v = |x: f32| R::from(x);
+    assert_eq!(v(8.0).log2(), v(3.0));
+    assert_eq!(v(0.25).log2(), v(-2.0));
+    assert_eq!(v(1.0).log2(), v(0.0));
+    assert_eq!(v(3.0).hypot(v(4.0)), v(5.0));
+    assert_eq!(v(-3.0).hypot(v(4.0)), v(5.0));
+    assert_eq!(v(5.0).hypot(v(12.0)), v(13.0));
+    near(v(1.0).asin(), core::f64::consts::FRAC_PI_2);
+    near(v(-1.0).asin(), -core::f64::consts::FRAC_PI_2);
+    assert_eq!(v(0.0).asin(), v(0.0));
+    assert_eq!(v(1.0).acos(), v(0.0));
+    near(v(0.0).acos(), core::f64::consts::FRAC_PI_2);
+    near(v(-1.0).acos(), core::f64::consts::PI);
+    assert!(v(1.5).asin().is_nan() && v(-1.5).acos().is_nan());
+    assert_eq!(v(0.0).cosh(), v(1.0));
+    assert_eq!(v(0.0).sinh(), v(0.0));
+    // `sinh` is odd and `cosh` is even.
+    for x in [0.25, 1.0, 2.5] {
+        assert_eq!(v(-x).sinh(), -v(x).sinh());
+        assert_eq!(v(-x).cosh(), v(x).cosh());
+    }
+    // cosh² - sinh² = 1.
+    let x = v(0.75);
+    near(x.cosh() * x.cosh() - x.sinh() * x.sinh(), 1.0);
+}
+
+#[test]
+fn log2_hypot_and_the_inverse_and_hyperbolic_functions_hold_their_identities() {
+    identities::<f32>();
+    identities::<f64>();
+}
