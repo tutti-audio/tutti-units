@@ -3,8 +3,8 @@ use super::*;
 #[cfg(feature = "serde")]
 use crate::Seconds;
 use crate::{
-    Amplitude, Azimuth, Beat, BeatDuration, Cents, CompressionRatio, Db, Hz, Mix, Phase, Radians,
-    SamplePosition, Samples, Semitones,
+    Amplitude, Azimuth, Beat, BeatDuration, Cents, Db, Hz, Mix, Phase, Radians, SamplePosition,
+    Samples, Semitones,
 };
 
 // Each domain's omitted operators are `compile_fail` examples beside the domain's
@@ -57,27 +57,6 @@ fn clamp_stays_in_the_unit_type() {
         Hz::new(18_000.0)
     );
     assert_eq!(Mix::DRY.clamp(Mix::DRY, Mix::WET), Mix::DRY);
-}
-
-/// The module's one non-finite rule, for every `clamped` (the checked units saturate
-/// through `Unit::from_raw` instead, in their own range tests): NaN stays NaN, an infinity
-/// lands on the bound on its side, and an unbounded side stays infinite.
-#[test]
-fn every_clamped_passes_nan_and_saturates_infinity() {
-    fn check<U: Quantity>(name: &str, clamped: fn(f64) -> U, lo: f64, hi: f64) {
-        assert!(clamped(f64::NAN).get().is_nan(), "{name}");
-        assert_eq!(clamped(f64::INFINITY).get(), hi, "{name}");
-        assert_eq!(clamped(f64::NEG_INFINITY).get(), lo, "{name}");
-    }
-    // The unbounded side stays infinite.
-    check(
-        "CompressionRatio",
-        CompressionRatio::clamped,
-        1.0,
-        f64::INFINITY,
-    );
-    // In-range values pass untouched.
-    assert_eq!(CompressionRatio::clamped(4.0), CompressionRatio::new(4.0));
 }
 
 /// Tiny negatives are within rounding of a whole cycle below zero, and the

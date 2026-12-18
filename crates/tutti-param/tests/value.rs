@@ -116,7 +116,6 @@ fn a_plain_unit_accepts_any_finite_write() {
     }
     takes_any_finite::<Azimuth>();
     takes_any_finite::<Cents>();
-    takes_any_finite::<CompressionRatio>();
     takes_any_finite::<Drive>();
     takes_any_finite::<Gain>();
     takes_any_finite::<Seconds>();

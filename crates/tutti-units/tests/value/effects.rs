@@ -150,6 +150,51 @@ mod modulation_index_range {
     }
 }
 
+mod compression_ratio_range {
+    //! `CompressionRatio` keeps the range-checked contract: finite, at least 1.0; a limiter is
+    //! `Option<CompressionRatio>`, never an infinity.
+
+    #[cfg(feature = "serde")]
+    use crate::range_contract::check_range_serde;
+    use crate::range_contract::{RangeContract, check_range_contract};
+    use tutti_units::CompressionRatio;
+
+    /// A ratio is finite and from 1.0 up; NaN, infinities and values below 1.0 are refused.
+    #[test]
+    fn a_ratio_is_finite_and_at_least_one() {
+        let c = RangeContract {
+            new: CompressionRatio::new,
+            get: CompressionRatio::get,
+            valid: &[1.0, 4.0, 20.0, f64::MAX],
+            invalid: &[
+                0.9999999,
+                0.0,
+                -4.0,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NAN,
+            ],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+    }
+
+    /// `clamped` lands on the nearest finite value in range, and NaN reads 1.0.
+    #[test]
+    fn clamped_is_finite_and_a_nan_reads_unity() {
+        assert_eq!(CompressionRatio::clamped(f64::NAN), CompressionRatio::UNITY);
+        assert_eq!(CompressionRatio::clamped(0.5), CompressionRatio::UNITY);
+        assert_eq!(
+            CompressionRatio::clamped(f64::NEG_INFINITY),
+            CompressionRatio::UNITY
+        );
+        assert_eq!(CompressionRatio::clamped(f64::INFINITY).get(), f64::MAX);
+        assert_eq!(CompressionRatio::clamped(4.0).get(), 4.0);
+        assert_eq!(CompressionRatio::default(), CompressionRatio::UNITY);
+    }
+}
+
 mod hold_factor_range {
     //! `HoldFactor` keeps the range-checked contract: `new` refuses, `TryFrom` and serde agree
     //! with it, and `Unit::from_raw` saturates.

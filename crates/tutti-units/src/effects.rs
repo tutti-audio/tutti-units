@@ -180,10 +180,13 @@ impl PerTripDecay {
 }
 
 /// The ratio of a compressor: for every `ratio` dB the input is above the threshold, the output
-/// rises by 1 dB.
+/// rises by 1 dB. It is finite, from 1.0 to `f64::MAX`.
 ///
-/// 1.0 means no compression, and an infinite ratio is a limiter. A ratio below 1.0 would be an
-/// expander, so it is not allowed: [`clamped`](CompressionRatio::clamped) raises it to 1.0.
+/// 1.0 means no compression. A ratio below 1.0 would be an expander, so it is not allowed.
+/// A limiter, whose ratio is unbounded, is `Option<CompressionRatio>` in the caller, with
+/// `None` meaning no limit on the ratio. [`new`](CompressionRatio::new) returns `None` outside
+/// the range, for NaN and for an infinity; [`clamped`](CompressionRatio::clamped) returns the
+/// nearest finite value in the range instead, and 1.0 for NaN.
 ///
 /// # Arithmetic
 ///
@@ -192,7 +195,7 @@ impl PerTripDecay {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(Ordered, Bounded, Atomic)]
+#[unit(range(min = 1.0, max = f64::MAX, neutral = 1.0), Atomic)]
 pub struct CompressionRatio(f64);
 // NOT `Additive`: 4:1 plus 4:1 is not 8:1.
 // NOT `Scalable`: doubling a ratio is not doubling anything audible —
@@ -200,14 +203,7 @@ pub struct CompressionRatio(f64);
 
 impl CompressionRatio {
     /// The ratio 1.0, which is no compression.
-    pub const UNITY: CompressionRatio = CompressionRatio(1.0);
-
-    /// Returns `v`, raised to 1.0 if it is below. A NaN is returned unchanged.
-    #[inline]
-    #[must_use]
-    pub fn clamped(v: f64) -> CompressionRatio {
-        CompressionRatio(if v < 1.0 { 1.0 } else { v })
-    }
+    pub const UNITY: CompressionRatio = CompressionRatio::MIN;
 }
 
 /// The number of frames a sample-and-hold effect keeps each sample, from 1.0 to `u32::MAX`.
@@ -350,16 +346,11 @@ struct OmittedEffectsOperators;
 /// `Seconds::ZERO`, the angles' and offsets' 0). A unit whose zero is outside its range or a
 /// trap has none, and each omission is a `compile_fail` example.
 ///
-/// - `Q`, `CompressionRatio`: zero is outside the documented range.
+/// - `Q`: zero is outside the documented range.
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Q;
 /// let _ = Q::default();
-/// ```
-///
-/// ```compile_fail,E0277
-/// use tutti_units::CompressionRatio;
-/// let _ = CompressionRatio::default();
 /// ```
 #[cfg(doctest)]
 struct OmittedEffectsDefaults;
