@@ -1,6 +1,6 @@
 //! Frequency and rate: `Hz`, `PositiveHz`, `NonNegativeHz` and `SampleRate`.
 
-use crate::{Radians, Samples, Seconds, Unit};
+use crate::{FrequencyRatio, Radians, Samples, Seconds, Unit};
 
 /// A frequency in hertz (cycles per second), for example a filter cutoff or an oscillator pitch.
 ///
@@ -40,6 +40,26 @@ impl Hz {
         } else {
             None
         }
+    }
+
+    /// Returns the interval from `other` up to this frequency, `self / other`, or `None` where
+    /// that is not a [`FrequencyRatio`]: a zero, negative or non-finite frequency, or a
+    /// quotient past `f64::MAX`.
+    ///
+    /// Convert it to an interval in pitch with [`Cents::from_pitch_ratio`](crate::Cents::from_pitch_ratio).
+    ///
+    /// ```
+    /// use tutti_units::{Cents, FrequencyRatio, Hz};
+    ///
+    /// let octave = Hz::new(880.0).ratio_to(Hz::new(440.0));
+    /// assert_eq!(octave, Some(FrequencyRatio::OCTAVE));
+    /// assert_eq!(Cents::from_pitch_ratio(octave.unwrap()), Cents::new(1200.0));
+    /// assert_eq!(Hz::new(440.0).ratio_to(Hz::ZERO), None);
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn ratio_to(self, other: Hz) -> Option<FrequencyRatio> {
+        FrequencyRatio::new(self.0 / other.0)
     }
 
     /// Returns the angle that an oscillator at this frequency turns through in one frame at

@@ -177,7 +177,7 @@ pub struct FrequencyRatio(f64);
 
 // Deliberately absent: `FrequencyRatio * FrequencyRatio` and `+` (see `# Arithmetic` above),
 // `Hz / Hz -> FrequencyRatio` (`Hz` already gives `Hz / Hz -> f64`; the checked conversion is
-// `FrequencyRatio::new(f / base)`), and `From<f64>`.
+// `Hz::ratio_to`), and `From<f64>`.
 impl FrequencyRatio {
     /// The ratio 1.0: the base frequency itself.
     pub const UNISON: Self = Self(1.0);

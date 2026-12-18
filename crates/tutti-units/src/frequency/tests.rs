@@ -5,9 +5,9 @@ use super::*;
 // not "helpfully" add them.
 //
 // - `Hz / Hz -> FrequencyRatio` — `Hz / Hz` is the bare `f64`; the checked conversion is
-//   `FrequencyRatio::new(f / base)`.
+//   `Hz::ratio_to`.
 // - `Hz / Hz -> FrequencyRatio` — `Hz / Hz` is the bare `f64`; the checked conversion is
-//   `FrequencyRatio::new(f / base)`.
+//   `Hz::ratio_to`.
 
 /// `period` and `frequency` are the one route between a frequency and its cycle's time: they
 /// are exact inverses at a power of two and refuse a value that has no period.
@@ -153,4 +153,21 @@ fn finite_or_keeps_a_finite_value_and_replaces_a_non_finite_one() {
     }
     // A NaN fallback is returned as given, not repaired.
     assert!(Hz(f64::NAN).finite_or(Hz(f64::NAN)).get().is_nan());
+}
+
+/// `ratio_to` is the analytic quotient, and refuses what is not a ratio.
+#[test]
+fn ratio_to_is_the_quotient_or_none() {
+    assert_eq!(Hz(880.0).ratio_to(Hz(440.0)), Some(FrequencyRatio::OCTAVE));
+    assert_eq!(Hz(440.0).ratio_to(Hz(440.0)), Some(FrequencyRatio::UNISON));
+    assert_eq!(
+        Hz(330.0).ratio_to(Hz(440.0)).map(FrequencyRatio::get),
+        Some(0.75)
+    );
+    assert_eq!(Hz(440.0).ratio_to(Hz::ZERO), None);
+    assert_eq!(Hz::ZERO.ratio_to(Hz(440.0)), None);
+    assert_eq!(Hz(-440.0).ratio_to(Hz(440.0)), None);
+    assert_eq!(Hz(f64::NAN).ratio_to(Hz(440.0)), None);
+    assert_eq!(Hz(f64::INFINITY).ratio_to(Hz(440.0)), None);
+    assert_eq!(Hz(f64::MAX).ratio_to(Hz(0.5)), None);
 }
