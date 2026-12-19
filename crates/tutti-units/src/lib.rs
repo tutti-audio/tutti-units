@@ -61,6 +61,10 @@
 //!   `Quantity::get` in generic code; it is the bound of [`Real::from_unit`].
 //! - [`Real`] is implemented by `f32` and `f64`, so that DSP code can be generic over the float
 //!   width: `R::from_unit(hz)`, `R::lit(0.5)`, `R::from_design(g)` and `R::from_count(n)`.
+//! - [`RoundFrom`] and [`TryRoundFrom`] are the conversions between two representations of one
+//!   quantity that may round, such as a pan on -1..=1 and the 0..=1 scale of a plugin format:
+//!   std's `From` and `TryFrom` are for exact conversions. Use [`RoundInto`] and
+//!   [`TryRoundInto`] as bounds, as with `Into`.
 //!
 //! # What the crate needs
 //!
@@ -110,6 +114,7 @@ extern crate self as tutti_units;
 
 mod clock;
 mod control;
+mod convert;
 mod counts;
 mod effects;
 mod frequency;
@@ -129,6 +134,7 @@ mod units;
 
 pub use clock::{At, Frame, Moment, Samples};
 pub use control::{Bipolar, LineRange, Normalized, ParamId, Velocity};
+pub use convert::{RoundFrom, RoundInto, TryRoundFrom, TryRoundInto};
 pub use counts::{Blocks, Calls, Chunks, ClippedSamples, Losses, Messages, Recoveries, Resyncs};
 pub use effects::{
     AllPassCoefficient, BitDepth, CompressionRatio, Drive, Feedback, HoldFactor, ModulationIndex,

@@ -5,6 +5,7 @@ use tutti_test_support::range_contract;
 
 mod clock;
 mod control;
+mod convert;
 mod derive;
 mod effects;
 mod frequency;
