@@ -57,3 +57,15 @@ mod trait_impls {
         );
     }
 }
+
+mod zeroed {
+    //! Memory of zeros reads as the zero value.
+
+    use tutti_units::{Frame, Samples};
+
+    #[test]
+    fn zeroed_memory_is_the_zero_span_and_the_first_frame() {
+        assert_eq!(<Samples as bytemuck::Zeroable>::zeroed(), Samples::ZERO);
+        assert_eq!(<Frame as bytemuck::Zeroable>::zeroed(), Frame::ZERO);
+    }
+}

@@ -67,7 +67,7 @@
 //! The crate has no unsafe code, needs no allocator and works with `no_std`. It depends on
 //! `libm` for maths (and on `serde` behind its feature), on `thiserror` for the error types,
 //! on `tutti-units-derive` for `#[derive(Unit)]`, on `bytemuck` for `#[derive(NoUninit)]` on
-//! the float types, and on `tutti-rt-metrics`, whose trait `Count` the counts implement and
+//! the float types and `#[derive(Zeroable)]` on [`Samples`] and [`Frame`], and on `tutti-rt-metrics`, whose trait `Count` the counts implement and
 //! whose bound `NoUninit` the float types meet, so that a value can be kept in that crate's
 //! counter and gauge. That crate is re-exported as [`tutti_rt_metrics`], so a user of the
 //! counter or gauge needs only `tutti-units`. A crate that only needs [`Beat`] gets [`Beat`] and nothing else.
