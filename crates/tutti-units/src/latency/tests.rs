@@ -1,16 +1,29 @@
 use super::*;
 
-/// Cascade adds, merge takes the max, and the gap between two is a frame
-/// count that saturates.
+/// A cascade adds without passing the bound, a merge takes the max, and the gap between two is a
+/// frame count that saturates.
 #[test]
 fn latencies_cascade_merge_and_compensate() {
-    let a = Latency::new(Samples::new(128));
-    let b = Latency::new(Samples::new(64));
-    assert_eq!(a + b, Latency::new(Samples::new(192)));
+    let a = Latency::new(Samples::new(128)).unwrap();
+    let b = Latency::new(Samples::new(64)).unwrap();
+    assert_eq!(a.checked_add(b), Latency::new(Samples::new(192)));
     assert_eq!(a.max(b), a);
-    assert_eq!(a.samples().saturating_sub(b.samples()), Samples::new(64));
-    assert_eq!(b.samples().saturating_sub(a.samples()), Samples::ZERO);
+    assert_eq!(a.get().saturating_sub(b.get()), Samples::new(64));
+    assert_eq!(b.get().saturating_sub(a.get()), Samples::ZERO);
     assert!(Latency::ZERO.is_zero());
+}
+
+/// The sum stops at the bound: `checked_add` refuses past it and `saturating_add` stops at it.
+#[test]
+fn a_sum_past_the_bound_is_refused_or_stops_at_it() {
+    let one = Latency::new(Samples::new(1)).unwrap();
+    assert_eq!(Latency::MAX.get(), Samples::new(u32::MAX as usize));
+    assert_eq!(Latency::MAX.checked_add(Latency::ZERO), Some(Latency::MAX));
+    assert_eq!(Latency::MAX.checked_add(one), None);
+    assert_eq!(Latency::MAX.saturating_add(one), Latency::MAX);
+    assert_eq!(Latency::MAX.saturating_add(Latency::MAX), Latency::MAX);
+    let below = Latency::new(Samples::new(u32::MAX as usize - 1)).unwrap();
+    assert_eq!(below.checked_add(one), Some(Latency::MAX));
 }
 
 /// An unbounded tail must stay distinguishable from no tail at all.

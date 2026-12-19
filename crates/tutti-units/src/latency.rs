@@ -3,7 +3,7 @@
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
-use crate::{SampleRate, Samples, Seconds};
+use crate::{OutOfRange, RangeChecked, SampleRate, Samples, Seconds};
 
 /// The delay that an audio effect adds to the signal as a side effect of how it works, such as
 /// lookahead or an FFT block, counted in frames.
@@ -13,12 +13,25 @@ use crate::{SampleRate, Samples, Seconds};
 /// compensation does not hold every parallel path back by 500 ms; a delay time given where a
 /// `Latency` is expected does not compile, as the first example shows.
 ///
+/// # Range
+///
+/// A latency is at most [`Latency::MAX`], `2^32 - 1` frames: about 27 hours at 44.1 kHz and about
+/// 1.5 hours at 768 kHz, far past any real processing latency. The bound keeps the sum of up to
+/// `2^32` latencies inside a `u64`, so a graph of fewer than `2^32` nodes adds the latencies along
+/// a path in that wider type without overflow. [`new`](Latency::new) returns `None` above the
+/// bound and never clamps; `TryFrom<Samples>` refuses with an
+/// [`OutOfRange`](crate::OutOfRange), and a value above the bound does not deserialize.
+///
 /// # Arithmetic
 ///
-/// Latencies add when effects are chained (`+`), and can be compared, so `max` gives the worst
-/// of several paths. There is no `-`, because the difference of two latencies is not a latency
-/// but the delay one path needs to line up with the other: subtract the two
-/// [`samples`](Latency::samples) with [`Samples::saturating_sub`], which is a [`Samples`].
+/// Latencies compare, so `max` gives the worst of several paths. There is no `+`: the sum of two
+/// latencies can pass the bound, and a sum along a path of many effects belongs in a wider type
+/// that the caller chooses (add the [`get`](Latency::get) values as `u64`).
+/// [`checked_add`](Latency::checked_add) gives `None` past the bound and
+/// [`saturating_add`](Latency::saturating_add) stops at it. There is no `-`, because the
+/// difference of two latencies is not a latency but the delay one path needs to line up with the
+/// other: subtract the two [`get`](Latency::get) values with [`Samples::saturating_sub`], which
+/// is a [`Samples`].
 ///
 /// ```compile_fail
 /// use tutti_units::{Latency, Samples};
@@ -32,32 +45,47 @@ use crate::{SampleRate, Samples, Seconds};
 /// ```
 /// use tutti_units::{Latency, Samples};
 ///
-/// let lookahead = Latency::new(Samples::new(128));
-/// let fft = Latency::new(Samples::new(64));
-/// assert_eq!(lookahead + fft, Latency::new(Samples::new(192))); // cascade
-/// assert_eq!(lookahead.samples().saturating_sub(fft.samples()), Samples::new(64)); // compensation delay
+/// let lookahead = Latency::new(Samples::new(128)).unwrap();
+/// let fft = Latency::new(Samples::new(64)).unwrap();
+/// assert_eq!(lookahead.checked_add(fft), Latency::new(Samples::new(192))); // cascade
+/// assert_eq!(lookahead.get().saturating_sub(fft.get()), Samples::new(64)); // compensation delay
+/// assert_eq!(Latency::new(Samples::new(1 << 32)), None); // past the bound
+/// assert_eq!(Latency::MAX.checked_add(fft), None);
+/// assert_eq!(Latency::MAX.saturating_add(fft), Latency::MAX);
 /// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(transparent))]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(try_from = "Samples", into = "Samples")
+)]
 pub struct Latency(Samples);
 
 impl Latency {
     /// A latency of zero frames.
     pub const ZERO: Latency = Latency(Samples::ZERO);
 
-    /// Creates a latency of `frames` frames.
+    /// The largest latency, `2^32 - 1` frames.
+    pub const MAX: Latency = Latency(Samples::new(u32::MAX as usize));
+
+    /// Returns `Some` if `frames` is at most [`Latency::MAX`], and `None` otherwise.
+    ///
+    /// The value is never changed to fit.
     #[inline]
     #[must_use]
-    pub const fn new(frames: Samples) -> Self {
-        Self(frames)
+    pub const fn new(frames: Samples) -> Option<Self> {
+        if frames.get() as u64 <= u32::MAX as u64 {
+            Some(Self(frames))
+        } else {
+            None
+        }
     }
 
     /// Returns the latency as a number of frames.
     #[inline]
     #[must_use]
-    pub const fn samples(self) -> Samples {
+    pub const fn get(self) -> Samples {
         self.0
     }
 
@@ -67,30 +95,60 @@ impl Latency {
     pub const fn is_zero(self) -> bool {
         self.0.is_zero()
     }
-}
 
-/// Adds the latencies of two effects in series, stopping at the largest `usize` instead of
-/// overflowing.
-impl core::ops::Add for Latency {
-    type Output = Self;
+    /// Returns the sum of two latencies in series, or `None` if it is past [`Latency::MAX`].
     #[inline]
-    fn add(self, rhs: Self) -> Self {
-        Self(self.0 + rhs.0)
+    #[must_use]
+    pub const fn checked_add(self, rhs: Self) -> Option<Self> {
+        // Both are at most `u32::MAX`, so the sum fits a `u64`.
+        Self::new_wide(self.0.get() as u64 + rhs.0.get() as u64)
+    }
+
+    /// Returns the sum of two latencies in series, stopping at [`Latency::MAX`].
+    #[inline]
+    #[must_use]
+    pub const fn saturating_add(self, rhs: Self) -> Self {
+        match self.checked_add(rhs) {
+            Some(sum) => sum,
+            None => Self::MAX,
+        }
+    }
+
+    /// Returns `Some` for a frame count of at most [`Latency::MAX`], from a wide count.
+    const fn new_wide(frames: u64) -> Option<Self> {
+        if frames <= u32::MAX as u64 {
+            Some(Self(Samples::new(frames as usize)))
+        } else {
+            None
+        }
     }
 }
 
-/// Adds the latency of another effect in series.
-impl core::ops::AddAssign for Latency {
+impl RangeChecked for Latency {
+    type Raw = Samples;
+    const NAME: &'static str = "Latency";
+    const RANGE: &'static str = "within 0..=4294967295";
+}
+
+/// Converts the frame count to a latency.
+///
+/// # Errors
+///
+/// Returns an `OutOfRange` holding the count if it is above [`Latency::MAX`].
+impl TryFrom<Samples> for Latency {
+    type Error = OutOfRange<Self>;
+
     #[inline]
-    fn add_assign(&mut self, rhs: Self) {
-        self.0 += rhs.0;
+    fn try_from(frames: Samples) -> Result<Self, Self::Error> {
+        Self::new(frames).ok_or(OutOfRange(frames))
     }
 }
 
-/// Sums latencies, starting from zero.
-impl core::iter::Sum for Latency {
-    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-        iter.fold(Latency::ZERO, |a, b| a + b)
+/// Returns the frame count.
+impl From<Latency> for Samples {
+    #[inline]
+    fn from(latency: Latency) -> Samples {
+        latency.0
     }
 }
 
