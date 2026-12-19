@@ -5,6 +5,10 @@ use crate::{At, OutOfRange, SampleRate, Seconds, Unit};
 /// A position in music, counted in beats from the start of a piece: beat 0.0 is the start and
 /// beat 4.0 is where the fifth beat starts.
 ///
+/// A beat is a quarter note, whatever the time signature: in 7/8 a bar is 3.5 beats long. That
+/// is how `tutti-music` measures positions and how plugin formats count them (VST3's
+/// `TQuarterNotes`, VST2's `ppqPos`), and it keeps tempo and meter independent.
+///
 /// The distance between two beats is a [`BeatDuration`], and a tempo is a [`Bpm`]. It is stored
 /// as an `f64`, because an `f32` cannot resolve sub-beat detail past about beat 16384.
 ///
@@ -78,7 +82,7 @@ impl From<Beat> for At {
     }
 }
 
-/// A tempo in beats per minute.
+/// A tempo in beats per minute, a beat being a quarter note ([`Beat`]).
 ///
 /// A `Bpm` is finite and greater than zero (strictly, at least `f64::MIN_POSITIVE`):
 /// [`new`](Bpm::new) returns `None` otherwise. It does not limit the tempo to a musical range;
