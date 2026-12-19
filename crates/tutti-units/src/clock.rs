@@ -375,6 +375,28 @@ impl Samples {
     }
 }
 
+// A `u32` count fits a `usize` on every target the crate builds for; `Latency::MAX` relies on
+// it too.
+const _: () = assert!(usize::BITS >= u32::BITS);
+
+/// A count of `frames` frames, as plugin and device interfaces give it (a CLAP or Audio Unit
+/// frame count is a `u32`). Exact: a `usize` is at least 32 bits wide on every target the crate
+/// builds for. The other way is `u32::try_from(samples.get())`, which refuses a count past
+/// `u32::MAX`.
+///
+/// ```
+/// use tutti_units::Samples;
+///
+/// assert_eq!(Samples::from(512u32), Samples::new(512));
+/// assert_eq!(Samples::from(u32::MAX).get(), 4_294_967_295);
+/// ```
+impl From<u32> for Samples {
+    #[inline]
+    fn from(frames: u32) -> Samples {
+        Samples(frames as usize)
+    }
+}
+
 // `Counted` and `Saturating` give `ZERO`, `new`, `get` and the saturating `+`;
 // scaling and dividing by truncating integer rules are written out below.
 //

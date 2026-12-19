@@ -152,6 +152,38 @@ impl From<Latency> for Samples {
     }
 }
 
+/// A latency of `frames` frames: every `u32` is one, as plugin formats report it (CLAP's and
+/// VST3's latency is a `u32` frame count).
+///
+/// ```
+/// use tutti_units::{Latency, Samples};
+///
+/// assert_eq!(Latency::from(512u32).get(), Samples::new(512));
+/// assert_eq!(Latency::from(u32::MAX), Latency::MAX);
+/// ```
+impl From<u32> for Latency {
+    #[inline]
+    fn from(frames: u32) -> Latency {
+        Latency(Samples::from(frames))
+    }
+}
+
+/// The frame count as a `u32`, exact: a latency is at most [`Latency::MAX`], `u32::MAX`.
+///
+/// ```
+/// use tutti_units::{Latency, Samples};
+///
+/// assert_eq!(u32::from(Latency::MAX), u32::MAX);
+/// assert_eq!(u32::from(Latency::new(Samples::new(64)).unwrap()), 64);
+/// ```
+impl From<Latency> for u32 {
+    #[inline]
+    fn from(latency: Latency) -> u32 {
+        // At most `u32::MAX` by construction.
+        latency.0.get() as u32
+    }
+}
+
 /// Formats the number of frames.
 impl core::fmt::Display for Latency {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
