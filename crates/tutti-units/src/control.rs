@@ -1,8 +1,8 @@
 //! `Velocity`, `Bipolar` and `Normalized`.
 
+use crate::Unit;
 #[cfg(doc)]
 use crate::{Amplitude, Mix};
-use crate::Unit;
 
 /// How hard a note was struck or released, from 0.0 (softest) to 1.0 (hardest).
 ///

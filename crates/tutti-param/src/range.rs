@@ -5,8 +5,6 @@ use core::ops::RangeInclusive;
 
 use tutti_units::Normalized;
 
-use crate::Stepped;
-
 /// Why a [`ParamRange`] could not be made.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 #[non_exhaustive]

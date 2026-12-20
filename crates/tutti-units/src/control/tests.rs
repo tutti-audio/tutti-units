@@ -1,4 +1,5 @@
 use super::*;
+use crate::Quantity;
 
 /// Without serde the same refusals hold through `new` and `TryFrom`.
 #[test]
