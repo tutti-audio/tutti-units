@@ -152,7 +152,7 @@ impl core::fmt::Display for PitchClass {
 /// let a4 = Note::A4;
 /// assert_eq!(a4.frequency(), Hz::new(440.0));
 ///
-/// let c_sharp_5 = a4.transpose(Semitones::new(4.0));
+/// let c_sharp_5 = a4.transpose(Semitones::new(4.0)).unwrap();
 /// assert_eq!(c_sharp_5.class(), PitchClass::CSharp);
 /// assert_eq!(c_sharp_5.flat_label(), "Db5");
 /// ```
@@ -163,8 +163,8 @@ pub struct Note {
     octave: i8,
 }
 
-// Notes are ordered by octave, then by class. The fields are stored as `(class, octave)`, so
-// the order is written by hand and does not follow them.
+// Notes are ordered by octave, then by class. The fields are stored (and serialized) as
+// `(class, octave)`, so the order is written by hand and does not follow them.
 impl PartialOrd for Note {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         Some(self.cmp(other))
@@ -231,28 +231,27 @@ impl Note {
         self.octave as i32 * 12 + self.class.semitones_above_c() as i32
     }
 
-    /// Returns the note `semitones` above C0 (below it when negative).
-    ///
-    /// The octave is an `i8`, so a `semitones` outside `-1536..=1535` wraps around to the other
-    /// end of the octave range.
+    /// Returns the note `semitones` above C0 (below it when negative), or `None` if its octave
+    /// does not fit an `i8`: `semitones` outside `-1536..=1535`.
     ///
     /// # Examples
     ///
     /// ```
     /// use tutti_music::{Note, PitchClass};
     ///
-    /// assert_eq!(Note::from_semitones_above_c0(57), Note::A4);
-    /// assert_eq!(Note::from_semitones_above_c0(-1), Note::new(PitchClass::B, -1));
+    /// assert_eq!(Note::from_semitones_above_c0(57), Some(Note::A4));
+    /// assert_eq!(Note::from_semitones_above_c0(-1), Some(Note::new(PitchClass::B, -1)));
+    /// assert_eq!(Note::from_semitones_above_c0(1536), None);
     /// ```
     #[inline]
     #[must_use]
-    pub fn from_semitones_above_c0(semitones: i32) -> Self {
+    pub fn from_semitones_above_c0(semitones: i32) -> Option<Self> {
         // `rem_euclid`, not `%`: a negative index must wrap into the octave
         // below rather than reflecting to a negative pitch class.
-        Self {
+        Some(Self {
             class: PitchClass::from_semitones_above_c(semitones.rem_euclid(12) as u8),
-            octave: semitones.div_euclid(12) as i8,
-        }
+            octave: i8::try_from(semitones.div_euclid(12)).ok()?,
+        })
     }
 
     /// Returns the interval from `self` up to `other`, negative when `other` is lower.
@@ -273,16 +272,18 @@ impl Note {
         ))
     }
 
-    /// Returns the note a whole number of semitones away. A fraction of a semitone is
+    /// Returns the note a whole number of semitones away, or `None` if `by` is NaN or the
+    /// result's octave does not fit an `i8` (see
+    /// [`from_semitones_above_c0`](Self::from_semitones_above_c0)). A fraction of a semitone is
     /// truncated, because a note has no pitch between two notes; use
     /// [`frequency`](Self::frequency) and detune from there for that.
-    ///
-    /// As for [`from_semitones_above_c0`](Self::from_semitones_above_c0), the octave is an
-    /// `i8`, so a result more than 1535 semitones above C0 or 1536 below it wraps around to the
-    /// other end of the octave range.
     #[inline]
     #[must_use]
-    pub fn transpose(self, by: Semitones) -> Self {
+    pub fn transpose(self, by: Semitones) -> Option<Self> {
+        if by.get().is_nan() {
+            return None;
+        }
+        // `as` saturates an out-of-range or infinite value, which the octave check then refuses.
         Self::from_semitones_above_c0(self.semitones_above_c0().saturating_add(by.get() as i32))
     }
 
@@ -325,7 +326,9 @@ impl Note {
         let ratio = FrequencyRatio::new(freq.get() / Self::A4_HZ.get())?;
         let steps = Semitones::from_pitch_ratio(ratio);
         let nearest = libm::round(steps.get());
-        let note = Self::from_semitones_above_c0(Self::A4.semitones_above_c0() + nearest as i32);
+        let note = Self::from_semitones_above_c0(
+            Self::A4.semitones_above_c0().saturating_add(nearest as i32),
+        )?;
         Some((note, Semitones::new(steps.get() - nearest).to_cents()))
     }
 

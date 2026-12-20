@@ -59,11 +59,11 @@ fn a4_is_440_hz_by_definition() {
 
 #[test]
 fn an_octave_doubles_the_frequency() {
-    let a5 = Note::A4.transpose(Semitones::OCTAVE);
+    let a5 = Note::A4.transpose(Semitones::OCTAVE).unwrap();
     assert_eq!(a5, Note::new(PitchClass::A, 5));
     assert!((a5.frequency().get() - 880.0).abs() < 1e-2);
 
-    let a3 = Note::A4.transpose(Semitones::new(-12.0));
+    let a3 = Note::A4.transpose(Semitones::new(-12.0)).unwrap();
     assert!((a3.frequency().get() - 220.0).abs() < 1e-2);
 }
 
@@ -99,7 +99,7 @@ fn nearest_note_reports_a_signed_offset() {
 #[test]
 fn every_note_round_trips_through_its_own_frequency() {
     for semitones in -12..120 {
-        let note = Note::from_semitones_above_c0(semitones);
+        let note = Note::from_semitones_above_c0(semitones).unwrap();
         let (back, cents) = Note::nearest_to(note.frequency()).unwrap();
         assert_eq!(back, note, "{note} did not round trip");
         assert!(cents.get().abs() < 0.01, "{note} drifted {cents}");
@@ -110,11 +110,11 @@ fn every_note_round_trips_through_its_own_frequency() {
 /// negative pitch class.
 #[test]
 fn negative_octaves_wrap_downward() {
-    let b_minus_1 = Note::from_semitones_above_c0(-1);
+    let b_minus_1 = Note::from_semitones_above_c0(-1).unwrap();
     assert_eq!(b_minus_1.class(), PitchClass::B);
     assert_eq!(b_minus_1.octave(), -1);
 
-    let c_minus_1 = Note::from_semitones_above_c0(-12);
+    let c_minus_1 = Note::from_semitones_above_c0(-12).unwrap();
     assert_eq!(c_minus_1.class(), PitchClass::C);
     assert_eq!(c_minus_1.octave(), -1);
 }
@@ -141,16 +141,25 @@ fn pitch_classes_enumerate_in_order() {
     assert_eq!(PitchClass::from_semitones_above_c(13), PitchClass::CSharp);
 }
 
-/// A shift too large for an `i32` of semitones saturates at the `i32` range and then wraps
-/// the octave as documented, instead of overflowing.
+/// An octave that does not fit an `i8` is no note: the edges of the range are, and one semitone
+/// past either is refused, as is a shift too large for an `i32` and a NaN.
 #[test]
-fn a_huge_transposition_saturates_instead_of_overflowing() {
+fn an_octave_out_of_range_is_no_note() {
+    let top = Note::from_semitones_above_c0(1535).unwrap();
+    assert_eq!((top.octave(), top.class()), (127, PitchClass::B));
+    assert_eq!(Note::from_semitones_above_c0(1536), None);
+    let bottom = Note::from_semitones_above_c0(-1536).unwrap();
+    assert_eq!((bottom.octave(), bottom.class()), (-128, PitchClass::C));
+    assert_eq!(Note::from_semitones_above_c0(-1537), None);
+    assert_eq!(Note::from_semitones_above_c0(i32::MAX), None);
+    assert_eq!(Note::A4.transpose(Semitones::new(1e12)), None);
+    assert_eq!(Note::A4.transpose(Semitones::new(-1e12)), None);
+    assert_eq!(Note::A4.transpose(Semitones::new(f64::NAN)), None);
+    assert_eq!(Note::A4.transpose(Semitones::new(f64::INFINITY)), None);
+    assert_eq!(top.transpose(Semitones::new(1.0)), None);
     assert_eq!(
-        Note::A4.transpose(Semitones::new(1e12)),
-        Note::from_semitones_above_c0(i32::MAX),
-    );
-    assert_eq!(
-        Note::A4.transpose(Semitones::new(-1e12)),
-        Note::from_semitones_above_c0(i32::MIN.saturating_add(Note::A4.semitones_above_c0())),
+        top.transpose(Semitones::new(-1.0))
+            .map(Note::semitones_above_c0),
+        Some(1534)
     );
 }
