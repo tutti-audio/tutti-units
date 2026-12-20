@@ -31,7 +31,7 @@ pub(crate) enum Ability {
     Counted,
     /// A count's saturating `+`, `+=` and `Sum`.
     Saturating,
-    /// `Serialize` and `Deserialize`: a float's refusing NaN, a range-checked type's as its raw,
+    /// `Serialize` and `Deserialize`: a float's refusing NaN and infinity through `finite`, a range-checked type's as its raw,
     /// read back through `TryFrom<Raw>`. `Serde(feature = "name")` carries the cargo feature
     /// the impls are written under, as `#[cfg(feature = "name")]`; bare `Serde` carries no `cfg`.
     Serde(Option<LitStr>),
@@ -101,8 +101,8 @@ impl Ability {
     }
 }
 
-/// What every unit without a range has: a float's `new`, `get`, `Quantity`, `Unit`, `Display`
-/// and `finite_or`, a count's `Display`. There is no `From<raw>` and no `From<Self> for raw`:
+/// What every unit without a range has: a float's `new`, `get`, `finite`, `Quantity`, `Unit`, `Display`
+/// a count's `Display`. There is no `From<raw>` and no `From<Self> for raw`:
 /// a bare number becomes a unit by `new` and leaves by `get`, named at the call site.
 pub(crate) fn base(target: Target, form: Form, circular: bool) -> TokenStream2 {
     let Target { ty, .. } = target;
@@ -133,13 +133,21 @@ pub(crate) fn base(target: Target, form: Form, circular: bool) -> TokenStream2 {
         }
 
         impl #ty {
-            /// Returns `self` if it is finite, and `fallback` otherwise.
+            /// Creates a value from an `f64` that is already in this unit, or returns `None`
+            /// if it is NaN or an infinity.
             ///
-            /// A finite value is returned as it is, including `-0.0`; it is not clamped.
+            /// This is the constructor for a number that enters from outside (a document, a
+            /// parser, a foreign or app-supplied value), where [`new`](Self::new), whose
+            /// arithmetic can make a NaN anyway, stays total. A finite value is kept as it is,
+            /// `-0.0` included.
             #[inline]
             #[must_use]
-            pub fn finite_or(self, fallback: Self) -> Self {
-                if self.0.is_finite() { self } else { fallback }
+            pub const fn finite(raw: f64) -> ::core::option::Option<Self> {
+                if raw.is_finite() {
+                    ::core::option::Option::Some(Self(raw))
+                } else {
+                    ::core::option::Option::None
+                }
             }
         }
 
@@ -384,7 +392,7 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
 }
 
 /// `Serialize` and `Deserialize` of a unit: a range-checked type's raw, read back through its
-/// `TryFrom`, or a float's raw, refusing NaN both ways.
+/// `TryFrom`, or a float's raw read back through `finite`, refusing NaN and infinity both ways.
 fn serde(target: Target, form: Form, feature: Option<&LitStr>) -> TokenStream2 {
     // Under a feature each impl is `cfg`'d on it and noted on docs.rs; with none it carries no `cfg`.
     let gate = feature.map_or_else(TokenStream2::new, |name| {
@@ -397,21 +405,21 @@ fn serde(target: Target, form: Form, feature: Option<&LitStr>) -> TokenStream2 {
         return serde_ranged(target, &gate);
     }
     let Target { ty, .. } = target;
-    let never_nan = format!("a {ty} is never NaN");
+    let only_finite = format!("a {ty} is finite");
     quote! {
         /// Serializes the value as an `f64`.
         ///
         /// # Errors
         ///
-        /// Returns an error if the value is NaN. An infinity is serialized.
+        /// Returns an error if the value is NaN or an infinity.
         #gate
         impl ::serde::Serialize for #ty {
             fn serialize<S: ::serde::Serializer>(
                 &self,
                 serializer: S,
             ) -> ::core::result::Result<S::Ok, S::Error> {
-                if self.0.is_nan() {
-                    ::core::result::Result::Err(::serde::ser::Error::custom(#never_nan))
+                if !self.0.is_finite() {
+                    ::core::result::Result::Err(::serde::ser::Error::custom(#only_finite))
                 } else {
                     serializer.serialize_f64(self.0)
                 }
@@ -422,18 +430,14 @@ fn serde(target: Target, form: Form, feature: Option<&LitStr>) -> TokenStream2 {
         ///
         /// # Errors
         ///
-        /// Returns an error if the input is not an `f64` or is NaN. An infinity is accepted.
+        /// Returns an error if the input is not an `f64`, or is NaN or an infinity.
         #gate
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 deserializer: D,
             ) -> ::core::result::Result<Self, D::Error> {
                 let raw = <f64 as ::serde::Deserialize>::deserialize(deserializer)?;
-                if raw.is_nan() {
-                    ::core::result::Result::Err(::serde::de::Error::custom(#never_nan))
-                } else {
-                    ::core::result::Result::Ok(Self(raw))
-                }
+                Self::finite(raw).ok_or_else(|| ::serde::de::Error::custom(#only_finite))
             }
         }
     }

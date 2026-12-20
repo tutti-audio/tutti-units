@@ -79,8 +79,11 @@
 //! # Checked types
 //!
 //! A type whose documentation states a domain holds only values in it, in every constructor and
-//! every operator. A quantity with an open algebra, such as [`Hz`] or [`Db`], accepts any `f64`
-//! and states no domain. Types such as [`SampleRate`], [`Pan`] and [`Velocity`] only hold
+//! every operator. A plain quantity with an open algebra, such as [`Hz`] or [`Db`], has a total
+//! `new` that accepts any `f64`, since its arithmetic can make a NaN anyway, and states no
+//! domain. NaN and infinity are refused where a value enters from outside (serde, parsing, a
+//! foreign or app-supplied value) through its `finite` constructor, which returns `None` for
+//! them, and the serde form reads back through it. Types such as [`SampleRate`], [`Pan`] and [`Velocity`] only hold
 //! values in a range: their `new` returns `None` for a
 //! value outside it (and for NaN), and never changes the value. These types are the ones whose
 //! docs say that `new` returns `None`. Many of them also have a `clamped` function that limits
@@ -102,8 +105,8 @@
 //!
 //! - `serde`: implements `Serialize` and `Deserialize` for the types in this crate, except
 //!   [`Losses`], [`RunningPhase`] and [`PhaseStep`], whose docs say why. A type that
-//!   holds a range refuses a value outside it when deserializing; a float type refuses NaN but
-//!   accepts infinity.
+//!   holds a range refuses a value outside it when deserializing; a float type refuses NaN and
+//!   infinity.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
 #![deny(missing_docs)]

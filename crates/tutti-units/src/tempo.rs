@@ -37,14 +37,6 @@ use crate::{SampleRate, Seconds, Unit};
 pub struct Beat(f64);
 
 impl Beat {
-    /// Creates a `Beat`, or returns `None` if `raw` is NaN or infinite. [`Beat::new`] accepts any
-    /// value.
-    #[inline]
-    #[must_use]
-    pub fn finite(raw: f64) -> Option<Beat> {
-        raw.is_finite().then_some(Beat(raw))
-    }
-
     /// Returns this position rounded down to a whole beat.
     #[inline]
     #[must_use]

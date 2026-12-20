@@ -138,23 +138,6 @@ fn a_quarter_rate_frequency_turns_a_quarter_turn_per_frame() {
     assert_eq!(w.get().to_bits(), core::f64::consts::PI.to_bits());
 }
 
-/// **`finite_or` returns the value itself when finite, `-0.0` included, else the fallback.**
-#[test]
-fn finite_or_keeps_a_finite_value_and_replaces_a_non_finite_one() {
-    let fallback = Hz(440.0);
-    assert_eq!(
-        Hz(-0.0).finite_or(fallback).get().to_bits(),
-        (-0.0_f64).to_bits()
-    );
-    assert_eq!(Hz(1e300).finite_or(fallback), Hz(1e300));
-    assert_eq!(Hz(-3.5).finite_or(fallback), Hz(-3.5));
-    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        assert_eq!(Hz(bad).finite_or(fallback), fallback, "{bad}");
-    }
-    // A NaN fallback is returned as given, not repaired.
-    assert!(Hz(f64::NAN).finite_or(Hz(f64::NAN)).get().is_nan());
-}
-
 /// `ratio_to` is the analytic quotient, and refuses what is not a ratio.
 #[test]
 fn ratio_to_is_the_quotient_or_none() {

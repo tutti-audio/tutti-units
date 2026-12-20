@@ -8,6 +8,7 @@ mod control;
 mod convert;
 mod derive;
 mod effects;
+mod finite;
 mod frequency;
 mod latency;
 mod level;

@@ -144,17 +144,6 @@ fn the_beats_in_a_span_are_bpm_times_seconds_over_sixty() {
     }
 }
 
-/// `Beat::finite` refuses NaN and the infinities and keeps any finite value.
-#[test]
-fn a_beat_from_outside_must_be_finite() {
-    for raw in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        assert_eq!(Beat::finite(raw), None, "{raw}");
-    }
-    for raw in [0.0, -2.5, 1e9] {
-        assert_eq!(Beat::finite(raw).map(Beat::get), Some(raw));
-    }
-}
-
 /// One beat at 120 BPM and 48 kHz spans 48 000 × 60 / 120 = 24 000 frames, and
 /// the converters scale by exactly that: half a beat back is 12 000 frames
 /// back, 6 000 frames is a quarter beat, and one frame is 1/24 000 of a beat.

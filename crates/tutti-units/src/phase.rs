@@ -173,7 +173,7 @@ impl PhaseIncrement {
     ///
     /// let rate = SampleRate::HZ_48000;
     /// let step = |hz: f64| {
-    ///     PhaseIncrement::from_frequency(Hz::new(hz).finite_or(Hz::ZERO), rate)
+    ///     PhaseIncrement::from_frequency(Hz::finite(hz).unwrap_or(Hz::ZERO), rate)
     ///         .clamp(PhaseIncrement::ZERO, PhaseIncrement::NYQUIST)
     /// };
     /// assert_eq!(step(12_000.0), PhaseIncrement::new(0.25));

@@ -55,7 +55,10 @@ use quote::quote;
 /// ## A quantity over `f64`
 ///
 /// The field is an `f64` and there is no `range(..)`. The derive generates `new`, `get`,
-/// `finite_or`, and the impls of `Quantity`, `Unit` and `Display`. There is no `From<f64>` and
+/// `finite`, and the impls of `Quantity`, `Unit` and `Display`. `new` is total, since the
+/// type's arithmetic can make a NaN anyway; `finite` is the constructor for a number that
+/// enters from outside (a document, a parser, a foreign value), and returns `None` for NaN and
+/// an infinity. There is no `From<f64>` and
 /// no `From<Self> for f64`: a number becomes a unit with `new` and leaves it with `get`. The
 /// type has the operators that its abilities name and no others:
 ///
@@ -70,7 +73,7 @@ use quote::quote;
 /// | `Ratio` | `Self / Self`, giving an `f64` |
 /// | `Modular` | `Rem` |
 /// | `Affine(Dur)` | for a position type: `Self - Self` giving `Dur`, `Self + Dur` and `Self - Dur` with the `*Assign` forms, and no `Self + Self`; `Dur` must be a tuple struct whose field is visible where the position type is written |
-/// | `Serde` | `Serialize` and `Deserialize` as an `f64`; NaN is refused in both directions and an infinity is kept |
+/// | `Serde` | `Serialize` and `Deserialize` as an `f64`; NaN and infinity are refused in both directions, reading back through `finite` |
 /// | `Atomic` | a compile-time check that the type is `NoUninit`, the bound of a `tutti_rt_metrics::gauge` value; you derive `NoUninit` beside `#[repr(transparent)]` |
 /// | `Circular` | sets `Unit::CIRCULAR` to `true`, for a value that is an angle on a circle, so that a move between two values takes the shorter way round |
 ///
@@ -102,7 +105,8 @@ use quote::quote;
 /// let total = Length::new(1.5) + Length::new(2.0);
 /// assert_eq!(total.get(), 3.5);
 /// assert!(total > Length::new(3.0));
-/// assert_eq!(Length::new(f64::NAN).finite_or(Length::new(0.0)), Length::new(0.0));
+/// assert_eq!(Length::finite(f64::NAN), None);
+/// assert_eq!(Length::finite(2.5), Some(Length::new(2.5)));
 /// ```
 ///
 /// ## A count over an integer

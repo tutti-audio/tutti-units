@@ -369,7 +369,7 @@ fn unit_refusal(input: proc_macro2::TokenStream) -> String {
 }
 
 /// Every ability of an `f64` quantity writes the trait or method it names, and a quantity
-/// with no abilities has only the base: `new`, `get`, `Quantity`, `Unit`, `Display`, `finite_or`.
+/// with no abilities has only the base: `new`, `get`, `finite`, `Quantity`, `Unit`, `Display`.
 #[test]
 fn a_quantity_writes_its_base_and_each_ability_it_lists() {
     let base = unit_out(quote!(
@@ -378,7 +378,7 @@ fn a_quantity_writes_its_base_and_each_ability_it_lists() {
     for written in [
         "const fn new (v : f64) -> Self",
         "const fn get (self) -> f64",
-        "fn finite_or",
+        "const fn finite (raw : f64) -> :: core :: option :: Option < Self >",
         "Quantity for S",
         "Unit for S",
         "Display for S",
@@ -445,7 +445,7 @@ fn an_affine_position_does_not_add_to_a_position() {
     );
 }
 
-/// A float unit's serde refuses NaN by name, and is written whenever it is named: the deriving
+/// A float unit's serde refuses NaN and infinity by name, and is written whenever it is named: the deriving
 /// crate gates it with `cfg_attr`, so the impls carry no `cfg` of their own.
 #[test]
 fn a_float_serde_refuses_nan_naming_the_type_and_carries_no_cfg() {
@@ -453,7 +453,7 @@ fn a_float_serde_refuses_nan_naming_the_type_and_carries_no_cfg() {
         #[unit(Serde)]
         struct Tone(f64);
     });
-    assert!(out.contains("a Tone is never NaN"), "{out}");
+    assert!(out.contains("a Tone is finite"), "{out}");
     assert!(!out.contains("cfg"), "{out}");
     assert!(
         out.contains("Serialize for Tone") && out.contains("Deserialize < 'de > for Tone"),
