@@ -1,8 +1,9 @@
 //! A tempo map crosses as its points and reads back through `TempoMap::new`.
 
 use crate::common::pt;
-use tutti_tempo::{TempoMap, TempoPoint, Transition};
-use tutti_units::{Beat, Bpm};
+use core::num::NonZeroU64;
+use tutti_tempo::{TempoCell, TempoMap, TempoPoint, TempoSegment, Transition};
+use tutti_units::{Beat, Bpm, Frame, SampleRate};
 
 fn map() -> TempoMap {
     TempoMap::new([
@@ -69,4 +70,31 @@ fn a_point_round_trips_and_refuses_a_tempo_no_bpm_names() {
         serde_json::from_str::<TempoPoint>(r#"{"beat":0.0,"tempo":-1.0,"transition":"Step"}"#)
             .is_err()
     );
+}
+
+/// A segment and a cell cross by their fields; a tempo or rate outside its type's range is
+/// refused.
+#[test]
+fn a_segment_and_a_cell_round_trip_and_refuse_a_bad_field() {
+    let rate = SampleRate::HZ_48000;
+    let seg = TempoSegment::new(
+        Frame::new(1_000),
+        Beat::new(2.0),
+        Bpm::new(90.0).unwrap(),
+        rate,
+    );
+    let json = serde_json::to_string(&seg).unwrap();
+    assert_eq!(serde_json::from_str::<TempoSegment>(&json).unwrap(), seg);
+    assert!(
+        serde_json::from_str::<TempoSegment>(
+            r#"{"origin_frame":0,"origin_beat":0.0,"tempo":0.0,"sample_rate":48000.0}"#
+        )
+        .is_err()
+    );
+
+    let cell = map()
+        .view(rate)
+        .cell_at(Frame::new(30_000), NonZeroU64::new(24_000).unwrap());
+    let json = serde_json::to_string(&cell).unwrap();
+    assert_eq!(serde_json::from_str::<TempoCell>(&json).unwrap(), cell);
 }

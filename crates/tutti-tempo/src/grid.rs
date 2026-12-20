@@ -7,6 +7,7 @@ use tutti_units::{Beat, Bpm, Frame, SampleRate};
 /// Inside a step the tempo is exactly the step's tempo. Inside a ramp it is the average tempo
 /// over the cell, so it differs from one cell to the next.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TempoCell {
     /// The first frame of the cell.
     pub start: Frame,

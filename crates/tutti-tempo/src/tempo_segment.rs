@@ -66,6 +66,7 @@ pub fn first_frame_at_or_after(frames_ahead: f64) -> i64 {
 /// assert_eq!(seg.frame_of(Beat::new(3.0)), Some(Frame::new(96_000)));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TempoSegment {
     /// The frame at which the segment begins.
     pub origin_frame: Frame,

@@ -86,7 +86,8 @@
 //! code.
 //!
 //! - `serde`: `Serialize`/`Deserialize` on `TempoMap` (as its points, read back
-//!   through [`TempoMap::new`]), `TempoPoint` and `Transition`, and
+//!   through [`TempoMap::new`]), `TempoPoint`, `Transition`, `TempoSegment` and
+//!   `TempoCell`, and
 //!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
