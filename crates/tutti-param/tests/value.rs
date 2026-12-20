@@ -4,9 +4,12 @@ use std::any::TypeId;
 
 use tutti_param::{ByUnit, DeclaredUnit, ParamValue, Stepped};
 use tutti_units::{
-    Amplitude, Azimuth, Bipolar, BitDepth, Cents, CompressionRatio, Db, Drive, Elevation, Feedback,
-    Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, Normalized, Pan, Q, Resonance, SampleSpan,
-    Seconds, Semitones, StereoWidth,
+    AllPassCoefficient, Amplitude, ArcDegrees, Azimuth, Beat, BeatDuration, Bipolar, BitDepth, Bpm,
+    Cents, CompressionRatio, Db, Drive, Elevation, Feedback, FiniteDb, FramesPerBeat,
+    FrequencyRatio, Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, NonNegativeHz, Normalized,
+    Pan, PerTripDecay, Phase, PhaseIncrement, PlaybackRate, PositiveHz, Q, Radians, Resonance,
+    SampleRate, SampleSpan, Seconds, Semitones, Speed, StereoWidth, StretchFactor, TimecodeFrames,
+    Velocity,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
@@ -71,6 +74,26 @@ fn every_listed_unit_refuses_non_finite_writes_and_round_trips_what_it_accepts()
     each::<Seconds>(&probes);
     each::<Semitones>(&probes);
     each::<StereoWidth>(&probes);
+    each::<AllPassCoefficient>(&probes);
+    each::<ArcDegrees>(&probes);
+    each::<Beat>(&probes);
+    each::<BeatDuration>(&probes);
+    each::<Bpm>(&probes);
+    each::<FiniteDb>(&probes);
+    each::<FramesPerBeat>(&probes);
+    each::<FrequencyRatio>(&probes);
+    each::<NonNegativeHz>(&probes);
+    each::<PerTripDecay>(&probes);
+    each::<Phase>(&probes);
+    each::<PhaseIncrement>(&probes);
+    each::<PlaybackRate>(&probes);
+    each::<PositiveHz>(&probes);
+    each::<Radians>(&probes);
+    each::<SampleRate>(&probes);
+    each::<Speed>(&probes);
+    each::<StretchFactor>(&probes);
+    each::<TimecodeFrames>(&probes);
+    each::<Velocity>(&probes);
 }
 
 /// A range-checked unit judges a write by its own range: the ends are in, past them is out, and

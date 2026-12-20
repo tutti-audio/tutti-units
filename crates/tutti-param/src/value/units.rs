@@ -1,9 +1,12 @@
 //! The units a param can be in: each is a [`ParamValue`] by its [`ByUnit`] encoding.
 
 use tutti_units::{
-    Amplitude, Azimuth, Bipolar, BitDepth, Cents, CompressionRatio, Db, Drive, Elevation, Feedback,
-    Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, Normalized, Pan, Q, Resonance, SampleSpan,
-    Seconds, Semitones, StereoWidth,
+    AllPassCoefficient, Amplitude, ArcDegrees, Azimuth, Beat, BeatDuration, Bipolar, BitDepth, Bpm,
+    Cents, CompressionRatio, Db, Drive, Elevation, Feedback, FiniteDb, FramesPerBeat,
+    FrequencyRatio, Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, NonNegativeHz, Normalized,
+    Pan, PerTripDecay, Phase, PhaseIncrement, PlaybackRate, PositiveHz, Q, Radians, Resonance,
+    SampleRate, SampleSpan, Seconds, Semitones, Speed, StereoWidth, StretchFactor, TimecodeFrames,
+    Velocity,
 };
 
 use super::{ByUnit, ParamValue};
@@ -78,5 +81,65 @@ impl ParamValue for Semitones {
     type Encoding = ByUnit;
 }
 impl ParamValue for StereoWidth {
+    type Encoding = ByUnit;
+}
+impl ParamValue for AllPassCoefficient {
+    type Encoding = ByUnit;
+}
+impl ParamValue for ArcDegrees {
+    type Encoding = ByUnit;
+}
+impl ParamValue for Beat {
+    type Encoding = ByUnit;
+}
+impl ParamValue for BeatDuration {
+    type Encoding = ByUnit;
+}
+impl ParamValue for Bpm {
+    type Encoding = ByUnit;
+}
+impl ParamValue for FiniteDb {
+    type Encoding = ByUnit;
+}
+impl ParamValue for FramesPerBeat {
+    type Encoding = ByUnit;
+}
+impl ParamValue for FrequencyRatio {
+    type Encoding = ByUnit;
+}
+impl ParamValue for NonNegativeHz {
+    type Encoding = ByUnit;
+}
+impl ParamValue for PerTripDecay {
+    type Encoding = ByUnit;
+}
+impl ParamValue for Phase {
+    type Encoding = ByUnit;
+}
+impl ParamValue for PhaseIncrement {
+    type Encoding = ByUnit;
+}
+impl ParamValue for PlaybackRate {
+    type Encoding = ByUnit;
+}
+impl ParamValue for PositiveHz {
+    type Encoding = ByUnit;
+}
+impl ParamValue for Radians {
+    type Encoding = ByUnit;
+}
+impl ParamValue for SampleRate {
+    type Encoding = ByUnit;
+}
+impl ParamValue for Speed {
+    type Encoding = ByUnit;
+}
+impl ParamValue for StretchFactor {
+    type Encoding = ByUnit;
+}
+impl ParamValue for TimecodeFrames {
+    type Encoding = ByUnit;
+}
+impl ParamValue for Velocity {
     type Encoding = ByUnit;
 }

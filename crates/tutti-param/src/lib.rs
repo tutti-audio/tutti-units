@@ -68,6 +68,7 @@
 //! assert_eq!(on_audio_thread.load(), Slope::Steep);
 //! ```
 #![forbid(unsafe_code)]
+#![deny(missing_docs)]
 #![no_std]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
