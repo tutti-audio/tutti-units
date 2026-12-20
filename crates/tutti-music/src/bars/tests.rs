@@ -94,3 +94,31 @@ fn bar_number_is_an_affine_space() {
     assert_eq!(BarNumber::FIRST.index(), 0);
     assert_eq!(BarNumber::from_index(0), BarNumber::FIRST);
 }
+
+/// Every operator stops at the ends of an `i64` instead of overflowing, and the default bar is
+/// the first.
+#[test]
+fn bar_arithmetic_saturates_at_the_ends_of_i64() {
+    let (max, min) = (BarNumber::new(i64::MAX), BarNumber::new(i64::MIN));
+    assert_eq!(max + BarCount::new(1), max);
+    assert_eq!(min - BarCount::new(1), min);
+    assert_eq!(max - min, BarCount::new(i64::MAX));
+    assert_eq!(min - max, BarCount::new(i64::MIN));
+    assert_eq!(
+        BarCount::new(i64::MAX) + BarCount::new(1),
+        BarCount::new(i64::MAX)
+    );
+    assert_eq!(
+        BarCount::new(i64::MIN) - BarCount::new(1),
+        BarCount::new(i64::MIN)
+    );
+    assert_eq!(-BarCount::new(i64::MIN), BarCount::new(i64::MAX));
+    assert_eq!(BarCount::new(i64::MAX) * 2, BarCount::new(i64::MAX));
+    assert_eq!(-3 * BarCount::new(i64::MAX), BarCount::new(i64::MIN));
+    assert_eq!(min.index(), i64::MIN);
+    assert_eq!(BarNumber::from_index(i64::MAX), max);
+    let mut bar = max;
+    bar += BarCount::new(5);
+    assert_eq!(bar, max);
+    assert_eq!(BarNumber::default(), BarNumber::FIRST);
+}

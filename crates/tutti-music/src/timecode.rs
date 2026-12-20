@@ -267,13 +267,32 @@ struct SmpteTimecodeRaw {
     frame_rate: SmpteFrameRate,
 }
 
-/// Returned when a timecode read with serde has a frame number that is not below the rate's
-/// labels per second, or another field out of range.
-#[cfg(feature = "serde")]
-#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+/// Returned when a timecode built from its labels has a frame number that is not below the
+/// rate's labels per second, or another field out of range. Reading one with serde returns it
+/// too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("a timecode frame label is out of range for its frame rate")]
 pub struct TryFromSmpteTimecodeError;
+
+/// Builds a timecode from `(hours, minutes, seconds, frames, frame_rate)`, refusing labels the
+/// rate does not have. It is [`SmpteTimecode::new`] with an error.
+///
+/// ```
+/// use tutti_music::{SmpteFrameRate, SmpteTimecode, TryFromSmpteTimecodeError};
+///
+/// let rate = SmpteFrameRate::Fps25;
+/// assert!(SmpteTimecode::try_from((1, 2, 3, 24, rate)).is_ok());
+/// assert_eq!(SmpteTimecode::try_from((1, 0, 0, 25, rate)), Err(TryFromSmpteTimecodeError));
+/// ```
+impl TryFrom<(u8, u8, u8, u8, SmpteFrameRate)> for SmpteTimecode {
+    type Error = TryFromSmpteTimecodeError;
+
+    fn try_from(
+        (hours, minutes, seconds, frames, rate): (u8, u8, u8, u8, SmpteFrameRate),
+    ) -> Result<Self, Self::Error> {
+        Self::new(hours, minutes, seconds, frames, rate).ok_or(TryFromSmpteTimecodeError)
+    }
+}
 
 #[cfg(feature = "serde")]
 impl From<SmpteTimecode> for SmpteTimecodeRaw {

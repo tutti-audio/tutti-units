@@ -106,9 +106,7 @@ pub use meter::{BarPosition, MeterChange, MeterMap, MeterMapError, TimeSignature
 pub use pitch::{Note, PitchClass};
 pub use pitch_set::{PitchClassSet, PitchClassSetIter};
 pub use rhythm::{BeatsPerBar, NoteDuration, NoteModifier, NoteValue};
-#[cfg(feature = "serde")]
-pub use timecode::TryFromSmpteTimecodeError;
-pub use timecode::{SmpteFrameRate, SmpteTimecode};
+pub use timecode::{SmpteFrameRate, SmpteTimecode, TryFromSmpteTimecodeError};
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

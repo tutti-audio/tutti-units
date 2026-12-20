@@ -8,7 +8,8 @@ use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 /// [`from_index`](Self::from_index) to convert.
 ///
 /// A bar number is a position, not a count, so two cannot be added (as with `Beat`), but
-/// subtracting one from another gives a [`BarCount`].
+/// subtracting one from another gives a [`BarCount`]. Every operator stops at the ends of an
+/// `i64` instead of overflowing. The default is [`FIRST`](Self::FIRST).
 ///
 /// # Examples
 ///
@@ -24,7 +25,17 @@ use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 #[cfg_attr(feature = "serde", serde(transparent))]
 pub struct BarNumber(i64);
 
+impl Default for BarNumber {
+    /// Returns [`FIRST`](Self::FIRST).
+    #[inline]
+    fn default() -> Self {
+        Self::FIRST
+    }
+}
+
 /// A number of bars: the displacement between two [`BarNumber`]s.
+///
+/// Every operator stops at the ends of an `i64` instead of overflowing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
@@ -64,7 +75,7 @@ impl BarNumber {
     #[inline]
     #[must_use]
     pub const fn index(self) -> i64 {
-        self.0 - 1
+        self.0.saturating_sub(1)
     }
 
     /// Creates a bar number from a number counted from 0, the inverse of
@@ -72,7 +83,7 @@ impl BarNumber {
     #[inline]
     #[must_use]
     pub const fn from_index(index: i64) -> Self {
-        Self(index + 1)
+        Self(index.saturating_add(1))
     }
 }
 
@@ -112,7 +123,7 @@ impl Sub for BarNumber {
     type Output = BarCount;
     #[inline]
     fn sub(self, rhs: Self) -> BarCount {
-        BarCount(self.0 - rhs.0)
+        BarCount(self.0.saturating_sub(rhs.0))
     }
 }
 
@@ -120,7 +131,7 @@ impl Add<BarCount> for BarNumber {
     type Output = Self;
     #[inline]
     fn add(self, rhs: BarCount) -> Self {
-        Self(self.0 + rhs.0)
+        Self(self.0.saturating_add(rhs.0))
     }
 }
 
@@ -128,21 +139,21 @@ impl Sub<BarCount> for BarNumber {
     type Output = Self;
     #[inline]
     fn sub(self, rhs: BarCount) -> Self {
-        Self(self.0 - rhs.0)
+        Self(self.0.saturating_sub(rhs.0))
     }
 }
 
 impl AddAssign<BarCount> for BarNumber {
     #[inline]
     fn add_assign(&mut self, rhs: BarCount) {
-        self.0 += rhs.0;
+        self.0 = self.0.saturating_add(rhs.0);
     }
 }
 
 impl SubAssign<BarCount> for BarNumber {
     #[inline]
     fn sub_assign(&mut self, rhs: BarCount) {
-        self.0 -= rhs.0;
+        self.0 = self.0.saturating_sub(rhs.0);
     }
 }
 
@@ -150,7 +161,7 @@ impl Add for BarCount {
     type Output = Self;
     #[inline]
     fn add(self, rhs: Self) -> Self {
-        Self(self.0 + rhs.0)
+        Self(self.0.saturating_add(rhs.0))
     }
 }
 
@@ -158,21 +169,21 @@ impl Sub for BarCount {
     type Output = Self;
     #[inline]
     fn sub(self, rhs: Self) -> Self {
-        Self(self.0 - rhs.0)
+        Self(self.0.saturating_sub(rhs.0))
     }
 }
 
 impl AddAssign for BarCount {
     #[inline]
     fn add_assign(&mut self, rhs: Self) {
-        self.0 += rhs.0;
+        self.0 = self.0.saturating_add(rhs.0);
     }
 }
 
 impl SubAssign for BarCount {
     #[inline]
     fn sub_assign(&mut self, rhs: Self) {
-        self.0 -= rhs.0;
+        self.0 = self.0.saturating_sub(rhs.0);
     }
 }
 
@@ -180,7 +191,7 @@ impl Neg for BarCount {
     type Output = Self;
     #[inline]
     fn neg(self) -> Self {
-        Self(-self.0)
+        Self(self.0.saturating_neg())
     }
 }
 
@@ -188,7 +199,7 @@ impl Mul<i64> for BarCount {
     type Output = Self;
     #[inline]
     fn mul(self, k: i64) -> Self {
-        Self(self.0 * k)
+        Self(self.0.saturating_mul(k))
     }
 }
 
@@ -196,7 +207,7 @@ impl Mul<BarCount> for i64 {
     type Output = BarCount;
     #[inline]
     fn mul(self, count: BarCount) -> BarCount {
-        BarCount(self * count.0)
+        BarCount(self.saturating_mul(count.0))
     }
 }
 
