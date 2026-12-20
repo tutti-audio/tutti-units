@@ -87,7 +87,7 @@ pub use atomic_float;
 pub use id::ParamId;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
-pub use range::{OutOfRange, ParamRange, ParamRanged, RangeError};
+pub use range::{OutOfRange, ParamRange, RangeError};
 pub use stepped::Stepped;
 pub use tutti_units;
 pub use tutti_units_derive::Stepped;

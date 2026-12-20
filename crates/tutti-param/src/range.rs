@@ -3,7 +3,7 @@
 use core::num::NonZeroU32;
 use core::ops::RangeInclusive;
 
-use tutti_units::{Interval, Normalized};
+use tutti_units::Normalized;
 
 use crate::Stepped;
 
@@ -58,8 +58,8 @@ pub struct OutOfRange(pub f64);
 /// [`unnormalize`](Self::unnormalize) maps back, linearly. The default value of a parameter is not
 /// part of its range: it belongs to the parameter's description.
 ///
-/// The type of a unit with an interval range has its range as the constant
-/// [`ParamRanged::RANGE`], and a [`Stepped`] value as [`Stepped::RANGE`].
+/// A range is built at run time, from a unit's own ends when the parameter is that unit:
+/// `ParamRange::new(Pan::MIN.get()..=Pan::MAX.get())`.
 ///
 /// # Examples
 ///
@@ -250,51 +250,5 @@ impl ParamRange {
             None => self.start * (1.0 - n) + self.end * n,
         };
         plain.clamp(self.start, self.end)
-    }
-}
-
-/// A type that has a [`ParamRange`] as a constant, like `u8::MAX`: every unit with an interval
-/// range (`Pan`, `Phase`, `SampleRate`, ...).
-///
-/// A unit without one (`Hz`, `Seconds`, ...) is unbounded and has none. A [`Stepped`] value has
-/// its range as [`Stepped::RANGE`].
-///
-/// ```
-/// use tutti_param::{ParamRange, ParamRanged};
-/// use tutti_units::Pan;
-///
-/// assert_eq!(<Pan as ParamRanged>::RANGE, ParamRange::new(-1.0..=1.0).unwrap());
-/// ```
-pub trait ParamRanged {
-    /// The range of the type.
-    const RANGE: ParamRange;
-}
-
-impl<U: Interval> ParamRanged for U {
-    const RANGE: ParamRange = match ParamRange::new(U::START..=U::END) {
-        Ok(range) => range,
-        Err(_) => panic!("the ends of an interval type form a parameter range"),
-    };
-}
-
-impl ParamRange {
-    /// The range of a [`Stepped`] value of type `S`: its steps numbered from 0, `COUNT - 1` of
-    /// them apart, so a step number is its own plain value. A type of one state has a continuous
-    /// range of the one value 0.
-    #[must_use]
-    pub(crate) const fn stepped<S: Stepped>() -> Self {
-        let last = S::COUNT - 1;
-        let range = Self {
-            start: 0.0,
-            end: last as f64,
-            steps: None,
-        };
-        match NonZeroU32::new(last) {
-            Some(steps) => Self {
-                steps: Some(steps),
-                ..range
-            },
-            None => range,
-        }
     }
 }

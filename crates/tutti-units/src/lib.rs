@@ -150,7 +150,7 @@ pub use level::{Amplitude, Ballistics, Db, FiniteDb, Gain, TryFromBallisticsErro
 pub use phase::{Phase, PhaseIncrement, PhaseStep, Radians, RunningPhase};
 pub use pitch::{Cents, FrequencyRatio, Semitones};
 pub use position::{ReadPosition, SampleSpan};
-pub use range::{Interval, OutOfRange, RangeChecked};
+pub use range::{OutOfRange, RangeChecked};
 pub use real::Real;
 pub use space::{ArcDegrees, Azimuth, Direction, Elevation, Metres, Speed};
 pub use stereo::{Mix, Pan, StereoWidth};

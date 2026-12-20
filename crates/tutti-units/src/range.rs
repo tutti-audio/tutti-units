@@ -32,25 +32,6 @@ pub trait RangeChecked: Copy {
     const RANGE: &'static str;
 }
 
-/// A range-checked `f64` type whose range is an interval: [`START`](Self::START) to
-/// [`END`](Self::END), both included.
-///
-/// `#[derive(Unit)]` with `range(min = .., max = ..)` or `range(min = .., max_exclusive = ..)`
-/// implements it; for an exclusive end `END` is the largest `f64` below it. A type whose range
-/// is a test (`what = .., valid = ..`) has no such ends and does not implement it.
-///
-/// ```
-/// use tutti_units::{Interval, Pan};
-///
-/// assert_eq!((Pan::START, Pan::END), (-1.0, 1.0));
-/// ```
-pub trait Interval: RangeChecked<Raw = f64> {
-    /// The smallest value.
-    const START: f64;
-    /// The largest value.
-    const END: f64;
-}
-
 /// The error returned when a value is outside the range of the [`RangeChecked`] type `T`, for
 /// example by `Pan::try_from(2.0)`. It holds the rejected value.
 ///

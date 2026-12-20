@@ -3,7 +3,7 @@
 
 use core::num::NonZeroU32;
 
-use tutti_param::{OutOfRange, ParamRange, ParamRanged, RangeError, Stepped};
+use tutti_param::{OutOfRange, ParamRange, RangeError};
 use tutti_units::{Normalized, Pan, Phase, SampleRate};
 
 fn n(x: f64) -> Normalized {
@@ -156,27 +156,21 @@ fn the_constructors_refuse_a_bad_range() {
     );
 }
 
-/// A unit with an interval range has its range as a constant, and a stepped value has its steps.
+/// A range is built from a unit's ends, and a stepped parameter takes its step count.
 #[test]
-fn the_units_and_stepped_values_carry_their_range() {
-    assert_eq!(Pan::RANGE, ParamRange::new(-1.0..=1.0).unwrap());
-    assert_eq!(Pan::RANGE.normalize(0.0).unwrap(), n(0.5));
-    assert_eq!(
-        <SampleRate as ParamRanged>::RANGE.start(),
-        f64::MIN_POSITIVE
-    );
-    assert_eq!(<SampleRate as ParamRanged>::RANGE.end(), f64::MAX);
+fn a_range_is_built_from_a_units_ends() {
+    let pan = ParamRange::new(Pan::MIN.get()..=Pan::MAX.get()).unwrap();
+    assert_eq!(pan, ParamRange::new(-1.0..=1.0).unwrap());
+    assert_eq!(pan.normalize(0.0).unwrap(), n(0.5));
+    let rate = ParamRange::new(SampleRate::MIN.get()..=SampleRate::MAX.get()).unwrap();
+    assert_eq!((rate.start(), rate.end()), (f64::MIN_POSITIVE, f64::MAX));
     // An exclusive end is the largest value below it.
-    assert_eq!(<Phase as ParamRanged>::RANGE.end(), 1.0_f64.next_down());
-    assert_eq!(
-        <bool as Stepped>::RANGE,
-        ParamRange::new(0.0..=1.0)
-            .unwrap()
-            .with_steps(steps(1))
-            .unwrap()
-    );
-    assert_eq!(<u8 as Stepped>::RANGE.steps(), NonZeroU32::new(255));
-    assert_eq!(<u8 as Stepped>::RANGE.end(), 255.0);
+    assert_eq!(Phase::MAX.get(), 1.0_f64.next_down());
+    let switch = ParamRange::new(0.0..=1.0)
+        .unwrap()
+        .with_steps(steps(1))
+        .unwrap();
+    assert_eq!(switch.steps(), NonZeroU32::new(1));
 }
 
 /// The serde form reads back through the checked constructors.

@@ -20,10 +20,6 @@ pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
     /// The number of steps, at least one.
     const COUNT: u32;
 
-    /// The range of the type: the step numbers, `0` to `COUNT - 1`, as a stepped
-    /// [`ParamRange`](crate::ParamRange).
-    const RANGE: crate::ParamRange = crate::ParamRange::stepped::<Self>();
-
     /// Returns this value's step, below [`COUNT`](Self::COUNT).
     fn to_step(self) -> u32;
 
