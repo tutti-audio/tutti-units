@@ -370,7 +370,7 @@ impl Radians {
 /// let _ = Radians::new(1.0).clamp(Radians::ZERO, Radians::new(2.0));
 /// ```
 ///
-/// - `Phase + Phase`, `Phase * f64`, `Phase.clamp(..)`: a cycle position. Clamping pins it at 0.999 where it belongs at the next cycle's start.
+/// - `Phase + Phase`, `Phase * f64`: a cycle position. `clamp` and `clamped` exist with every range type, but a phase past the end of a cycle belongs at the start of the next: use `wrapped`.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Phase;
@@ -382,10 +382,6 @@ impl Radians {
 /// let _ = Phase::new(0.5).unwrap() * 2.0;
 /// ```
 ///
-/// ```compile_fail,E0599
-/// use tutti_units::Phase;
-/// let _ = Phase::new(0.5).unwrap().clamp(Phase::START, Phase::new(0.9).unwrap());
-/// ```
 ///
 /// - `Phase % Phase`: `%` is one of the two sign-preserving wraps this type was introduced to eliminate. `wrapped` is the only wrap.
 ///

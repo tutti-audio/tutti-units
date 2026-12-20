@@ -354,7 +354,7 @@ impl StretchFactor {
 /// let _ = Bpm::new(120.0).unwrap() - Bpm::new(60.0).unwrap();
 /// ```
 ///
-/// - `Bpm * f64`, `-Bpm`, `Bpm::from(f64)`, `Unit::from_raw`: each can build a zero, negative or non-finite tempo, which a `Bpm` never is. The named replacement is the checked constructor: scale the raw number (`get`) and call `Bpm::new`, which returns `None` when the result is not a tempo.
+/// - `Bpm * f64`, `-Bpm`, `Bpm::from(f64)`: each can build a zero, negative or non-finite tempo, which a `Bpm` never is. The named replacement is the checked constructor: scale the raw number (`get`) and call `Bpm::new`, which returns `None` when the result is not a tempo.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Bpm;
@@ -371,10 +371,6 @@ impl StretchFactor {
 /// let _ = Bpm::from(120.0);
 /// ```
 ///
-/// ```compile_fail,E0599
-/// use tutti_units::{Bpm, Unit};
-/// let _ = Bpm::from_raw(120.0);
-/// ```
 ///
 /// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
