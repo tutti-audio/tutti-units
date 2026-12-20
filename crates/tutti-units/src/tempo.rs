@@ -407,8 +407,7 @@ struct OmittedTempoOperators;
 /// A section of a piece that repeats, from `start` (included) to `end` (not included) in beats.
 ///
 /// A `LoopRange` is always finite and has a length greater than zero. Create one with
-/// [`LoopRange::new`], or with `TryFrom<Range<Beat>>`, which says why a range was refused. For a
-/// range of control values that may be unbounded, see [`LineRange`](crate::LineRange).
+/// [`LoopRange::new`], or with `TryFrom<Range<Beat>>`, which says why a range was refused.
 ///
 /// # Examples
 ///

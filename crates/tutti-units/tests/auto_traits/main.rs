@@ -5,11 +5,11 @@
 use tutti_units::{
     AllPassCoefficient, Amplitude, ArcDegrees, Azimuth, Ballistics, Beat, BeatDuration, Bipolar,
     BitDepth, Bpm, Cents, CompressionRatio, Db, Direction, Drive, Elevation, Feedback, Frame,
-    FramesPerBeat, FrequencyRatio, Gain, HoldFactor, Hz, Latency, LineRange, LoopRange, Losses,
-    Metres, Mix, ModulationIndex, Normalized, OutOfRange, Pan, PerTripDecay, Phase, PhaseIncrement,
-    PhaseStep, PlaybackRate, Q, Radians, ReadPosition, Resonance, RunningPhase, SampleRate,
-    SampleSpan, Samples, Seconds, Semitones, Speed, StereoWidth, StretchFactor, Tail,
-    TimecodeFrames, TryFromBallisticsError, TryFromLoopRangeError, Velocity,
+    FramesPerBeat, FrequencyRatio, Gain, HoldFactor, Hz, Latency, LoopRange, Losses, Metres, Mix,
+    ModulationIndex, Normalized, OutOfRange, Pan, PerTripDecay, Phase, PhaseIncrement, PhaseStep,
+    PlaybackRate, Q, Radians, ReadPosition, Resonance, RunningPhase, SampleRate, SampleSpan,
+    Samples, Seconds, Semitones, Speed, StereoWidth, StretchFactor, Tail, TimecodeFrames,
+    TryFromBallisticsError, TryFromLoopRangeError, Velocity,
 };
 
 fn assert_send_sync<T: Send + Sync + 'static>() {}
@@ -49,7 +49,6 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<Latency>();
     assert_send_sync::<LoopRange>();
     assert_send_sync::<TryFromLoopRangeError>();
-    assert_send_sync::<LineRange<Hz>>();
     assert_send_sync::<Losses>();
     assert_send_sync::<Metres>();
     assert_send_sync::<OutOfRange<Metres>>();

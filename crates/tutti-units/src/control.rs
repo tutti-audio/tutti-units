@@ -1,4 +1,4 @@
-//! `Velocity`, `Bipolar`, `Normalized` and `LineRange`.
+//! `Velocity`, `Bipolar` and `Normalized`.
 
 #[cfg(doc)]
 use crate::{Amplitude, Mix};
@@ -137,78 +137,6 @@ impl Normalized {
     #[must_use]
     pub fn from_ratio(done: crate::Samples, total: crate::Samples) -> Self {
         Self::clamped(done.get() as f64 / total.get() as f64)
-    }
-}
-
-/// An inclusive range `start..=end` of values of one unit, where either end may be infinite.
-///
-/// [`new`](LineRange::new) returns `None` if an end is NaN or if `start` is greater than `end`,
-/// so limiting a value to a `LineRange` never panics. An infinite end puts no limit on that
-/// side. For a section of a piece that repeats, see [`LoopRange`](crate::LoopRange).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LineRange<U> {
-    start: U,
-    end: U,
-}
-
-/// Deserializes a `(start, end)` pair.
-///
-/// # Errors
-///
-/// Returns an error if the input is not a pair of `U`, or if [`LineRange::new`] returns `None`
-/// for it.
-#[cfg(feature = "serde")]
-#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
-impl<'de, U: Quantity + serde::Deserialize<'de>> serde::Deserialize<'de> for LineRange<U> {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (start, end) = <(U, U) as serde::Deserialize>::deserialize(deserializer)?;
-        Self::new(start, end).ok_or_else(|| {
-            serde::de::Error::custom(
-                "a line range has neither end NaN and its start at most its end",
-            )
-        })
-    }
-}
-
-/// Serializes as a `(start, end)` pair.
-#[cfg(feature = "serde")]
-#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
-impl<U: serde::Serialize> serde::Serialize for LineRange<U> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        (&self.start, &self.end).serialize(serializer)
-    }
-}
-
-impl<U: Quantity> LineRange<U> {
-    /// Returns the range `start..=end`, or `None` if either end is NaN or `start` is greater
-    /// than `end`.
-    ///
-    /// ```
-    /// use tutti_units::{Hz, LineRange};
-    ///
-    /// assert!(LineRange::new(Hz::new(20.0), Hz::new(20_000.0)).is_some());
-    /// assert!(LineRange::new(Hz::new(f64::NEG_INFINITY), Hz::new(1.0)).is_some());
-    /// assert!(LineRange::new(Hz::new(f64::NAN), Hz::new(1.0)).is_none());
-    /// assert!(LineRange::new(Hz::new(2.0), Hz::new(1.0)).is_none());
-    /// ```
-    #[must_use]
-    pub fn new(start: U, end: U) -> Option<Self> {
-        // `start <= end` is false when either end is NaN.
-        (start.get() <= end.get()).then_some(Self { start, end })
-    }
-
-    /// Returns the lowest value of the range.
-    #[inline]
-    #[must_use]
-    pub fn start(self) -> U {
-        self.start
-    }
-
-    /// Returns the highest value of the range.
-    #[inline]
-    #[must_use]
-    pub fn end(self) -> U {
-        self.end
     }
 }
 

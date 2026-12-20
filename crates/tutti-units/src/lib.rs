@@ -137,7 +137,7 @@ mod time;
 mod units;
 
 pub use clock::{Frame, FrameOffset, FrameTooLate, NegativeOffset, Samples};
-pub use control::{Bipolar, LineRange, Normalized, Velocity};
+pub use control::{Bipolar, Normalized, Velocity};
 pub use convert::{RoundFrom, RoundInto, TryRoundFrom, TryRoundInto};
 pub use counts::Losses;
 pub use effects::{

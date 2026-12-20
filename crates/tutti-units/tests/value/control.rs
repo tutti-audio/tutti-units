@@ -159,22 +159,3 @@ mod normalized_range {
         assert_eq!(progress(0, 0), Normalized::new(0.0).unwrap());
     }
 }
-
-mod serde_values {
-    //! The composite values a document holds read back through their checks.
-    #![cfg(feature = "serde")]
-
-    use tutti_units::{Hz, LineRange};
-
-    /// A range writes as its pair and reads back through `LineRange::new`: an inverted pair and a
-    /// NaN end are refused.
-    #[test]
-    fn a_line_range_reads_back_through_its_check() {
-        let range = LineRange::new(Hz::new(20.0), Hz::new(20_000.0)).unwrap();
-        let json = serde_json::to_string(&range).unwrap();
-        assert_eq!(json, "[20.0,20000.0]");
-        assert_eq!(serde_json::from_str::<LineRange<Hz>>(&json).unwrap(), range);
-        assert!(serde_json::from_str::<LineRange<Hz>>("[2.0,1.0]").is_err());
-        assert!(serde_json::from_str::<LineRange<Hz>>("[null,1.0]").is_err());
-    }
-}
