@@ -704,17 +704,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tutti-curve"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror",
- "tutti-test-support",
- "tutti-units",
-]
-
-[[package]]
 name = "tutti-music"
 version = "0.1.0"
 dependencies = [
