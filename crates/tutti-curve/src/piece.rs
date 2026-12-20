@@ -8,7 +8,7 @@ use crate::Law;
 /// is made of pieces between its breakpoints.
 ///
 /// The ends are plain `f64`s, as [`new`](Self::new) takes any. A piece read with serde has
-/// finite ends: a NaN or an infinity is refused ([`NonFinitePiece`]).
+/// finite ends: a NaN or an infinity is refused (`NonFinitePiece`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "PieceParts"))]
