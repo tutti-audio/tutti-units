@@ -2,7 +2,7 @@ use crate::grid::TempoCell;
 use crate::map::{Cursor, TempoMap};
 use crate::segment::Law;
 use core::num::NonZeroU64;
-use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
+use tutti_units::{Beat, Bpm, Frame, FrameOffset, SampleRate, Seconds};
 
 impl TempoMap {
     /// Returns a [`TempoView`] of this map at `rate`, for questions in frames.
@@ -198,14 +198,14 @@ impl<'a> TempoView<'a> {
     ///
     /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
     /// let mut view = map.view(SampleRate::HZ_48000);
-    /// assert_eq!(view.frames_between(Beat::ZERO, Beat::new(4.0)), 96_000);
-    /// assert_eq!(view.frames_between(Beat::new(4.0), Beat::ZERO), -96_000);
+    /// assert_eq!(view.frames_between(Beat::ZERO, Beat::new(4.0)).get(), 96_000);
+    /// assert_eq!(view.frames_between(Beat::new(4.0), Beat::ZERO).get(), -96_000);
     /// ```
     #[must_use]
     #[inline]
-    pub fn frames_between(&mut self, from: Beat, to: Beat) -> i64 {
+    pub fn frames_between(&mut self, from: Beat, to: Beat) -> FrameOffset {
         let ahead = (self.seconds_at(to).get() - self.seconds_at(from).get()) * self.rate.get();
-        crate::first_frame_at_or_after(ahead)
+        FrameOffset::new(crate::first_frame_at_or_after(ahead))
     }
 
     /// Returns the first frame at or after `frame` on which a tempo point of the map takes

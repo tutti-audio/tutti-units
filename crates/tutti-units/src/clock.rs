@@ -1,4 +1,4 @@
-//! [`Frame`] and [`Samples`].
+//! [`Frame`], [`FrameOffset`] and [`Samples`].
 
 use core::ops::{Add, AddAssign};
 
@@ -143,6 +143,31 @@ impl Frame {
         crate::Seconds::new(self.0 as f64 / rate.get())
     }
 
+    /// Returns the frame `offset` frames from this one, or `None` if it falls before frame 0 or
+    /// past `u64::MAX`.
+    #[inline]
+    #[must_use]
+    pub const fn checked_add_offset(self, offset: FrameOffset) -> Option<Frame> {
+        match self.0.checked_add_signed(offset.get()) {
+            Some(v) => Some(Frame(v)),
+            None => None,
+        }
+    }
+
+    /// Returns `self - earlier` as a signed distance (negative if `earlier` is later), or `None`
+    /// if it does not fit a [`FrameOffset`].
+    #[inline]
+    #[must_use]
+    pub const fn checked_offset_since(self, earlier: Frame) -> Option<FrameOffset> {
+        let (a, b) = (self.0 as i128, earlier.0 as i128);
+        let d = a - b;
+        if d < i64::MIN as i128 || d > i64::MAX as i128 {
+            None
+        } else {
+            Some(FrameOffset(d as i64))
+        }
+    }
+
     /// Returns how many frames `earlier` is before `self`, or `None` if `earlier` is later or
     /// the distance does not fit a [`Samples`] on this target.
     ///
@@ -175,6 +200,119 @@ impl AddAssign<Samples> for Frame {
     #[inline]
     fn add_assign(&mut self, rhs: Samples) {
         *self = *self + rhs;
+    }
+}
+
+/// A signed distance in frames: how far a [`Frame`] lies before (negative) or after (positive)
+/// another, or an offset of an event from the start of its block.
+///
+/// It is an `i64`, so it holds every [`Frame`] up to `i64::MAX` and the distance between two of
+/// them. [`Frame`] is a position and cannot be negative, and [`Samples`] is a count and cannot
+/// be either: a distance that may go back in time is this type.
+///
+/// # Arithmetic
+///
+/// Adding a [`Samples`] or another `FrameOffset` stops at `i64::MAX` instead of wrapping. There
+/// is no `-`: use [`checked_sub`](FrameOffset::checked_sub). Convert with `TryFrom`, which is
+/// exact: a [`Frame`] past `i64::MAX` and a negative offset do not convert.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Frame, FrameOffset, Samples};
+///
+/// let back = Frame::new(100).checked_offset_since(Frame::new(250)).unwrap();
+/// assert_eq!(back, FrameOffset::new(-150));
+/// assert_eq!(Frame::new(250).checked_add_offset(back), Some(Frame::new(100)));
+/// assert_eq!(back + Samples::new(200), FrameOffset::new(50));
+/// assert_eq!(Frame::try_from(FrameOffset::new(7)), Ok(Frame::new(7)));
+/// assert!(Frame::try_from(back).is_err());
+/// ```
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, bytemuck::Zeroable)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
+pub struct FrameOffset(i64);
+
+impl FrameOffset {
+    /// No distance.
+    pub const ZERO: FrameOffset = FrameOffset(0);
+
+    /// Creates an offset of `frames` frames, negative for a distance back in time.
+    #[inline]
+    #[must_use]
+    pub const fn new(frames: i64) -> Self {
+        Self(frames)
+    }
+
+    /// Returns the number of frames.
+    #[inline]
+    #[must_use]
+    pub const fn get(self) -> i64 {
+        self.0
+    }
+
+    /// Returns `self - rhs`, or `None` if the result does not fit an `i64`.
+    #[inline]
+    #[must_use]
+    pub const fn checked_sub(self, rhs: FrameOffset) -> Option<FrameOffset> {
+        match self.0.checked_sub(rhs.0) {
+            Some(v) => Some(FrameOffset(v)),
+            None => None,
+        }
+    }
+}
+
+/// Adds two offsets, stopping at `i64::MAX` or `i64::MIN` instead of wrapping.
+impl Add for FrameOffset {
+    type Output = FrameOffset;
+    #[inline]
+    fn add(self, rhs: FrameOffset) -> FrameOffset {
+        FrameOffset(self.0.saturating_add(rhs.0))
+    }
+}
+
+/// Moves the offset `rhs` frames later, stopping at `i64::MAX` instead of wrapping.
+impl Add<Samples> for FrameOffset {
+    type Output = FrameOffset;
+    #[inline]
+    fn add(self, rhs: Samples) -> FrameOffset {
+        FrameOffset(
+            self.0
+                .saturating_add(i64::try_from(rhs.get()).unwrap_or(i64::MAX)),
+        )
+    }
+}
+
+/// A [`Frame`] past `i64::MAX` has no [`FrameOffset`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("frame {0:?} is past the largest frame offset, i64::MAX")]
+pub struct FrameTooLate(pub Frame);
+
+/// A negative [`FrameOffset`] has no [`Frame`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("a frame offset of {} is before frame 0", .0.get())]
+pub struct NegativeOffset(pub FrameOffset);
+
+/// Converts a position to the offset from frame 0, exactly.
+impl TryFrom<Frame> for FrameOffset {
+    type Error = FrameTooLate;
+    #[inline]
+    fn try_from(frame: Frame) -> Result<Self, FrameTooLate> {
+        i64::try_from(frame.get())
+            .map(FrameOffset)
+            .map_err(|_| FrameTooLate(frame))
+    }
+}
+
+/// Converts an offset from frame 0 to the position, exactly.
+impl TryFrom<FrameOffset> for Frame {
+    type Error = NegativeOffset;
+    #[inline]
+    fn try_from(offset: FrameOffset) -> Result<Self, NegativeOffset> {
+        u64::try_from(offset.get())
+            .map(Frame)
+            .map_err(|_| NegativeOffset(offset))
     }
 }
 

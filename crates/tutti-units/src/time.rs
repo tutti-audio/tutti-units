@@ -2,7 +2,7 @@
 
 #[cfg(doc)]
 use crate::Frame;
-use crate::{Hz, SampleRate, Samples, Unit};
+use crate::{FrameOffset, Hz, SampleRate, Samples, Unit};
 
 /// A length of time, or a point in time, in seconds.
 ///
@@ -93,22 +93,21 @@ impl Seconds {
     ///
     /// Unlike [`to_samples`](Self::to_samples) it keeps negative values. NaN gives 0, and a
     /// value too large for an `i64` (an infinity included) stops at the largest or smallest
-    /// `i64`. The result is a plain `i64`, because the crate has no signed frame type:
-    /// [`Frame`] is unsigned.
+    /// `i64`. The result is a [`FrameOffset`], because [`Frame`] is unsigned.
     ///
     /// ```
     /// use tutti_units::{SampleRate, Seconds};
-    /// assert_eq!(Seconds::new(-0.5).to_frame_offset(SampleRate::HZ_48000), -24_000);
+    /// assert_eq!(Seconds::new(-0.5).to_frame_offset(SampleRate::HZ_48000).get(), -24_000);
     /// ```
     #[inline]
-    pub fn to_frame_offset(self, sample_rate: SampleRate) -> i64 {
+    pub fn to_frame_offset(self, sample_rate: SampleRate) -> FrameOffset {
         let raw = self.0 * sample_rate.get();
         // `as` saturates out-of-range and infinite values into `i64`.
-        if raw.is_nan() {
+        FrameOffset::new(if raw.is_nan() {
             0
         } else {
             libm::round(raw) as i64
-        }
+        })
     }
 
     /// Applies `round`, then converts to `usize`. Non-finite and negative inputs give zero.

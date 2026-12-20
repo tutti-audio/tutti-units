@@ -122,3 +122,72 @@ fn counts_order_and_round_trip() {
     assert_eq!(Samples::new(2).get(), 2);
     assert_eq!(Samples::new(1), Samples(1));
 }
+
+/// An offset is the signed distance between frames, exact in both directions.
+#[test]
+fn an_offset_is_the_signed_distance_between_two_frames() {
+    let (early, late) = (Frame::new(100), Frame::new(250));
+    assert_eq!(
+        late.checked_offset_since(early),
+        Some(FrameOffset::new(150))
+    );
+    assert_eq!(
+        early.checked_offset_since(late),
+        Some(FrameOffset::new(-150))
+    );
+    assert_eq!(early.checked_offset_since(early), Some(FrameOffset::ZERO));
+    // A distance past `i64` is refused, not wrapped.
+    assert_eq!(Frame::new(u64::MAX).checked_offset_since(Frame::ZERO), None);
+    assert_eq!(
+        Frame::new(u64::MAX).checked_offset_since(Frame::new(u64::MAX - 5)),
+        Some(FrameOffset::new(5))
+    );
+    assert_eq!(late.checked_add_offset(FrameOffset::new(-150)), Some(early));
+    assert_eq!(early.checked_add_offset(FrameOffset::new(-101)), None);
+    assert_eq!(
+        Frame::new(u64::MAX).checked_add_offset(FrameOffset::new(1)),
+        None
+    );
+}
+
+/// `TryFrom` is exact: a frame past `i64::MAX` and a negative offset do not convert.
+#[test]
+fn offset_and_frame_convert_exactly() {
+    assert_eq!(
+        FrameOffset::try_from(Frame::new(42)),
+        Ok(FrameOffset::new(42))
+    );
+    assert_eq!(
+        FrameOffset::try_from(Frame::new(i64::MAX as u64)),
+        Ok(FrameOffset::new(i64::MAX))
+    );
+    let too_late = Frame::new(i64::MAX as u64 + 1);
+    assert_eq!(FrameOffset::try_from(too_late), Err(FrameTooLate(too_late)));
+    assert_eq!(Frame::try_from(FrameOffset::new(42)), Ok(Frame::new(42)));
+    assert_eq!(
+        Frame::try_from(FrameOffset::new(-1)),
+        Err(NegativeOffset(FrameOffset::new(-1)))
+    );
+}
+
+/// Adding a count or an offset saturates at the ends of `i64`; subtraction is checked.
+#[test]
+fn offsets_add_saturating_and_subtract_checked() {
+    assert_eq!(FrameOffset::new(-5) + Samples::new(8), FrameOffset::new(3));
+    assert_eq!(
+        FrameOffset::new(i64::MAX) + Samples::new(1),
+        FrameOffset::new(i64::MAX)
+    );
+    assert_eq!(
+        FrameOffset::new(i64::MIN) + FrameOffset::new(-1),
+        FrameOffset::new(i64::MIN)
+    );
+    assert_eq!(
+        FrameOffset::new(3).checked_sub(FrameOffset::new(5)),
+        Some(FrameOffset::new(-2))
+    );
+    assert_eq!(
+        FrameOffset::new(i64::MIN).checked_sub(FrameOffset::new(1)),
+        None
+    );
+}

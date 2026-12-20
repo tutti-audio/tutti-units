@@ -39,7 +39,7 @@
 //!
 //! The types that audio code uses for measurements: frequencies ([`Hz`], [`SampleRate`]),
 //! levels ([`Db`], [`Amplitude`]), time ([`Seconds`], [`Beat`], [`Bpm`]), counts of frames
-//! ([`Samples`], [`Frame`]), the delay ([`Latency`]) and
+//! ([`Samples`], [`Frame`], [`FrameOffset`]), the delay ([`Latency`]) and
 //! decay ([`Tail`]) of an audio effect, and counts of lost events ([`Losses`]).
 //!
 //! This crate holds value types: quantities, their ranges and checks, the conversions between
@@ -134,7 +134,7 @@ mod tempo;
 mod time;
 mod units;
 
-pub use clock::{Frame, Samples};
+pub use clock::{Frame, FrameOffset, FrameTooLate, NegativeOffset, Samples};
 pub use control::{Bipolar, LineRange, Normalized, Velocity};
 pub use convert::{RoundFrom, RoundInto, TryRoundFrom, TryRoundInto};
 pub use counts::Losses;

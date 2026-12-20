@@ -7,7 +7,7 @@
 
 use crate::common::{R, Rng, pt};
 use tutti_tempo::{TempoError, TempoMap, TempoPoint, Transition};
-use tutti_units::{Beat, Bpm, Frame, Seconds};
+use tutti_units::{Beat, Bpm, Frame, FrameOffset, Seconds};
 
 /// 4 beats at 120 are 2.0 s, frame 96 000; a step reads back the tempo it was
 /// given, not `bpm / 60 * 60`.
@@ -43,12 +43,18 @@ fn step_is_beats_over_rate() {
 #[test]
 fn frames_between_integrates_the_tempo_over_the_span() {
     let m = TempoMap::constant(Bpm::new(120.0).unwrap());
-    assert_eq!(m.view(R).frames_between(Beat::ZERO, Beat::new(1.0)), 24_000);
+    assert_eq!(
+        m.view(R).frames_between(Beat::ZERO, Beat::new(1.0)),
+        FrameOffset::new(24_000)
+    );
     assert_eq!(
         m.view(R).frames_between(Beat::new(1.0), Beat::ZERO),
-        -24_000
+        FrameOffset::new(-24_000)
     );
-    assert_eq!(m.view(R).frames_between(Beat::new(3.0), Beat::new(3.0)), 0);
+    assert_eq!(
+        m.view(R).frames_between(Beat::new(3.0), Beat::new(3.0)),
+        FrameOffset::new(0)
+    );
     let m = TempoMap::new([
         pt(0.0, 120.0, Transition::Step),
         pt(4.0, 240.0, Transition::Step),
@@ -56,7 +62,7 @@ fn frames_between_integrates_the_tempo_over_the_span() {
     .unwrap();
     assert_eq!(
         m.view(R).frames_between(Beat::new(2.0), Beat::new(6.0)),
-        72_000
+        FrameOffset::new(72_000)
     );
 }
 
@@ -68,8 +74,14 @@ fn frames_between_lands_on_a_frame_within_the_tolerance() {
     let m = TempoMap::constant(Bpm::new(120.0).unwrap());
     let within = Beat::new((1.0 + 5e-7) / 24_000.0);
     let beyond = Beat::new((1.0 + 2e-6) / 24_000.0);
-    assert_eq!(m.view(R).frames_between(Beat::ZERO, within), 1);
-    assert_eq!(m.view(R).frames_between(Beat::ZERO, beyond), 2);
+    assert_eq!(
+        m.view(R).frames_between(Beat::ZERO, within),
+        FrameOffset::new(1)
+    );
+    assert_eq!(
+        m.view(R).frames_between(Beat::ZERO, beyond),
+        FrameOffset::new(2)
+    );
 }
 
 /// 120 -> 180 over 4 beats, tempo linear in time. `T = 2*4/(2+3) = 1.6 s`
