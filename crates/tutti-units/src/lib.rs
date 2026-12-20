@@ -87,7 +87,9 @@
 //! value outside it (and for NaN), and never changes the value. These types are the ones whose
 //! docs say that `new` returns `None`. Many of them also have a `clamped` function that limits
 //! the value to the range instead, and [`Unit::from_raw`] does the same for them, with NaN
-//! becoming the type's neutral value.
+//! becoming the type's neutral value. `clamped` is the escape for a hot path: a value the code
+//! computes itself and cannot refuse (a sample rate on the audio thread) where a wrong value is
+//! better than none. A value that crosses an API goes through `new`, which never hides a bad one.
 //!
 //! # Missing operators
 //!

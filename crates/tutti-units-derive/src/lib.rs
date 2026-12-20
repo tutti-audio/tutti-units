@@ -250,7 +250,9 @@ use quote::quote;
 ///
 /// - the constants `MIN`, `MAX` and `NEUTRAL` (`neutral` given only);
 /// - `clamped`, which limits any `f64` to the interval (NaN gives the neutral value and an
-///   infinity gives the nearer end), and `Unit::from_raw`, which is `clamped`;
+///   infinity gives the nearer end), and `Unit::from_raw`, which is `clamped`. `clamped` is the
+///   escape for a hot path, for a value the code computes and cannot refuse; a value that
+///   crosses an API goes through `new`;
 /// - `min`, `max` and `clamp`, taking and returning the type;
 /// - `PartialOrd`, `Display`, `Default` (the neutral value) and, when `min` is `-max`, `Neg`.
 ///
