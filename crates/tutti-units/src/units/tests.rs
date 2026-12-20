@@ -3,8 +3,7 @@ use super::*;
 #[cfg(feature = "serde")]
 use crate::Seconds;
 use crate::{
-    Amplitude, Azimuth, Beat, BeatDuration, Cents, Db, Hz, Mix, Phase, Radians, SamplePosition,
-    Samples, Semitones,
+    Amplitude, Azimuth, Beat, BeatDuration, Cents, Db, Hz, Mix, Phase, Radians, Samples, Semitones,
 };
 
 // Each domain's omitted operators are `compile_fail` examples beside the domain's
@@ -112,7 +111,6 @@ fn the_wraps_hold_their_half_open_range_at_the_seam() {
 
     let below_one = 1.0_f64.next_down();
     assert_eq!(Beat::new(-1e-20).fract(), BeatDuration::new(below_one));
-    assert_eq!(SamplePosition::new(-1e-20).fract(), below_one);
     assert_eq!(Beat::new(2.25).fract(), BeatDuration::new(0.25));
     assert_eq!(Beat::new(-0.75).fract(), BeatDuration::new(0.25));
     assert_eq!(Beat::new(3.0).fract(), BeatDuration::ZERO);

@@ -1,33 +1,5 @@
 //! The `tempo` domain's value tests: range contracts and trait impls, one module per concern.
 
-mod beats_per_cycle_range {
-    //! `BeatsPerCycle` keeps the range-checked contract: `new` refuses, `TryFrom` and serde
-    //! agree with it.
-    #![cfg(feature = "serde")]
-
-    use crate::range_contract::{RangeContract, check_range_contract, check_range_serde};
-    use tutti_units::{BeatsPerCycle, OutOfRange};
-
-    /// A cycle's span is finite and above zero beats, so a beat divided by it is
-    /// always a cycle position.
-    #[test]
-    fn a_span_is_finite_and_above_zero() {
-        let c = RangeContract {
-            new: BeatsPerCycle::new,
-            get: BeatsPerCycle::get,
-            valid: &[f64::MIN_POSITIVE, 0.25, 1.0, 4.0, 64.0, f64::MAX],
-            invalid: &[0.0, -0.0, -4.0, f64::NEG_INFINITY, f64::INFINITY, f64::NAN],
-        };
-        check_range_contract(&c);
-        check_range_serde(&c);
-        assert_eq!(
-            BeatsPerCycle::try_from(0.0),
-            Err(OutOfRange::<BeatsPerCycle>(0.0))
-        );
-        assert!(OutOfRange::<BeatsPerCycle>(-2.0).to_string().contains("-2"));
-    }
-}
-
 mod bpm_range {
     //! `Bpm` keeps the range-checked contract: `new` refuses, `TryFrom` and serde
     //! agree with it.

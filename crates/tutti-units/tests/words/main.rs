@@ -2,19 +2,11 @@
 //! gauge keeps each quantity's bits, a range-checked quantity included.
 
 use tutti_rt_metrics::{Count, counter, gauge};
-use tutti_units::{
-    Beat, Blocks, Bpm, Calls, Chunks, ClippedSamples, Db, Hz, Losses, Messages, Pan, PlaybackRate,
-    Recoveries, Resyncs, SampleRate, Samples, Seconds,
-};
+use tutti_units::{Beat, Bpm, Db, Hz, Losses, Pan, PlaybackRate, SampleRate, Samples, Seconds};
 
 /// A counter adds each count's tally and reads it back as the count's own type.
 #[test]
 fn a_counter_reads_back_the_count_it_was_given() {
-    let (mut writer, reader) = counter::<Blocks>();
-    writer.add(Blocks::new(3));
-    writer.add(Blocks::new(4));
-    assert_eq!(reader.get(), Blocks::new(7));
-
     let (mut writer, reader) = counter::<Samples>();
     writer.add(Samples::new(512));
     writer.add(Samples::new(256));
@@ -24,16 +16,7 @@ fn a_counter_reads_back_the_count_it_was_given() {
 /// Each count is one tally: its word is its number.
 #[test]
 fn a_count_is_one_tally_holding_its_number() {
-    assert_eq!(Blocks::new(5).to_words(), [5]);
-    assert_eq!(Calls::new(6).to_words(), [6]);
-    assert_eq!(Chunks::new(7).to_words(), [7]);
-    assert_eq!(Messages::new(8).to_words(), [8]);
-    assert_eq!(ClippedSamples::new(12).to_words(), [12]);
-    assert_eq!(Recoveries::new(9).to_words(), [9]);
-    assert_eq!(Resyncs::new(10).to_words(), [10]);
     assert_eq!(Samples::new(11).to_words(), [11]);
-    assert_eq!(Calls::from_words([6]), Calls::new(6));
-    assert_eq!(Resyncs::from_words([10]), Resyncs::new(10));
     assert_eq!(Samples::from_words([11]), Samples::new(11));
 }
 

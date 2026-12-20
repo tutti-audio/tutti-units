@@ -1,7 +1,5 @@
-//! `SampleSpan`, `SamplePosition` and `ReadPosition`.
+//! `SampleSpan` and `ReadPosition`.
 
-#[cfg(doc)]
-use crate::{Beat, BeatDuration};
 use crate::{SampleRate, Samples, Seconds, Unit};
 
 /// A length in frames that may include a fraction, such as a delay time that falls between two
@@ -9,9 +7,8 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 ///
 /// It is never negative: [`new`](SampleSpan::new) returns `None` for NaN, an infinity and a
 /// negative value, and so does `TryFrom<f64>`; [`clamped`](SampleSpan::clamped) limits the value
-/// instead. Use [`Samples`] for a whole number of frames, and [`SamplePosition`] for a place in a
-/// buffer. A `SampleSpan` is the distance between two positions, as [`BeatDuration`] is between
-/// two [`Beat`]s.
+/// instead. Use [`Samples`] for a whole number of frames, and [`ReadPosition`] for a place in a
+/// buffer.
 ///
 /// # Arithmetic
 ///
@@ -23,12 +20,12 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 /// # Examples
 ///
 /// ```
-/// use tutti_units::{SamplePosition, SampleRate, SampleSpan, Seconds};
+/// use tutti_units::{SampleRate, SampleSpan, Seconds};
 ///
 /// let rate = SampleRate::HZ_48000;
 /// let delay = SampleSpan::from_seconds(Seconds::new(0.25), rate).unwrap();
 /// assert_eq!(delay.get(), 12_000.0);
-/// assert_eq!(SamplePosition::new(20_000.0) - delay, SamplePosition::new(8_000.0));
+/// assert_eq!(delay + delay, SampleSpan::new(24_000.0).unwrap());
 /// assert_eq!(SampleSpan::new(-1.0), None);
 /// ```
 #[repr(transparent)]
@@ -139,126 +136,6 @@ impl core::ops::Div for SampleSpan {
     #[inline]
     fn div(self, rhs: SampleSpan) -> f64 {
         self.0 / rhs.0
-    }
-}
-
-/// A place in an audio buffer, counted in frames from its start.
-///
-/// It can be fractional, which lets an interpolating reader (a delay line or a sample player)
-/// read between two samples. `SamplePosition + SampleSpan` and `SamplePosition - SampleSpan` give
-/// a position, and [`checked_span_since`](SamplePosition::checked_span_since) gives the span
-/// between two positions.
-///
-/// # Arithmetic
-///
-/// `SamplePosition + Samples` is not implemented, because a whole number of frames and a
-/// fractional position would have to be rounded somewhere, and an operator has nowhere to
-/// say where. Use [`advanced_by`](SamplePosition::advanced_by), which keeps the fraction, and
-/// convert back with [`to_samples_floor`](SamplePosition::to_samples_floor) or
-/// [`to_samples_ceil`](SamplePosition::to_samples_ceil).
-///
-/// # Examples
-///
-/// ```
-/// use tutti_units::{SamplePosition, Samples};
-///
-/// let position = SamplePosition::new(10.25).advanced_by(Samples::new(5));
-/// assert_eq!(position, SamplePosition::new(15.25));
-/// assert_eq!(position.to_samples_floor(), Samples::new(15));
-/// assert_eq!(position.to_samples_ceil(), Samples::new(16));
-/// ```
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
-#[unit(Serde(feature = "serde"))]
-#[unit(Default, Ordered, Bounded, Additive, Scalable, Atomic)]
-pub struct SamplePosition(f64);
-// The pairing with `SampleSpan`: a position moved by a span is a position, and the span between
-// two positions is `checked_span_since`. There is no `pos - pos -> SampleSpan` operator: a later
-// position minus an earlier one is a span, the reverse is not, and an operator cannot refuse.
-impl core::ops::Add<SampleSpan> for SamplePosition {
-    type Output = SamplePosition;
-    #[inline]
-    fn add(self, rhs: SampleSpan) -> SamplePosition {
-        SamplePosition::new(self.get() + rhs.get())
-    }
-}
-
-impl core::ops::Sub<SampleSpan> for SamplePosition {
-    type Output = SamplePosition;
-    #[inline]
-    fn sub(self, rhs: SampleSpan) -> SamplePosition {
-        SamplePosition::new(self.get() - rhs.get())
-    }
-}
-
-impl core::ops::AddAssign<SampleSpan> for SamplePosition {
-    #[inline]
-    fn add_assign(&mut self, rhs: SampleSpan) {
-        *self = SamplePosition::new(self.get() + rhs.get());
-    }
-}
-
-impl core::ops::SubAssign<SampleSpan> for SamplePosition {
-    #[inline]
-    fn sub_assign(&mut self, rhs: SampleSpan) {
-        *self = SamplePosition::new(self.get() - rhs.get());
-    }
-}
-
-impl SamplePosition {
-    /// Returns how far this position is after `earlier`, or `None` if `earlier` is later or
-    /// either is NaN.
-    #[inline]
-    #[must_use]
-    pub fn checked_span_since(self, earlier: SamplePosition) -> Option<SampleSpan> {
-        SampleSpan::new(self.get() - earlier.get())
-    }
-}
-
-impl SamplePosition {
-    /// Returns this position rounded down to a whole frame.
-    #[inline]
-    #[must_use]
-    pub fn floor(self) -> SamplePosition {
-        SamplePosition(libm::floor(self.0))
-    }
-
-    /// Returns the fractional part of the position, in `[0, 1)` for every finite position; NaN
-    /// and the infinities give NaN.
-    ///
-    /// A position just below a whole frame (`-1e-20`) gives the largest value below 1.0 and
-    /// not 1.0, as [`Beat::fract`] does.
-    #[inline]
-    #[must_use]
-    pub fn fract(self) -> f64 {
-        let f = self.0 - libm::floor(self.0);
-        if f >= 1.0 { 1.0_f64.next_down() } else { f }
-    }
-
-    /// Returns this position moved on by `frames` frames. The fraction of the position is kept.
-    #[inline]
-    #[must_use]
-    pub fn advanced_by(self, frames: Samples) -> SamplePosition {
-        SamplePosition::new(self.0 + frames.get() as f64)
-    }
-
-    /// Returns the number of whole frames before this position, rounded down. A negative
-    /// position gives zero.
-    #[inline]
-    #[must_use]
-    pub fn to_samples_floor(self) -> Samples {
-        Samples::new(libm::floor(self.0).max(0.0) as usize)
-    }
-
-    /// Returns the number of whole frames needed to reach this position, rounded up. A negative
-    /// position gives zero.
-    ///
-    /// Use it to size a buffer that must hold everything up to this position, including the
-    /// frame that the position falls inside.
-    #[inline]
-    #[must_use]
-    pub fn to_samples_ceil(self) -> Samples {
-        Samples::new(libm::ceil(self.0).max(0.0) as usize)
     }
 }
 

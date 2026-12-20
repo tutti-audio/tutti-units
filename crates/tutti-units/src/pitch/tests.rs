@@ -88,15 +88,6 @@ fn a_ratio_without_a_logarithm_is_unwritable() {
     }
 }
 
-/// 100 cents is one semitone, by the span's own converter.
-#[test]
-fn cents_span_converts_to_semitones() {
-    assert_eq!(
-        CentsSpan::new(100.0).unwrap().to_semitones(),
-        Semitones(1.0)
-    );
-}
-
 #[test]
 fn twelve_semitones_and_twelve_hundred_cents_are_exactly_an_octave() {
     assert_eq!(Semitones(12.0).to_pitch_ratio(), 2.0);

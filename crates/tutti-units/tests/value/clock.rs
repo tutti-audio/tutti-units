@@ -4,16 +4,11 @@ mod serde_values {
     //! The composite values a document holds read back through their checks.
     #![cfg(feature = "serde")]
 
-    use tutti_units::{Azimuth, Direction, Elevation, Frame, Moment, ReadPosition, SampleRate};
+    use tutti_units::{Azimuth, Direction, Elevation, ReadPosition};
 
-    /// A frame and its rate, a direction and a read position keep their fields.
+    /// A direction and a read position keep their fields.
     #[test]
-    fn moment_direction_and_read_position_round_trip() {
-        let moment = Moment::new(Frame::new(48_000), SampleRate::HZ_48000);
-        let json = serde_json::to_string(&moment).unwrap();
-        assert_eq!(serde_json::from_str::<Moment>(&json).unwrap(), moment);
-        assert!(serde_json::from_str::<Moment>(r#"{"frame":1,"rate":0.0}"#).is_err());
-
+    fn direction_and_read_position_round_trip() {
         let direction = Direction::new(Azimuth::new(30.0), Elevation::new(-10.0).unwrap());
         let json = serde_json::to_string(&direction).unwrap();
         assert_eq!(serde_json::from_str::<Direction>(&json).unwrap(), direction);

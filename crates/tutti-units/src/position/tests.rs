@@ -15,9 +15,6 @@ use super::*;
 //   fractional span unnamed. `SampleSpan::from_samples` is the one spelling.
 // - `From<SampleSpan> for Samples` — the conversion has a rounding choice, so
 //   it is `to_samples_floor` (an index) or `to_samples_ceil` (a buffer size).
-// - `SamplePosition - SamplePosition -> SampleSpan` — the earlier minus the
-//   later is negative, and an operator cannot refuse. `checked_span_since` returns
-//   `None` for it. (`SamplePosition - SamplePosition` stays a `SamplePosition`.)
 // - `From<f64> for SampleSpan` — a bare float must not become a span unnamed
 //   at the call site. Build with `new` (or `clamped`, `from_seconds`);
 //   `From<SampleSpan> for f64` is the range-checked shape's, beside `TryFrom`.
@@ -32,9 +29,6 @@ use super::*;
 //   fractional span unnamed. `SampleSpan::from_samples` is the one spelling.
 // - `From<SampleSpan> for Samples` — the conversion has a rounding choice, so
 //   it is `to_samples_floor` (an index) or `to_samples_ceil` (a buffer size).
-// - `SamplePosition - SamplePosition -> SampleSpan` — the earlier minus the
-//   later is negative, and an operator cannot refuse. `checked_span_since` returns
-//   `None` for it. (`SamplePosition - SamplePosition` stays a `SamplePosition`.)
 // - `From<f64> for SampleSpan` — a bare float must not become a span unnamed
 //   at the call site. Build with `new` (or `clamped`, `from_seconds`);
 //   `From<SampleSpan> for f64` is the range-checked shape's, beside `TryFrom`.
@@ -151,27 +145,6 @@ fn spans_add_and_scale_and_subtract_by_name() {
 
     assert_eq!(a / b, 5.025);
     assert!(b < a);
-}
-
-/// A position moved by a span is a position; the span between two positions is
-/// the later minus the earlier, and the reverse is refused.
-#[test]
-fn a_span_and_a_position_form_an_affine_pair() {
-    let write = SamplePosition::new(1_000.25);
-    let delay = SampleSpan::new(504.5).unwrap();
-    let read = write - delay;
-    assert_eq!(read, SamplePosition::new(495.75));
-    assert_eq!(read + delay, write);
-    assert_eq!(write.checked_span_since(read), Some(delay));
-    assert_eq!(read.checked_span_since(write), None);
-    assert_eq!(write.checked_span_since(write), Some(SampleSpan::NEUTRAL));
-    assert_eq!(SamplePosition::new(f64::NAN).checked_span_since(read), None);
-
-    let mut cursor = SamplePosition::new(10.0);
-    cursor += SampleSpan::new(2.5).unwrap();
-    assert_eq!(cursor, SamplePosition::new(12.5));
-    cursor -= SampleSpan::new(0.5).unwrap();
-    assert_eq!(cursor, SamplePosition::new(12.0));
 }
 
 #[test]
@@ -307,63 +280,6 @@ fn advanced_is_n_exact_steps_and_saturates() {
     assert_eq!(
         ReadPosition::ZERO.saturating_add(ReadPosition::MAX, Samples::new(2)),
         ReadPosition::MAX
-    );
-}
-
-#[test]
-fn sample_position_advances_by_a_frame_count_without_losing_the_fraction() {
-    // The named replacement for the forbidden `SamplePosition + Samples`.
-    // Exactness is the whole point: an interpolating reader sits between two
-    // integer indices, and advancing must not quietly seat it on one.
-    let entry = SamplePosition(1000.5);
-    assert_eq!(
-        entry.advanced_by(Samples::new(8192)),
-        SamplePosition(9192.5)
-    );
-    assert_eq!(entry.advanced_by(Samples::ZERO), entry);
-}
-
-#[test]
-fn sample_position_to_samples_names_its_rounding() {
-    // The distinction that makes these two methods rather than one: a
-    // preload window ending mid-frame must load THAT frame, so a window
-    // sized by `floor` under-loads and the reader interpolates against data
-    // it does not have.
-    let mid_frame = SamplePosition(9192.5);
-    assert_eq!(mid_frame.to_samples_floor(), Samples::new(9192));
-    assert_eq!(mid_frame.to_samples_ceil(), Samples::new(9193));
-
-    // Exact positions agree — the rounding only bites on the fraction.
-    let exact = SamplePosition(9192.0);
-    assert_eq!(exact.to_samples_floor(), exact.to_samples_ceil());
-
-    // Ordering holds for every input, which is the invariant a caller
-    // reasons with when it picks one.
-    for raw in [0.0, 0.25, 1.0, 1.75, 48_000.5, 1e9 + 0.5] {
-        let p = SamplePosition(raw);
-        assert!(p.to_samples_ceil() >= p.to_samples_floor(), "{raw}");
-    }
-}
-
-#[test]
-fn sample_position_to_samples_collapses_nonsense_to_zero() {
-    // Matches `Seconds::to_samples`'s convention rather than inventing a
-    // second one: a negative or non-finite position has no frames behind it.
-    assert_eq!(SamplePosition(-1.0).to_samples_floor(), Samples::ZERO);
-    assert_eq!(SamplePosition(-1.0).to_samples_ceil(), Samples::ZERO);
-    assert_eq!(SamplePosition(f64::NAN).to_samples_floor(), Samples::ZERO);
-    assert_eq!(SamplePosition(f64::NAN).to_samples_ceil(), Samples::ZERO);
-}
-
-#[test]
-fn sample_position_survives_a_long_file() {
-    // The reason `SamplePosition` is f64: f32 holds integers exactly only to
-    // 2^24, ~5.8 minutes at 48k. A loop point in an hour-long file must not
-    // snap, and neither must a preload window computed against one.
-    let hour_in = SamplePosition(48_000.0 * 3600.0);
-    assert_eq!(
-        hour_in.advanced_by(Samples::new(8192)).to_samples_floor(),
-        Samples::new(172_800_000 + 8192)
     );
 }
 

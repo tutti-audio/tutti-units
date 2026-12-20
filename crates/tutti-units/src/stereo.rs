@@ -1,4 +1,4 @@
-//! `Pan`, `Balance`, `StereoWidth`, `Spread` and `Mix`.
+//! `Pan`, `StereoWidth` and `Mix`.
 
 #[cfg(doc)]
 use crate::Amplitude;
@@ -10,8 +10,7 @@ use crate::{Azimuth, Bipolar};
 /// 0.0 (centre) to 1.0 (hard right).
 ///
 /// [`new`](Pan::new) returns `None` outside that range; [`clamped`](Pan::clamped) limits the
-/// value instead. To adjust the levels of a stereo signal that already has two channels, use
-/// [`Balance`].
+/// value instead.
 ///
 /// # Arithmetic
 ///
@@ -40,29 +39,6 @@ impl Pan {
     pub const RIGHT: Pan = Pan::MAX;
 }
 
-/// A control for the relative level of the left and right channels of a stereo signal, from -1.0
-/// (only the left channel) through 0.0 (both unchanged) to 1.0 (only the right channel).
-///
-/// It only turns the louder side's partner down and never turns the other side up, so the centre
-/// is exactly unity gain, where the equal-power law of a [`Pan`] gives -3 dB on each side.
-/// A `Balance` and a `Pan` are different types with no conversion between them: a balance only
-/// attenuates, and a pan places a source.
-///
-/// # Arithmetic
-///
-/// `Balance` can be compared, but it has no `+` or `*`, like [`Pan`].
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
-#[unit(Serde(feature = "serde"))]
-#[unit(range(min = -1.0, max = 1.0, neutral = 0.0), Atomic)]
-pub struct Balance(f64);
-impl Balance {
-    /// Only the left channel, -1.0.
-    pub const LEFT: Balance = Balance::MIN;
-    /// Only the right channel, 1.0.
-    pub const RIGHT: Balance = Balance::MAX;
-}
-
 /// The width of a stereo image, from 0.0 (mono) through 1.0 (unchanged) up to 12.0.
 ///
 /// A width scales the difference between the left and right channels (the side signal) relative
@@ -78,23 +54,6 @@ pub struct StereoWidth(f64);
 impl StereoWidth {
     /// The width 0.0, which collapses the image to mono.
     pub const MONO: StereoWidth = StereoWidth::MIN;
-}
-
-/// How widely a sound is spread over the speakers of a surround or speaker array, from 0.0 (a
-/// point source) to 1.0 (spread over the whole array).
-///
-/// It is not a [`Mix`]: it blends no pair of signals, although it has the same range.
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
-#[unit(Serde(feature = "serde"))]
-#[unit(range(min = 0.0, max = 1.0, neutral = 0.0), Atomic)]
-pub struct Spread(f64);
-
-impl Spread {
-    /// A point source, 0.0.
-    pub const POINT: Spread = Spread::MIN;
-    /// Spread over the whole array, 1.0.
-    pub const DIFFUSE: Spread = Spread::MAX;
 }
 
 /// The balance between an unprocessed signal and a processed one: 0.0 is all dry (the input) and
@@ -152,23 +111,6 @@ impl Mix {
 /// ```compile_fail,E0369
 /// use tutti_units::Pan;
 /// let _ = Pan::new(0.5).unwrap() + Pan::new(0.25).unwrap();
-/// ```
-///
-/// - `Balance * f64`, `Balance + Balance`: a position on a segment, as `Pan` is. There is no `From` between `Balance` and `Pan`: a balance only attenuates, a pan places a source.
-///
-/// ```compile_fail,E0369
-/// use tutti_units::Balance;
-/// let _ = Balance::new(0.5).unwrap() * 0.5;
-/// ```
-///
-/// ```compile_fail,E0369
-/// use tutti_units::Balance;
-/// let _ = Balance::new(0.5).unwrap() + Balance::new(0.25).unwrap();
-/// ```
-///
-/// ```compile_fail,E0277
-/// use tutti_units::{Balance, Pan};
-/// let _: Pan = Balance::new(0.5).unwrap().into();
 /// ```
 ///
 /// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).

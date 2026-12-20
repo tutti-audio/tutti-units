@@ -51,36 +51,6 @@ fn beat_splits_into_floor_and_fraction() {
 }
 
 #[test]
-fn cycles_in_reads_the_divisor_as_a_span_not_a_frequency() {
-    // The reciprocal that shipped twice: a *longer* span is a *slower*
-    // source. Under the Hz reading, 2.0 would be twice as fast and land on
-    // cycle 8 here.
-    assert_eq!(Beat(4.0).to_cycles(BeatsPerCycle::new(2.0).unwrap()), 2.0);
-    assert_eq!(Beat(4.0).to_cycles(BeatsPerCycle::new(0.5).unwrap()), 8.0);
-
-    // Un-wrapped: the integer part is the cycle index a stepped shape
-    // addresses itself by, the fraction is the phase.
-    let c = Beat(5.0).to_cycles(BeatsPerCycle::new(2.0).unwrap());
-    assert_eq!(c.floor(), 2.0);
-    assert_eq!(c.fract(), 0.5);
-}
-
-#[test]
-fn cycles_in_is_computed_in_f64() {
-    // Dividing `beat as f32` by an f32 span is exact for power-of-two spans
-    // and drifts on everything else.
-    let beat = Beat(1_000_000.0);
-    let span = BeatsPerCycle::new(3.0).unwrap();
-    let wide = beat.to_cycles(span);
-    let narrowed = ((beat.get() as f32) / (span.get() as f32)) as f64;
-    assert!(
-        (wide.fract() - narrowed.fract()).abs() > 0.01,
-        "the narrowing this method exists to avoid should be measurable here"
-    );
-    assert_eq!(wide, 1_000_000.0 / 3.0);
-}
-
-#[test]
 fn beat_duration_ratio_counts_how_many_fit() {
     // "how many samples fit in this beat span" — the dimensional analysis
     // a rate type would otherwise be invented for.

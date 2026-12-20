@@ -1,4 +1,4 @@
-//! `Semitones`, `Cents`, `CentsSpan` and `FrequencyRatio`.
+//! `Semitones`, `Cents` and `FrequencyRatio`.
 
 use crate::{Hz, Unit};
 
@@ -103,50 +103,6 @@ impl Cents {
     }
 }
 
-/// A distance between two pitches in cents, never negative: for example how far a detune effect
-/// spreads its voices from the centre pitch.
-///
-/// A distance has no direction, so unlike [`Cents`] it cannot be negative.
-/// [`new`](CentsSpan::new) returns `None` for NaN, an infinity or a negative value, and so does
-/// `TryFrom<f64>`; [`clamped`](CentsSpan::clamped) limits the value instead.
-///
-/// # Arithmetic
-///
-/// `CentsSpan` has no `+`, `-`, `*` or negation, because the result could be negative. Convert
-/// with [`to_cents`](CentsSpan::to_cents), do the arithmetic on [`Cents`], and call `new` on
-/// the result.
-///
-/// # Examples
-///
-/// ```
-/// use tutti_units::CentsSpan;
-///
-/// assert_eq!(CentsSpan::new(12.0).map(CentsSpan::get), Some(12.0));
-/// assert_eq!(CentsSpan::new(-1.0), None);
-/// assert_eq!(CentsSpan::clamped(-1.0), CentsSpan::NEUTRAL);
-/// ```
-#[repr(transparent)]
-#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
-#[unit(Serde(feature = "serde"))]
-#[unit(range(min = 0.0, max = f64::MAX, neutral = 0.0), Atomic)]
-pub struct CentsSpan(f64);
-
-impl CentsSpan {
-    /// Returns this distance as a [`Cents`] value (an upward interval).
-    #[inline]
-    #[must_use]
-    pub const fn to_cents(self) -> Cents {
-        Cents(self.0)
-    }
-
-    /// Returns this distance in semitones.
-    #[inline]
-    #[must_use]
-    pub fn to_semitones(self) -> Semitones {
-        self.to_cents().to_semitones()
-    }
-}
-
 /// The ratio between two frequencies, such as the frequency of a harmonic or an FM operator
 /// relative to a base frequency: 2.0 is an octave above.
 ///
@@ -210,42 +166,6 @@ impl core::ops::Mul<FrequencyRatio> for Hz {
         Hz::new(self.get() * rhs.0)
     }
 }
-
-/// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
-/// operator below is a `compile_fail` example, so adding the operator fails a test.
-///
-/// - `CentsSpan + CentsSpan`, `CentsSpan - CentsSpan`: a difference of two distances can be negative, which is outside the range. Add or subtract as offsets, `to_cents()` and arithmetic on `Cents`, then `CentsSpan::new` the result.
-///
-/// ```compile_fail,E0369
-/// use tutti_units::CentsSpan;
-/// let _ = CentsSpan::new(10.0).unwrap() + CentsSpan::new(5.0).unwrap();
-/// ```
-///
-/// ```compile_fail,E0369
-/// use tutti_units::CentsSpan;
-/// let _ = CentsSpan::new(10.0).unwrap() - CentsSpan::new(5.0).unwrap();
-/// ```
-///
-/// - `CentsSpan * f64`, `-CentsSpan`: a negative factor leaves the range. Scale the raw number and call `new` (or `clamped`, where saturating is meant).
-///
-/// ```compile_fail,E0369
-/// use tutti_units::CentsSpan;
-/// let _ = CentsSpan::new(10.0).unwrap() * 2.0;
-/// ```
-///
-/// ```compile_fail,E0600
-/// use tutti_units::CentsSpan;
-/// let _ = -CentsSpan::new(10.0).unwrap();
-/// ```
-///
-/// - `From<raw> for Unit`: a bare float must not become a unit unnamed at the call site. A range-checked type has `From<CentsSpan> for f64` beside `TryFrom<f64>`.
-///
-/// ```compile_fail,E0277
-/// use tutti_units::CentsSpan;
-/// let _: CentsSpan = 1.0_f64.into();
-/// ```
-#[cfg(doctest)]
-struct OmittedPitchOperators;
 
 #[cfg(test)]
 mod tests;

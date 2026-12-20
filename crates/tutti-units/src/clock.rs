@@ -1,10 +1,10 @@
-//! [`Frame`], [`Moment`], [`At`] and [`Samples`].
+//! [`Frame`] and [`Samples`].
 
 use core::ops::{Add, AddAssign};
 
 #[cfg(doc)]
 use crate::Seconds;
-use crate::{Beat, Unit};
+use crate::Unit;
 
 /// A position in an audio stream, counted in frames from its start.
 ///
@@ -178,103 +178,11 @@ impl AddAssign<Samples> for Frame {
     }
 }
 
-/// A [`Frame`] together with the sample rate it was counted at.
-///
-/// If the sample rate of a stream changes, a bare `Frame` no longer names the same point in
-/// time. A `Moment` can be converted to the new rate with [`Frame::rescaled`].
-///
-/// # Examples
-///
-/// ```
-/// use tutti_units::{Frame, Moment, SampleRate, Samples};
-/// let m = Moment::new(Frame::new(48_000), SampleRate::HZ_48000);
-/// let later = m.saturating_add(Samples::new(480));
-/// assert_eq!((later.frame(), later.rate()), (Frame::new(48_480), SampleRate::HZ_48000));
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct Moment {
-    frame: Frame,
-    rate: crate::SampleRate,
-}
-
-impl Moment {
-    /// Creates a `Moment` from `frame`, counted at `rate`.
-    #[inline]
-    #[must_use]
-    pub const fn new(frame: Frame, rate: crate::SampleRate) -> Self {
-        Self { frame, rate }
-    }
-
-    /// Returns the frame, counted at [`rate`](Self::rate).
-    #[inline]
-    #[must_use]
-    pub const fn frame(self) -> Frame {
-        self.frame
-    }
-
-    /// Returns the sample rate the frame was counted at.
-    #[inline]
-    #[must_use]
-    pub const fn rate(self) -> crate::SampleRate {
-        self.rate
-    }
-
-    /// Returns the `Moment` that is `frames` frames later, at the same rate.
-    #[inline]
-    #[must_use]
-    pub fn saturating_add(self, frames: Samples) -> Self {
-        Self {
-            frame: self.frame + frames,
-            rate: self.rate,
-        }
-    }
-}
-
-/// The time at which a command, such as a scheduled note or a parameter ramp, takes effect during
-/// playback: at a given frame, at a given beat, or at the start of the next block of audio.
-///
-/// A time that is already in the past is not dropped: the command runs at the start of the
-/// next block.
-///
-/// `At` is not serialized, because it is the argument of a command in flight and a stored one
-/// would name a moment of a run that is over. A document holds the [`Frame`] or [`Beat`]
-/// inside.
-///
-/// # Examples
-///
-/// ```
-/// use tutti_units::{At, Beat, Frame};
-///
-/// assert_eq!(At::from(Frame::new(480)), At::Frame(Frame::new(480)));
-/// assert_ne!(At::Beat(Beat::new(4.0)), At::NextBlock);
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum At {
-    /// An absolute [`Frame`].
-    ///
-    /// Frames are counted at the stream's current sample rate, so a `Frame` read before a rate
-    /// change must be converted with [`Frame::rescaled`] first.
-    Frame(Frame),
-    /// A position in beats. It is converted to a frame using the tempo in effect when it is
-    /// reached, so a tempo change earlier in the timeline moves it.
-    Beat(Beat),
-    /// The first frame of the next block of audio to be processed.
-    NextBlock,
-}
-
-impl From<Frame> for At {
-    /// Converts a `Frame` to `At::Frame(frame)`.
-    fn from(frame: Frame) -> Self {
-        Self::Frame(frame)
-    }
-}
-
 /// A number of audio frames, such as a latency, a delay length or a block size.
 ///
 /// One frame holds one value for every channel, so `Samples` is not a count of interleaved
 /// values. It is a count, not a position: for a position in a stream see [`Frame`], and for a
-/// position in a buffer that may be fractional see [`SamplePosition`](crate::SamplePosition).
+/// position in a buffer that may be fractional see [`ReadPosition`](crate::ReadPosition).
 /// `Samples` does not implement [`Unit`]: it is an integer, so it is not
 /// automated like a float quantity.
 ///

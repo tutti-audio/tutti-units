@@ -1,14 +1,5 @@
 use super::*;
 
-/// **A frame or a beat is the time it names**: `Frame::new(n)` is `At::Frame`
-/// and `Beat::new(b)` is `At::Beat`. (`At` has no `Moment` variant: a moment
-/// carries its own rate and is a `Stamp::Moment`.)
-#[test]
-fn a_frame_or_a_beat_is_an_at() {
-    assert_eq!(At::from(Frame::new(48_000)), At::Frame(Frame::new(48_000)));
-    assert_eq!(At::from(Beat::new(2.5)), At::Beat(Beat::new(2.5)));
-}
-
 /// **A frame is its count over the rate**: 24 000 frames at 48 kHz is half a second.
 #[test]
 fn a_frame_is_the_time_its_count_names() {

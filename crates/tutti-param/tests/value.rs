@@ -4,9 +4,9 @@ use std::any::TypeId;
 
 use tutti_param::{ByUnit, DeclaredUnit, ParamValue, Stepped};
 use tutti_units::{
-    Amplitude, Azimuth, Balance, Bipolar, BitDepth, Cents, CentsSpan, CompressionRatio, Db, Drive,
-    Elevation, Feedback, Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, Normalized, Pan, Q,
-    Resonance, SampleSpan, Seconds, Semitones, Spread, StereoWidth,
+    Amplitude, Azimuth, Bipolar, BitDepth, Cents, CompressionRatio, Db, Drive, Elevation, Feedback,
+    Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, Normalized, Pan, Q, Resonance, SampleSpan,
+    Seconds, Semitones, StereoWidth,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
@@ -49,11 +49,9 @@ fn every_listed_unit_refuses_non_finite_writes_and_round_trips_what_it_accepts()
     }
     each::<Amplitude>(&probes);
     each::<Azimuth>(&probes);
-    each::<Balance>(&probes);
     each::<Bipolar>(&probes);
     each::<BitDepth>(&probes);
     each::<Cents>(&probes);
-    each::<CentsSpan>(&probes);
     each::<CompressionRatio>(&probes);
     each::<Db>(&probes);
     each::<Drive>(&probes);
@@ -72,7 +70,6 @@ fn every_listed_unit_refuses_non_finite_writes_and_round_trips_what_it_accepts()
     each::<SampleSpan>(&probes);
     each::<Seconds>(&probes);
     each::<Semitones>(&probes);
-    each::<Spread>(&probes);
     each::<StereoWidth>(&probes);
 }
 
@@ -189,7 +186,7 @@ fn a_crates_own_unit_is_one_impl_away() {
 fn a_declared_unit_answers_for_its_unit() {
     const PAN: DeclaredUnit = DeclaredUnit::of::<Pan>();
     assert_eq!(PAN, DeclaredUnit::of::<Pan>());
-    assert_ne!(PAN, DeclaredUnit::of::<Balance>());
+    assert_ne!(PAN, DeclaredUnit::of::<Mix>());
     assert!(PAN.accepts(-1.0) && !PAN.accepts(-1.5) && !PAN.accepts(f64::NAN));
     let value = PAN.value(0.5);
     assert_eq!((*value).type_id(), TypeId::of::<Pan>());

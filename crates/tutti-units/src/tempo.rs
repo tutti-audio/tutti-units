@@ -1,6 +1,6 @@
-//! `Beat`, `BeatDuration`, `Bpm`, `FramesPerBeat`, `BeatsPerCycle`, `PlaybackRate`, `StretchFactor` and `LoopRange`.
+//! `Beat`, `BeatDuration`, `Bpm`, `FramesPerBeat`, `PlaybackRate`, `StretchFactor` and `LoopRange`.
 
-use crate::{At, OutOfRange, SampleRate, Seconds, Unit};
+use crate::{SampleRate, Seconds, Unit};
 
 /// A position in music, counted in beats from the start of a piece: beat 0.0 is the start and
 /// beat 4.0 is where the fifth beat starts.
@@ -62,23 +62,6 @@ impl Beat {
     pub fn fract(self) -> BeatDuration {
         let f = self.0 - libm::floor(self.0);
         BeatDuration(if f >= 1.0 { 1.0_f64.next_down() } else { f })
-    }
-
-    /// Returns `self / span`: the number of cycles of length `span` that fit in this position.
-    ///
-    /// A cycle is `span` beats long, so a larger `span` gives a slower clock. The result is not
-    /// wrapped; its fractional part is the position within the current cycle.
-    #[inline]
-    #[must_use]
-    pub fn to_cycles(self, span: BeatsPerCycle) -> f64 {
-        self.0 / span.0
-    }
-}
-
-impl From<Beat> for At {
-    /// Converts a `Beat` to `At::Beat(beat)`.
-    fn from(beat: Beat) -> Self {
-        Self::Beat(beat)
     }
 }
 
@@ -325,41 +308,6 @@ impl FramesPerBeat {
     }
 }
 
-/// The length of one cycle of a tempo-synced effect (such as an LFO), in beats.
-///
-/// It is finite and greater than zero: [`new`](BeatsPerCycle::new) returns `None` otherwise. A
-/// larger length gives a slower cycle. It is not an [`Hz`](crate::Hz): the two are inverse, so
-/// doubling the length halves the rate. [`Beat::to_cycles`] converts a position to cycles.
-#[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
-#[unit(Serde(feature = "serde"))]
-#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
-pub struct BeatsPerCycle(f64);
-
-impl BeatsPerCycle {
-    /// Returns the length as a [`BeatDuration`].
-    #[inline]
-    #[must_use]
-    pub const fn span(self) -> BeatDuration {
-        BeatDuration(self.0)
-    }
-}
-
-/// Converts a duration to a cycle length.
-///
-/// # Errors
-///
-/// Returns an [`OutOfRange`] holding the duration's number if it is not finite and greater than
-/// zero.
-impl TryFrom<BeatDuration> for BeatsPerCycle {
-    type Error = OutOfRange<BeatsPerCycle>;
-
-    #[inline]
-    fn try_from(span: BeatDuration) -> Result<Self, OutOfRange<BeatsPerCycle>> {
-        Self::try_from(span.0)
-    }
-}
-
 /// How fast a recording plays compared with its original speed: 1.0 is normal speed and 2.0 is
 /// twice as fast.
 ///
@@ -506,12 +454,6 @@ impl StretchFactor {
 /// let _ = FramesPerBeat::new(24_000.0).unwrap() + FramesPerBeat::new(12_000.0).unwrap();
 /// ```
 ///
-/// - A beat-synced rate is a `BeatsPerCycle` (beats per cycle), never an `Hz`: the two are inverse, since doubling the span halves the rate, so the substitution would be a silent reciprocal. `Beat::to_cycles` is the only interpreter.
-///
-/// ```compile_fail,E0277
-/// use tutti_units::{BeatsPerCycle, Hz};
-/// let _: Hz = BeatsPerCycle::new(4.0).unwrap().into();
-/// ```
 #[cfg(doctest)]
 struct OmittedTempoOperators;
 

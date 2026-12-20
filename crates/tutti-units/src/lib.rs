@@ -39,8 +39,8 @@
 //!
 //! The types that audio code uses for measurements: frequencies ([`Hz`], [`SampleRate`]),
 //! levels ([`Db`], [`Amplitude`]), time ([`Seconds`], [`Beat`], [`Bpm`]), counts of frames
-//! ([`Samples`], [`Frame`], with [`At`] for a time to act at), the delay ([`Latency`]) and
-//! decay ([`Tail`]) of an audio effect, counts of events ([`Blocks`], [`Losses`], ...), and
+//! ([`Samples`], [`Frame`]), the delay ([`Latency`]) and
+//! decay ([`Tail`]) of an audio effect, counts of lost events ([`Losses`]), and
 //! [`ParamId`], the number a plugin gives a parameter.
 //!
 //! This crate holds value types: quantities, their ranges and checks, the conversions between
@@ -101,7 +101,7 @@
 //! Off by default (`default = []`).
 //!
 //! - `serde`: implements `Serialize` and `Deserialize` for the types in this crate, except
-//!   [`At`], [`Losses`], [`RunningPhase`] and [`PhaseStep`], whose docs say why. A type that
+//!   [`Losses`], [`RunningPhase`] and [`PhaseStep`], whose docs say why. A type that
 //!   holds a range refuses a value outside it when deserializing; a float type refuses NaN but
 //!   accepts infinity.
 #![forbid(unsafe_code)]
@@ -132,10 +132,10 @@ mod tempo;
 mod time;
 mod units;
 
-pub use clock::{At, Frame, Moment, Samples};
+pub use clock::{Frame, Samples};
 pub use control::{Bipolar, LineRange, Normalized, ParamId, Velocity};
 pub use convert::{RoundFrom, RoundInto, TryRoundFrom, TryRoundInto};
-pub use counts::{Blocks, Calls, Chunks, ClippedSamples, Losses, Messages, Recoveries, Resyncs};
+pub use counts::Losses;
 pub use effects::{
     AllPassCoefficient, BitDepth, CompressionRatio, Drive, Feedback, HoldFactor, ModulationIndex,
     PerTripDecay, Q, Resonance,
@@ -144,14 +144,14 @@ pub use frequency::{Hz, NonNegativeHz, PositiveHz, SampleRate};
 pub use latency::{Latency, Tail};
 pub use level::{Amplitude, Ballistics, Db, FiniteDb, Gain, TryFromBallisticsError};
 pub use phase::{Phase, PhaseIncrement, PhaseStep, Radians, RunningPhase};
-pub use pitch::{Cents, CentsSpan, FrequencyRatio, Semitones};
-pub use position::{ReadPosition, SamplePosition, SampleSpan};
+pub use pitch::{Cents, FrequencyRatio, Semitones};
+pub use position::{ReadPosition, SampleSpan};
 pub use range::{OutOfRange, RangeChecked};
 pub use real::Real;
 pub use space::{ArcDegrees, Azimuth, Direction, Elevation, Metres, Speed};
-pub use stereo::{Balance, Mix, Pan, Spread, StereoWidth};
+pub use stereo::{Mix, Pan, StereoWidth};
 pub use tempo::{
-    Beat, BeatDuration, BeatsPerCycle, Bpm, FramesPerBeat, LoopRange, PlaybackRate, StretchFactor,
+    Beat, BeatDuration, Bpm, FramesPerBeat, LoopRange, PlaybackRate, StretchFactor,
     TryFromLoopRangeError,
 };
 pub use time::{Seconds, TimecodeFrames};

@@ -1,9 +1,9 @@
 //! The units a param can be in: each is a [`ParamValue`] by its [`ByUnit`] encoding.
 
 use tutti_units::{
-    Amplitude, Azimuth, Balance, Bipolar, BitDepth, Cents, CentsSpan, CompressionRatio, Db, Drive,
-    Elevation, Feedback, Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, Normalized, Pan, Q,
-    Resonance, SampleSpan, Seconds, Semitones, Spread, StereoWidth,
+    Amplitude, Azimuth, Bipolar, BitDepth, Cents, CompressionRatio, Db, Drive, Elevation, Feedback,
+    Gain, HoldFactor, Hz, Metres, Mix, ModulationIndex, Normalized, Pan, Q, Resonance, SampleSpan,
+    Seconds, Semitones, StereoWidth,
 };
 
 use super::{ByUnit, ParamValue};
@@ -14,9 +14,6 @@ impl ParamValue for Amplitude {
 impl ParamValue for Azimuth {
     type Encoding = ByUnit;
 }
-impl ParamValue for Balance {
-    type Encoding = ByUnit;
-}
 impl ParamValue for Bipolar {
     type Encoding = ByUnit;
 }
@@ -24,9 +21,6 @@ impl ParamValue for BitDepth {
     type Encoding = ByUnit;
 }
 impl ParamValue for Cents {
-    type Encoding = ByUnit;
-}
-impl ParamValue for CentsSpan {
     type Encoding = ByUnit;
 }
 impl ParamValue for CompressionRatio {
@@ -81,9 +75,6 @@ impl ParamValue for Seconds {
     type Encoding = ByUnit;
 }
 impl ParamValue for Semitones {
-    type Encoding = ByUnit;
-}
-impl ParamValue for Spread {
     type Encoding = ByUnit;
 }
 impl ParamValue for StereoWidth {
