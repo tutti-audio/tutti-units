@@ -1,6 +1,6 @@
 use core::marker::PhantomData;
 
-use tutti_units::ParamId;
+use crate::ParamId;
 
 /// A name for one parameter of the type `D`, with the parameter's unit `U` in the type, so that
 /// setting a `Hz` parameter to a `Db` value does not compile.
@@ -13,7 +13,8 @@ use tutti_units::ParamId;
 ///
 /// ```
 /// use tutti_param::ParamKey;
-/// use tutti_units::{Db, ParamId};
+/// use tutti_param::ParamId;
+/// use tutti_units::Db;
 ///
 /// struct Equalizer;
 ///

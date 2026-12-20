@@ -6,9 +6,9 @@ use tutti_units::{
     AllPassCoefficient, Amplitude, ArcDegrees, Azimuth, Ballistics, Beat, BeatDuration, Bipolar,
     BitDepth, Bpm, Cents, CompressionRatio, Db, Direction, Drive, Elevation, Feedback, Frame,
     FramesPerBeat, FrequencyRatio, Gain, HoldFactor, Hz, Latency, LineRange, LoopRange, Losses,
-    Metres, Mix, ModulationIndex, Normalized, OutOfRange, Pan, ParamId, PerTripDecay, Phase,
-    PhaseIncrement, PhaseStep, PlaybackRate, Q, Radians, ReadPosition, Resonance, RunningPhase,
-    SampleRate, SampleSpan, Samples, Seconds, Semitones, Speed, StereoWidth, StretchFactor, Tail,
+    Metres, Mix, ModulationIndex, Normalized, OutOfRange, Pan, PerTripDecay, Phase, PhaseIncrement,
+    PhaseStep, PlaybackRate, Q, Radians, ReadPosition, Resonance, RunningPhase, SampleRate,
+    SampleSpan, Samples, Seconds, Semitones, Speed, StereoWidth, StretchFactor, Tail,
     TimecodeFrames, TryFromBallisticsError, TryFromLoopRangeError, Velocity,
 };
 
@@ -61,7 +61,6 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<OutOfRange<Normalized>>();
     assert_send_sync::<Pan>();
     assert_send_sync::<OutOfRange<Pan>>();
-    assert_send_sync::<ParamId>();
     assert_send_sync::<Phase>();
     assert_send_sync::<PhaseIncrement>();
     assert_send_sync::<PhaseStep>();

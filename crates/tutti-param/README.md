@@ -48,7 +48,7 @@ struct Svf;
 impl Svf {
     const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff");
 }
-assert_eq!(Svf::CUTOFF.id(), tutti_units::ParamId::from_name("cutoff"));
+assert_eq!(Svf::CUTOFF.id(), tutti_param::ParamId::from_name("cutoff"));
 assert_eq!(Hz::checked_from_cell(f64::NAN), None);
 assert_eq!(Slope::checked_from_cell(1.0), Some(Slope::Steep));
 ```

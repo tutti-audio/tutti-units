@@ -3,8 +3,8 @@
 use std::any::Any;
 use std::collections::HashSet;
 
-use tutti_param::ParamKey;
-use tutti_units::{Db, Hz, ParamId};
+use tutti_param::{ParamId, ParamKey};
+use tutti_units::{Db, Hz};
 
 /// A key is `Copy`, `Eq`, `Hash` and `Debug` whatever its type and unit are: no bound reaches
 /// `D` or `U`, and `D` may be unsized.

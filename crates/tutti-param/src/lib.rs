@@ -73,6 +73,7 @@
 
 extern crate alloc;
 
+mod id;
 mod key;
 mod param;
 mod stepped;
@@ -81,6 +82,7 @@ mod value;
 // `ParamCell`'s conversions name `atomic_float`'s type, so the dependency is part of this
 // crate's API.
 pub use atomic_float;
+pub use id::ParamId;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
 pub use stepped::Stepped;

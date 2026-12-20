@@ -730,6 +730,10 @@ name = "tutti-param"
 version = "0.1.0"
 dependencies = [
  "atomic_float",
+ "libm",
+ "serde",
+ "serde_json",
+ "thiserror",
  "tutti-units",
  "tutti-units-derive",
 ]

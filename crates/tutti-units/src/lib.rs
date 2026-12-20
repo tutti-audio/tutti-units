@@ -40,8 +40,7 @@
 //! The types that audio code uses for measurements: frequencies ([`Hz`], [`SampleRate`]),
 //! levels ([`Db`], [`Amplitude`]), time ([`Seconds`], [`Beat`], [`Bpm`]), counts of frames
 //! ([`Samples`], [`Frame`]), the delay ([`Latency`]) and
-//! decay ([`Tail`]) of an audio effect, counts of lost events ([`Losses`]), and
-//! [`ParamId`], the number a plugin gives a parameter.
+//! decay ([`Tail`]) of an audio effect, and counts of lost events ([`Losses`]).
 //!
 //! This crate holds value types: quantities, their ranges and checks, the conversions between
 //! them, the plain maths of a quantity ([`Phase::sin`], [`Azimuth::shortest_arc_to`]) and
@@ -136,7 +135,7 @@ mod time;
 mod units;
 
 pub use clock::{Frame, Samples};
-pub use control::{Bipolar, LineRange, Normalized, ParamId, Velocity};
+pub use control::{Bipolar, LineRange, Normalized, Velocity};
 pub use convert::{RoundFrom, RoundInto, TryRoundFrom, TryRoundInto};
 pub use counts::Losses;
 pub use effects::{
