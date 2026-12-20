@@ -76,6 +76,7 @@ extern crate alloc;
 mod id;
 mod key;
 mod param;
+mod range;
 mod stepped;
 mod value;
 
@@ -85,6 +86,7 @@ pub use atomic_float;
 pub use id::ParamId;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
+pub use range::{OutOfRange, ParamRange, ParamRanged, RangeError};
 pub use stepped::Stepped;
 pub use tutti_units;
 pub use tutti_units_derive::Stepped;

@@ -747,6 +747,11 @@ fn interval(
             }
         }
 
+        impl #units::Interval for #ty {
+            const START: f64 = #low;
+            const END: f64 = #max_value;
+        }
+
         /// `from_raw` is [`clamped`](Self::clamped), and `from_raw_checked` is
         /// [`new`](Self::new).
         impl #units::Unit for #ty {

@@ -143,7 +143,7 @@ impl<S: Stepped> ParamValue for S {
 /// A description of the unit of a parameter, without the unit as a type parameter: whether an
 /// `f64` is a valid value ([`accepts`](Self::accepts)), what value it is
 /// ([`value`](Self::value)) and whether the unit is circular
-/// ([`is_circular`](Self::is_circular)). Build one with [`DeclaredUnit::of`].
+/// ([`is_circular`](Self::is_circular)). Build one with [`DeclaredUnit::new`].
 ///
 /// # Examples
 ///
@@ -151,25 +151,25 @@ impl<S: Stepped> ParamValue for S {
 /// use tutti_param::DeclaredUnit;
 /// use tutti_units::{Azimuth, Hz, Pan};
 ///
-/// const PAN: DeclaredUnit = DeclaredUnit::of::<Pan>();
+/// const PAN: DeclaredUnit = DeclaredUnit::new::<Pan>();
 /// assert!(PAN.accepts(0.5) && !PAN.accepts(1.5));
 /// assert_eq!(PAN.value(0.5).downcast_ref::<Pan>(), Pan::new(0.5).as_ref());
-/// assert_ne!(PAN, DeclaredUnit::of::<Hz>());
-/// assert!(DeclaredUnit::of::<Azimuth>().is_circular());
+/// assert_ne!(PAN, DeclaredUnit::new::<Hz>());
+/// assert!(DeclaredUnit::new::<Azimuth>().is_circular());
 /// ```
 #[derive(Clone, Copy)]
 pub struct DeclaredUnit {
     value: fn(f64) -> Arc<dyn Any + Send + Sync>,
     accepts: fn(f64) -> bool,
     circular: bool,
-    /// The unit's type, as a function so `of` stays `const`.
+    /// The unit's type, as a function so `new` stays `const`.
     type_id: fn() -> TypeId,
 }
 
 impl DeclaredUnit {
     /// Describes the unit `U`.
     #[must_use]
-    pub const fn of<U: ParamValue>() -> Self {
+    pub const fn new<U: ParamValue>() -> Self {
         Self {
             value: |cell| Arc::new(U::from_cell(cell)),
             accepts: |cell| U::checked_from_cell(cell).is_some(),

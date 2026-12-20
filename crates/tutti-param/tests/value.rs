@@ -148,7 +148,7 @@ fn a_stepped_value_is_its_step_index() {
 #[test]
 fn only_azimuth_is_circular() {
     fn circular<U: ParamValue>() -> (bool, bool) {
-        (U::CIRCULAR, DeclaredUnit::of::<U>().is_circular())
+        (U::CIRCULAR, DeclaredUnit::new::<U>().is_circular())
     }
     assert_eq!(circular::<Azimuth>(), (true, true));
     for plain in [
@@ -184,14 +184,14 @@ fn a_crates_own_unit_is_one_impl_away() {
 /// is the unit's write judgement and `value` is the unit's value behind a pointer.
 #[test]
 fn a_declared_unit_answers_for_its_unit() {
-    const PAN: DeclaredUnit = DeclaredUnit::of::<Pan>();
-    assert_eq!(PAN, DeclaredUnit::of::<Pan>());
-    assert_ne!(PAN, DeclaredUnit::of::<Mix>());
+    const PAN: DeclaredUnit = DeclaredUnit::new::<Pan>();
+    assert_eq!(PAN, DeclaredUnit::new::<Pan>());
+    assert_ne!(PAN, DeclaredUnit::new::<Mix>());
     assert!(PAN.accepts(-1.0) && !PAN.accepts(-1.5) && !PAN.accepts(f64::NAN));
     let value = PAN.value(0.5);
     assert_eq!((*value).type_id(), TypeId::of::<Pan>());
     assert_eq!(value.downcast_ref::<Pan>(), Pan::new(0.5).as_ref());
-    let wave = DeclaredUnit::of::<Wave>();
+    let wave = DeclaredUnit::new::<Wave>();
     assert!(wave.accepts(2.0) && !wave.accepts(3.0));
     assert_eq!(wave.value(1.0).downcast_ref::<Wave>(), Some(&Wave::Saw));
 }
