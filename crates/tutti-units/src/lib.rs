@@ -103,7 +103,7 @@
 //! Off by default (`default = []`).
 //!
 //! - `serde`: implements `Serialize` and `Deserialize` for the types in this crate, except
-//!   [`Losses`], [`RunningPhase`] and [`PhaseStep`], whose docs say why. A type that
+//!   [`RunningPhase`] and [`PhaseStep`], whose docs say why. A type that
 //!   holds a range refuses a value outside it when deserializing; a float type refuses NaN and
 //!   infinity.
 #![forbid(unsafe_code)]

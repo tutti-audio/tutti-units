@@ -47,3 +47,19 @@ fn addition_is_field_wise_and_dropped_excludes_late() {
         }
     );
 }
+
+/// A `Losses` crosses as its four counts and reads back equal.
+#[cfg(feature = "serde")]
+#[test]
+fn losses_round_trip_as_four_counts() {
+    let losses = Losses::lost(1) + Losses::evicted(2) + Losses::refused(3) + Losses::late(u64::MAX);
+    let json = serde_json::to_string(&losses).unwrap();
+    assert_eq!(
+        json,
+        r#"{"lost":1,"evicted":2,"refused":3,"late":18446744073709551615}"#
+    );
+    assert_eq!(serde_json::from_str::<Losses>(&json).unwrap(), losses);
+    assert!(
+        serde_json::from_str::<Losses>(r#"{"lost":-1,"evicted":0,"refused":0,"late":0}"#).is_err()
+    );
+}
