@@ -6,54 +6,15 @@ use crate::{Law, Piece};
 /// A point on a [`Trajectory`]: a value at a beat, and the [`Law`] used to move to the next
 /// breakpoint.
 ///
-/// The beat is always a finite number. A breakpoint starts as [`Law::Linear`]; change that with
+/// The beat is always a finite number, also when read with serde: `Beat` itself refuses a NaN
+/// or an infinity. A breakpoint starts as [`Law::Linear`]; change that with
 /// [`with_law`](Self::with_law).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(
-    feature = "serde",
-    serde(
-        try_from = "BreakpointParts<U>",
-        bound(deserialize = "U: Unit + serde::Deserialize<'de>")
-    )
-)]
 pub struct Breakpoint<U: Unit> {
     time: Beat,
     value: U,
     law: Law,
-}
-
-// A breakpoint as it is written; its time is checked to be finite when it is read back.
-#[cfg(feature = "serde")]
-#[derive(serde::Deserialize)]
-#[serde(bound(deserialize = "U: Unit + serde::Deserialize<'de>"))]
-struct BreakpointParts<U: Unit> {
-    time: Beat,
-    value: U,
-    law: Law,
-}
-
-// The error when a breakpoint that is read has a time that is not finite.
-#[cfg(feature = "serde")]
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct NonFiniteTime(f64);
-
-#[cfg(feature = "serde")]
-impl core::fmt::Display for NonFiniteTime {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "a breakpoint's time must be finite, got {}", self.0)
-    }
-}
-
-#[cfg(feature = "serde")]
-impl<U: Unit> TryFrom<BreakpointParts<U>> for Breakpoint<U> {
-    type Error = NonFiniteTime;
-
-    fn try_from(parts: BreakpointParts<U>) -> Result<Self, NonFiniteTime> {
-        Breakpoint::new(parts.time, parts.value)
-            .map(|breakpoint| breakpoint.with_law(parts.law))
-            .ok_or(NonFiniteTime(parts.time.get()))
-    }
 }
 
 impl<U: Unit> Breakpoint<U> {

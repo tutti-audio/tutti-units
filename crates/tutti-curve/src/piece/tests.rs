@@ -54,3 +54,21 @@ fn an_azimuth_piece_across_the_seam_passes_through_180_never_0() {
 fn a_line_piece_ignores_the_circular_rule() {
     assert_eq!(Piece::new(170.0, -170.0).value(at(0.5)), 0.0);
 }
+
+/// A piece crosses as its ends and law; an end that is NaN or infinite does not read back.
+#[cfg(feature = "serde")]
+#[test]
+fn a_piece_round_trips_and_refuses_a_non_finite_end() {
+    let piece = Piece::new(-3.0, 9.5).with_law(Law::PowerIn(Exponent::new(2.0).unwrap()));
+    let json = serde_json::to_string(&piece).unwrap();
+    assert_eq!(serde_json::from_str::<Piece>(&json).unwrap(), piece);
+    // serde_json writes a NaN or an infinity as `null`, which no `f64` reads; a hand-written
+    // `1e999` overflows to infinity.
+    for bad in [
+        r#"{"from":1e999,"to":1.0,"law":"Linear"}"#,
+        r#"{"from":1.0,"to":-1e999,"law":"Linear"}"#,
+    ] {
+        assert!(serde_json::from_str::<Piece>(bad).is_err(), "{bad}");
+    }
+    assert!(serde_json::from_str::<Piece>(r#"{"from":1.0,"to":2.0,"law":"Linear"}"#).is_ok());
+}

@@ -19,12 +19,14 @@ default = []
 # `Serialize`/`Deserialize` on `Law`, `Exponent`, `Curvature`, `Piece`,
 # `Breakpoint` and `Trajectory` (read back through `Trajectory::add_breakpoint`, so the
 # points are in order), with the unit newtypes they are built from.
-serde = ["dep:serde", "tutti-units/serde"]
+serde = ["dep:serde", "dep:thiserror", "tutti-units/serde"]
 
 [dependencies]
 # The unit newtypes (`Beat`, `Normalized`, `Samples`) the curves are written in.
 tutti-units = { version = "0.1.0", path = "../tutti-units" }
 serde = { version = "1.0.200", optional = true, default-features = false, features = ["derive", "alloc"] }
+# The `Error` derive of `NonFinitePiece`, the refusal of a piece read with serde.
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
 tutti-test-support = { path = "../../testing/tutti-test-support" }

@@ -56,6 +56,8 @@ pub use tutti_units;
 
 pub use law::Law;
 pub use parameter::{Curvature, Exponent};
+#[cfg(feature = "serde")]
+pub use piece::NonFinitePiece;
 pub use piece::Piece;
 pub use trajectory::{Breakpoint, Trajectory};
 

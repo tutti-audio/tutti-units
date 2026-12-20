@@ -709,6 +709,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror",
  "tutti-test-support",
  "tutti-units",
 ]
