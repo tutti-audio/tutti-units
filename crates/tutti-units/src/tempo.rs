@@ -68,8 +68,8 @@ impl Beat {
 ///
 /// `Bpm` can be compared. It has no `-`, because the difference of two tempos is not a tempo
 /// (use [`abs_diff`](Bpm::abs_diff) to measure how far a tempo moved), and
-/// no `*` or negation, because the result could be zero, negative or not finite. It is not a
-/// [`Unit`] and has no `From<f64>`: scale the number with `get` and call `new`, which returns
+/// no `*` or negation, because the result could be zero, negative or not finite. It has no
+/// `From<f64>`: scale the number with `get` and call `new`, which returns
 /// `None` if the result is not a tempo.
 ///
 /// # Examples
@@ -82,37 +82,12 @@ impl Beat {
 /// assert_eq!(Bpm::new(f64::NAN), None);
 /// ```
 #[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(what = "finite and at least the smallest normal f64", valid = |raw| raw >= f64::MIN_POSITIVE && raw < f64::INFINITY), Atomic)]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX, neutral = 120.0), Atomic)]
 pub struct Bpm(f64);
 
 impl Bpm {
-    /// Returns the smaller of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn min(self, other: Bpm) -> Bpm {
-        Bpm(self.0.min(other.0))
-    }
-
-    /// Returns the larger of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn max(self, other: Bpm) -> Bpm {
-        Bpm(self.0.max(other.0))
-    }
-
-    /// Returns `self` limited to `min..=max`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `min > max`, like `f64::clamp`.
-    #[inline]
-    #[must_use]
-    pub fn clamp(self, min: Bpm, max: Bpm) -> Bpm {
-        Bpm(self.0.clamp(min.0, max.0))
-    }
-
     /// Returns the tempo at which one beat lasts `period`, or `None` if `period` is zero,
     /// negative or not finite, or so short that the tempo is too large to represent.
     ///
@@ -184,22 +159,6 @@ impl Bpm {
     #[must_use]
     pub fn abs_diff(self, other: Bpm) -> f64 {
         (self.0 - other.0).abs()
-    }
-}
-
-/// Returns 120 beats per minute.
-impl Default for Bpm {
-    #[inline]
-    fn default() -> Bpm {
-        Bpm::new(120.0).unwrap()
-    }
-}
-
-/// Formats the number of beats per minute.
-impl core::fmt::Display for Bpm {
-    #[inline]
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt(&self.0, f)
     }
 }
 
@@ -278,9 +237,9 @@ impl BeatDuration {
 /// assert_eq!(FramesPerBeat::new(f64::INFINITY), None);
 /// ```
 #[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct FramesPerBeat(f64);
 
 impl FramesPerBeat {

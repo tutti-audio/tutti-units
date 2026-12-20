@@ -108,8 +108,8 @@ impl Cents {
 ///
 /// It is finite and greater than zero; [`new`](FrequencyRatio::new) returns `None` otherwise,
 /// and so does `TryFrom<f64>`. A ratio that is not a whole number gives an inharmonic partial.
-/// Multiplying an [`Hz`] by a `FrequencyRatio` gives an `Hz`. It is not a
-/// [`Unit`].
+/// Multiplying an [`Hz`] by a `FrequencyRatio` gives an `Hz`. [`Unit::from_raw`]
+/// limits a number to the range instead.
 ///
 /// # Arithmetic
 ///
@@ -128,7 +128,7 @@ impl Cents {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct FrequencyRatio(f64);
 
 // Deliberately absent: `FrequencyRatio * FrequencyRatio` and `+` (see `# Arithmetic` above),
@@ -140,13 +140,6 @@ impl FrequencyRatio {
 
     /// The ratio 2.0: twice the base frequency, one octave above.
     pub const OCTAVE: Self = Self(2.0);
-}
-
-impl PartialOrd for FrequencyRatio {
-    #[inline]
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.partial_cmp(&other.0)
-    }
 }
 
 /// Returns `rhs` multiplied by the ratio.

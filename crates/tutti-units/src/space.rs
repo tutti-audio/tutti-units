@@ -248,19 +248,12 @@ impl core::ops::Div<Speed> for Metres {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw <= f64::MAX), Atomic)]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct Speed(f64);
 
 impl Speed {
     /// The speed of sound in dry air at 20 degrees Celsius, 343 m/s.
     pub const SOUND_IN_AIR_20C: Self = Self(343.0);
-}
-
-impl PartialOrd for Speed {
-    #[inline]
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.partial_cmp(&other.0)
-    }
 }
 
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted

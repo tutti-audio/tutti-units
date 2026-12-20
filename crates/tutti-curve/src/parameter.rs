@@ -18,12 +18,9 @@ use tutti_units::Unit;
 /// assert!(Exponent::new(0.0).is_none());
 /// assert!(Exponent::new(-2.0).is_none());
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(
-    what = "a finite exponent above 0",
-    valid = |raw| raw.is_finite() && raw > 0.0
-))]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX))]
 pub struct Exponent(f64);
 
 /// The curvature `k` of [`Law::Exp`](crate::Law::Exp), the exponent in `e^(k t)`: a finite number
@@ -40,12 +37,9 @@ pub struct Exponent(f64);
 /// assert!(Curvature::new(100.0).is_none());
 /// assert!(Curvature::new(f64::INFINITY).is_none());
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Unit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(
-    what = "a finite curvature within -64..=64",
-    valid = |raw| raw.is_finite() && raw >= -64.0 && raw <= 64.0
-))]
+#[unit(range(min = -64.0, max = 64.0))]
 pub struct Curvature(f64);
 
 #[cfg(test)]

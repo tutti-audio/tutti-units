@@ -162,9 +162,9 @@ impl NonNegativeHz {
 /// assert_eq!(SampleRate::from_hz(48_000), Some(SampleRate::HZ_48000));
 /// ```
 #[repr(transparent)]
-#[derive(PartialOrd, Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
+#[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(what = "finite and above zero", valid = |raw| raw > 0.0 && raw < f64::INFINITY), Atomic)]
+#[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct SampleRate(f64);
 
 impl SampleRate {
@@ -173,38 +173,6 @@ impl SampleRate {
     #[must_use]
     pub const fn from_hz(hz: u32) -> Option<Self> {
         Self::new(hz as f64)
-    }
-
-    /// Returns the smaller of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn min(self, other: Self) -> Self {
-        Self(f64::min(self.0, other.0))
-    }
-
-    /// Returns the larger of `self` and `other`.
-    #[inline]
-    #[must_use]
-    pub fn max(self, other: Self) -> Self {
-        Self(f64::max(self.0, other.0))
-    }
-
-    /// Returns `self` limited to `min..=max`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `min > max`, like `f64::clamp`.
-    #[inline]
-    #[must_use]
-    pub fn clamp(self, min: Self, max: Self) -> Self {
-        Self(f64::clamp(self.0, min.0, max.0))
-    }
-}
-
-impl core::fmt::Display for SampleRate {
-    #[inline]
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt(&self.0, f)
     }
 }
 

@@ -32,7 +32,7 @@ use crate::{Hz, SampleRate, Unit};
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(what = "within 0 (included) and 1 (excluded)", valid = |raw| raw >= 0.0 && raw < 1.0), Atomic)]
+#[unit(range(min = 0.0, max_exclusive = 1.0, neutral = 0.0), Atomic)]
 pub struct Phase(f64);
 // NOT `Bounded`: clamping a phase is never the right answer — a phase
 // past the end of a cycle belongs at the *start* of the next one, not pinned to
@@ -42,28 +42,6 @@ pub struct Phase(f64);
 // NOT `Scalable`: scaling a position depends on where zero is.
 // NOT `Modular`: it generates `%`, which is one of the two wrong wraps
 // this type exists to eliminate.
-
-impl PartialOrd for Phase {
-    #[inline]
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.partial_cmp(&other.0)
-    }
-}
-
-impl Default for Phase {
-    /// The start of a cycle, [`Phase::START`].
-    #[inline]
-    fn default() -> Self {
-        Phase::START
-    }
-}
-
-impl core::fmt::Display for Phase {
-    #[inline]
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt(&self.0, f)
-    }
-}
 
 impl Phase {
     /// The start of a cycle, 0.0.

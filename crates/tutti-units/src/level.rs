@@ -128,7 +128,7 @@ impl Db {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
-#[unit(range(what = "finite", valid = |raw| raw.is_finite()))]
+#[unit(range(min = -f64::MAX, max = f64::MAX))]
 pub struct FiniteDb(f64);
 
 impl FiniteDb {

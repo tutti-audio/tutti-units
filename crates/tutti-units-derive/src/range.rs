@@ -42,6 +42,8 @@ enum Range {
         min: Bound,
         max: Bound,
         neutral: Option<Bound>,
+        /// `max_exclusive = ..` states the upper end as one the interval stops short of.
+        exclusive: bool,
     },
     /// `min = 1, max = 8`: a closed integer interval.
     Span { min: Bound, max: Bound },
@@ -61,6 +63,21 @@ struct Bound {
 
 impl Bound {
     fn parse(input: ParseStream) -> syn::Result<Self> {
+        if input.peek(Token![-]) && input.peek2(Ident) {
+            let negative: Token![-] = input.parse()?;
+            let mut bound = Self::parse(input)?;
+            if bound.int.is_some() || bound.value == 0.0 {
+                return Err(syn::Error::new(
+                    negative.span(),
+                    "a bound is a float literal or a signed path",
+                ));
+            }
+            let tokens = bound.tokens;
+            bound.tokens = quote!(-#tokens);
+            bound.value = -bound.value;
+            bound.words = format!("-{}", bound.words);
+            return Ok(bound);
+        }
         if input.peek(Ident) {
             let path = input.parse::<syn::Path>()?;
             let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
@@ -153,6 +170,7 @@ pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr
     let span = meta.path.span();
     let (mut what, mut valid, mut bits) = (None, None, None);
     let (mut min, mut max, mut neutral) = (None, None, None);
+    let mut max_exclusive = None;
     meta.parse_nested_meta(|key| {
         let once = |taken: bool| {
             if taken {
@@ -176,14 +194,59 @@ pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr
         } else if key.path.is_ident("max") {
             once(max.is_some())?;
             max = Some(Bound::parse(key.value()?)?);
+        } else if key.path.is_ident("max_exclusive") {
+            once(max_exclusive.is_some())?;
+            max_exclusive = Some(Bound::parse(key.value()?)?);
         } else if key.path.is_ident("neutral") {
             once(neutral.is_some())?;
             neutral = Some(Bound::parse(key.value()?)?);
         } else {
-            return Err(key.error("expected `what`, `valid`, `bits`, `min`, `max` or `neutral`"));
+            return Err(key.error(
+                "expected `what`, `valid`, `bits`, `min`, `max`, `max_exclusive` or `neutral`",
+            ));
         }
         Ok(())
     })?;
+    if let Some(end) = max_exclusive {
+        let (Some(min), None, None, None, None) = (min, &max, &what, &valid, &bits) else {
+            return Err(refusal(
+                span,
+                ty,
+                "`max_exclusive` goes with `min` (and `neutral`) only, and replaces `max`",
+            ));
+        };
+        if [&min, &end]
+            .into_iter()
+            .chain(neutral.as_ref())
+            .any(|b| b.int.is_some())
+        {
+            return Err(refusal(
+                span,
+                ty,
+                "the bounds of an `f64` interval are float literals",
+            ));
+        }
+        if min.value >= end.value {
+            return Err(refusal(span, ty, "`min` is below `max_exclusive`"));
+        }
+        if let Some(n) = &neutral
+            && (n.value < min.value || n.value >= end.value)
+        {
+            return Err(refusal(
+                span,
+                ty,
+                "`neutral` lies within `min..max_exclusive`",
+            ));
+        }
+        return Ok(RangeAttr {
+            range: Range::Interval {
+                min,
+                max: end,
+                neutral,
+                exclusive: true,
+            },
+        });
+    }
     let range = match (what, valid, bits, min, max, neutral) {
         (None, None, None, Some(min), Some(max), None) => Range::Span { min, max },
         (None, None, None, Some(min), Some(max), Some(neutral)) => {
@@ -201,6 +264,7 @@ pub(crate) fn parse(meta: &ParseNestedMeta, ty: &Ident) -> syn::Result<RangeAttr
                 min,
                 max,
                 neutral: Some(neutral),
+                exclusive: false,
             }
         }
         (what, valid, bits, None, None, None) => match (what, valid, bits) {
@@ -265,6 +329,7 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
                 min: min.clone(),
                 max: max.clone(),
                 neutral: None,
+                exclusive: false,
             }
         }
         other => other.clone(),
@@ -308,7 +373,12 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
                 None,
             )
         }
-        Range::Interval { min, max, .. } => {
+        Range::Interval {
+            min,
+            max,
+            exclusive,
+            ..
+        } => {
             if !is_f64 {
                 return Err(refusal(
                     raw,
@@ -317,12 +387,24 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
                 ));
             }
             let (low, high) = (&min.tokens, &max.tokens);
-            (
-                format!("within {}..={}", min.words, max.words),
-                Ident::new("raw", Span::call_site()),
-                quote!(raw >= #low && raw <= #high),
-                None,
-            )
+            if *exclusive {
+                (
+                    format!(
+                        "within {} (included) and {} (excluded)",
+                        min.words, max.words
+                    ),
+                    Ident::new("raw", Span::call_site()),
+                    quote!(raw >= #low && raw < #high),
+                    None,
+                )
+            } else {
+                (
+                    format!("within {}..={}", min.words, max.words),
+                    Ident::new("raw", Span::call_site()),
+                    quote!(raw >= #low && raw <= #high),
+                    None,
+                )
+            }
         }
         Range::Bits(width) => {
             let Some((_, bits)) = integer else {
@@ -399,7 +481,12 @@ pub(crate) fn expand(target: &Target, attr: &RangeAttr) -> syn::Result<TokenStre
         }
     });
     let interval = match &range {
-        Range::Interval { min, max, neutral } => Some(interval(ty, min, max, neutral.as_ref())),
+        Range::Interval {
+            min,
+            max,
+            neutral,
+            exclusive,
+        } => Some(interval(ty, min, max, neutral.as_ref(), *exclusive)),
         _ => None,
     };
     let span = match &range {
@@ -523,11 +610,31 @@ fn span_consts(ty: &Ident, min: &Bound, max: &Bound) -> TokenStream2 {
 /// What a closed `f64` interval adds: its ends, the saturating constructor, `Unit`, order,
 /// `Display`, `NEUTRAL` and `Default` at it, `Neg` for a symmetric range and the inherent
 /// `min`, `max` and `clamp`.
-fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: Option<&Bound>) -> TokenStream2 {
+fn interval(
+    ty: &Ident,
+    min: &Bound,
+    max: &Bound,
+    neutral: Option<&Bound>,
+    exclusive: bool,
+) -> TokenStream2 {
     let units = units_crate();
     let (low, high) = (&min.tokens, &max.tokens);
     let min_doc = format!("The smallest value, {}.", min.words);
-    let max_doc = format!("The largest value, {}.", max.words);
+    let max_doc = if exclusive {
+        format!("The largest value, the one just below {}.", max.words)
+    } else {
+        format!("The largest value, {}.", max.words)
+    };
+    let max_value = if exclusive {
+        quote!(f64::next_down(#high))
+    } else {
+        quote!(#high)
+    };
+    let past_max = if exclusive {
+        quote!(raw >= #high)
+    } else {
+        quote!(raw > #high)
+    };
     let (nan, nan_doc) = match neutral {
         Some(n) => (
             quote!(Self::NEUTRAL),
@@ -538,10 +645,17 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: Option<&Bound>) -> To
             format!("the smallest value, {}", min.words),
         ),
     };
-    let clamped_doc = format!(
-        "Returns `raw` limited to `{}..={}`.\n\nNaN gives {nan_doc}. An infinity gives the nearer end.",
-        min.words, max.words
-    );
+    let clamped_doc = if exclusive {
+        format!(
+            "Returns `raw` limited to `{}` up to the largest value below `{}`.\n\nNaN gives {nan_doc}. An infinity gives the nearer end.",
+            min.words, max.words
+        )
+    } else {
+        format!(
+            "Returns `raw` limited to `{}..={}`.\n\nNaN gives {nan_doc}. An infinity gives the nearer end.",
+            min.words, max.words
+        )
+    };
     let neutral_items = neutral.map(|n| {
         let mid = &n.tokens;
         let neutral_doc = format!(
@@ -563,7 +677,7 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: Option<&Bound>) -> To
             }
         }
     });
-    let symmetric = min.value == -max.value;
+    let symmetric = !exclusive && min.value == -max.value;
     let neg = symmetric.then(|| {
         quote! {
             impl ::core::ops::Neg for #ty {
@@ -580,7 +694,7 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: Option<&Bound>) -> To
             #[doc = #min_doc]
             pub const MIN: Self = Self(#low);
             #[doc = #max_doc]
-            pub const MAX: Self = Self(#high);
+            pub const MAX: Self = Self(#max_value);
             /// Returns the smaller of `self` and `other`.
             #[inline]
             #[must_use]
@@ -625,7 +739,7 @@ fn interval(ty: &Ident, min: &Bound, max: &Bound, neutral: Option<&Bound>) -> To
                     #nan
                 } else if raw < #low {
                     Self::MIN
-                } else if raw > #high {
+                } else if #past_max {
                     Self::MAX
                 } else {
                     Self(raw + 0.0)
