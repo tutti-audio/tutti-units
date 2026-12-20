@@ -196,6 +196,27 @@ pub struct NoteDuration {
     modifier: NoteModifier,
 }
 
+/// A quarter note, one beat.
+impl Default for NoteDuration {
+    #[inline]
+    fn default() -> Self {
+        Self::QUARTER
+    }
+}
+
+/// Formats the duration as a fraction of a whole note with its modifier: `1/4`, `1/8.` for a
+/// dotted eighth and `1/4T` for a quarter-note triplet.
+impl core::fmt::Display for NoteDuration {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "1/{}", self.value)?;
+        match self.modifier {
+            NoteModifier::Plain => Ok(()),
+            NoteModifier::Dotted => f.write_str("."),
+            NoteModifier::Triplet => f.write_str("T"),
+        }
+    }
+}
+
 impl NoteDuration {
     /// A quarter note, one beat.
     pub const QUARTER: Self = Self::new(NoteValue::QUARTER);
@@ -276,14 +297,6 @@ impl NoteDuration {
             NoteModifier::Triplet => (2, 3),
         };
         BeatDuration::new(f64::from(4 * num) / f64::from(self.value.get() * den))
-    }
-}
-
-impl From<NoteDuration> for BeatDuration {
-    /// The note's beats ([`NoteDuration::to_beat_duration`]).
-    #[inline]
-    fn from(note: NoteDuration) -> Self {
-        note.to_beat_duration()
     }
 }
 

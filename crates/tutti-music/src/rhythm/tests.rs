@@ -27,7 +27,7 @@ fn a_duration_round_trips_serde() {
 /// ones a multiplication order could break: a quarter is 1, a whole 4, a half 2, an
 /// eighth 1/2, a sixty-fourth 1/16, a dotted quarter 3/2, a dotted eighth 3/4, a half
 /// triplet 4/3, a quarter triplet 2/3, a triplet eighth 1/3 and a sixty-fourth triplet
-/// 1/24. `From` agrees with `to_beat_duration` on every pair.
+/// 1/24.
 #[test]
 fn the_beats_are_the_exact_fractions_and_from_agrees() {
     let cases = [
@@ -54,16 +54,6 @@ fn the_beats_are_the_exact_fractions_and_from_agrees() {
             BeatDuration::new(beats),
             "{note:?}"
         );
-    }
-    for exponent in 0..=6 {
-        for modifier in [
-            NoteModifier::Plain,
-            NoteModifier::Dotted,
-            NoteModifier::Triplet,
-        ] {
-            let note = note(NoteValue::new(1 << exponent).unwrap(), modifier);
-            assert_eq!(BeatDuration::from(note), note.to_beat_duration());
-        }
     }
 }
 
@@ -177,4 +167,59 @@ fn abi_conversions_check_foreign_input() {
     // And the widths the plugin ABIs want: CLAP takes u16, VST2 and VST3 i32.
     assert_eq!(u16::from(BeatsPerBar::new(7).unwrap()), 7u16);
     assert_eq!(i32::from(NoteValue::EIGHTH), 8i32);
+}
+
+/// The default is a quarter note, and the text is the fraction with its modifier.
+#[test]
+fn a_duration_defaults_to_a_quarter_and_prints_as_a_fraction() {
+    assert_eq!(NoteDuration::default(), NoteDuration::QUARTER);
+    assert_eq!(NoteDuration::QUARTER.to_string(), "1/4");
+    assert_eq!(
+        NoteDuration::new(NoteValue::EIGHTH).dotted().to_string(),
+        "1/8."
+    );
+    assert_eq!(
+        NoteDuration::new(NoteValue::HALF).triplet().to_string(),
+        "1/2T"
+    );
+}
+
+/// A signature's top number is a count from 1 to 64, and its bottom number a power of two from 1
+/// to 64: both keep the range contract.
+mod range_contract {
+    use super::*;
+    #[cfg(feature = "serde")]
+    use tutti_test_support::range_contract::check_range_serde;
+    use tutti_test_support::range_contract::{RangeContract, check_range_contract};
+
+    #[test]
+    fn beats_per_bar_is_a_count_from_one_to_sixty_four() {
+        let c = RangeContract {
+            new: BeatsPerBar::new,
+            get: BeatsPerBar::get,
+            valid: &[1, 2, 4, 7, 63, 64],
+            invalid: &[0, 65, 100, u32::MAX],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+        assert_eq!(
+            BeatsPerBar::try_from(65),
+            Err(OutOfRange::<BeatsPerBar>(65))
+        );
+    }
+
+    #[test]
+    fn a_note_value_is_a_power_of_two_from_one_to_sixty_four() {
+        let c = RangeContract {
+            new: NoteValue::new,
+            get: NoteValue::get,
+            valid: &[1, 2, 4, 8, 16, 32, 64],
+            invalid: &[0, 3, 5, 6, 7, 12, 63, 65, 128, u32::MAX],
+        };
+        check_range_contract(&c);
+        #[cfg(feature = "serde")]
+        check_range_serde(&c);
+        assert_eq!(NoteValue::try_from(3), Err(OutOfRange::<NoteValue>(3)));
+    }
 }
