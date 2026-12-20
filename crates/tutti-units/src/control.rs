@@ -2,7 +2,7 @@
 
 #[cfg(doc)]
 use crate::{Amplitude, Mix};
-use crate::{Quantity, Unit};
+use crate::Unit;
 
 /// How hard a note was struck or released, from 0.0 (softest) to 1.0 (hardest).
 ///
