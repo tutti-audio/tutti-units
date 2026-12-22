@@ -261,6 +261,18 @@ impl FrameOffset {
             None => None,
         }
     }
+
+    /// Returns the time this offset spans at `rate`, negative for a distance back in time.
+    ///
+    /// ```
+    /// use tutti_units::{FrameOffset, SampleRate, Seconds};
+    /// assert_eq!(FrameOffset::new(-48_000).to_seconds(SampleRate::HZ_48000), Seconds::new(-1.0));
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn to_seconds(self, rate: crate::SampleRate) -> crate::Seconds {
+        crate::Seconds::new(self.0 as f64 / rate.get())
+    }
 }
 
 /// Adds two offsets, stopping at `i64::MAX` or `i64::MIN` instead of wrapping.

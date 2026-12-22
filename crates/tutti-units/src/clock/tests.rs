@@ -6,6 +6,8 @@ fn a_frame_is_the_time_its_count_names() {
     let rate = crate::SampleRate::HZ_48000;
     assert_eq!(Frame::new(24_000).to_seconds(rate).get(), 0.5);
     assert_eq!(Frame::ZERO.to_seconds(rate).get(), 0.0);
+    assert_eq!(FrameOffset::new(-24_000).to_seconds(rate).get(), -0.5);
+    assert_eq!(FrameOffset::new(120_000).to_seconds(rate).get(), 2.5);
 }
 
 /// Advancing adds the count, and saturates instead of wrapping.

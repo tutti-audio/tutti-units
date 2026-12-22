@@ -120,6 +120,7 @@ impl core::fmt::Display for TimeSignature {
 ///
 /// [`TimeSignature::bar_at`] and [`MeterMap::bar_at`] return it.
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BarPosition {
     /// The bar, counted from 1.
     pub bar: BarNumber,

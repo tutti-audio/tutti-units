@@ -534,6 +534,17 @@ fn deserialization_refuses_hostile_values() {
     );
 }
 
+/// Beat 9.25 in 7/8 (a bar is 3.5 quarters, a beat 0.5) is in bar 3, which starts at 7, on its fifth
+/// beat and a quarter past it.
+#[cfg(feature = "serde")]
+#[test]
+fn a_bar_position_is_its_fields_on_the_wire() {
+    let at = seven_eight().bar_at(Beat::new(9.25));
+    let json = r#"{"bar":3,"beat_in_bar":5,"bar_start":7.0,"fraction":0.25,"signature":{"beats_per_bar":7,"note_value":8}}"#;
+    assert_eq!(serde_json::to_string(&at).unwrap(), json);
+    assert_eq!(serde_json::from_str::<BarPosition>(json).unwrap(), at);
+}
+
 /// A non-finite beat is refused, not dropped: it would make comparison non-transitive and break
 /// `PartialEq` reflexivity, which would silently defeat the projection's change gate. It is named
 /// before any ordering fault, so a NaN is never compared.
