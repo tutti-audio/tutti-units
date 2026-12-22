@@ -731,7 +731,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-metrics"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=9eadf4d723abe09dfead0dff900fe54201b088b1#9eadf4d723abe09dfead0dff900fe54201b088b1"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=c90818439e3319179ac7bab0d792039285adb2f2#c90818439e3319179ac7bab0d792039285adb2f2"
 dependencies = [
  "atomic",
  "bytemuck",
