@@ -26,6 +26,20 @@ fn a_negative_or_non_finite_time_is_refused() {
     );
 }
 
+/// `clamped` moves each time into the range `new` accepts, and keeps a time already in it.
+#[test]
+fn clamped_moves_each_time_into_range() {
+    let clamped = |a, r| Ballistics::clamped(Seconds::new(a), Seconds::new(r));
+    assert_eq!(clamped(0.01, 0.1), pair(0.01, 0.1));
+    assert_eq!(clamped(-1.0, 0.1), pair(0.0, 0.1));
+    assert_eq!(clamped(0.1, f64::NAN), pair(0.1, 0.0));
+    assert_eq!(
+        clamped(f64::NEG_INFINITY, f64::INFINITY),
+        pair(0.0, f64::MAX)
+    );
+    assert!(clamped(-0.0, 0.0).attack().get().is_sign_positive());
+}
+
 /// The `TryFrom` of a pair accepts what `new` accepts, and its error names the refused pair in
 /// lowercase text and is a `core::error::Error`.
 #[test]

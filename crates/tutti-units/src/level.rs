@@ -355,6 +355,19 @@ pub struct TryFromBallisticsError {
     pub release: Seconds,
 }
 
+/// `t` moved into `0..=f64::MAX`, with a NaN read as 0.
+const fn clamped_time(t: Seconds) -> Seconds {
+    // `raw > 0.0` is false for a NaN and for -0.0, which both become +0.0.
+    let raw = t.get();
+    Seconds::new(if raw > f64::MAX {
+        f64::MAX
+    } else if raw > 0.0 {
+        raw
+    } else {
+        0.0
+    })
+}
+
 /// A time that is finite and not negative.
 fn valid(t: Seconds) -> bool {
     t.get().is_finite() && t.get() >= 0.0
@@ -370,6 +383,30 @@ impl Ballistics {
             Some(Self { attack, release })
         } else {
             None
+        }
+    }
+
+    /// Returns `Ballistics` with each time moved into its range: a time that is negative or NaN
+    /// becomes 0 (instant) and one that is infinite becomes the longest finite time.
+    ///
+    /// Use it for times that change while audio runs, where there is nobody to return an error
+    /// to; use [`new`](Self::new) to validate a setting, which returns `None` instead of
+    /// changing the value.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{Ballistics, Seconds};
+    ///
+    /// let times = Ballistics::clamped(Seconds::new(f64::NAN), Seconds::new(0.2));
+    /// assert_eq!(times, Ballistics::new(Seconds::ZERO, Seconds::new(0.2)).unwrap());
+    /// ```
+    #[inline]
+    #[must_use]
+    pub const fn clamped(attack: Seconds, release: Seconds) -> Self {
+        Self {
+            attack: clamped_time(attack),
+            release: clamped_time(release),
         }
     }
 
