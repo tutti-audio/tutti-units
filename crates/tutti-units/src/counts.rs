@@ -38,7 +38,7 @@ use tutti_rt_metrics::Count;
 /// With the `serde` feature a `Losses` is its four counts, so a report or a log line can hold
 /// one. Nothing about a count is range-checked: every `u64` is a valid count.
 #[non_exhaustive]
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Losses {
     /// Events that never arrived: refused because a queue was full, or unreadable.

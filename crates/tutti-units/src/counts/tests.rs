@@ -63,3 +63,20 @@ fn losses_round_trip_as_four_counts() {
         serde_json::from_str::<Losses>(r#"{"lost":-1,"evicted":0,"refused":0,"late":0}"#).is_err()
     );
 }
+
+/// Equal losses are one key, and losses that differ only in which field holds the count are two.
+#[test]
+fn losses_key_a_set_by_their_fields() {
+    let keys: std::collections::HashSet<Losses> = [
+        Losses::lost(1),
+        Losses::lost(1),
+        Losses::evicted(1),
+        Losses::refused(1),
+        Losses::late(1),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(keys.len(), 4);
+    assert!(keys.contains(&Losses::lost(1)));
+    assert!(!keys.contains(&Losses::ZERO));
+}

@@ -375,6 +375,24 @@ impl TryFrom<FrameOffset> for Frame {
 pub struct Samples(usize);
 
 impl Samples {
+    /// Returns `frames` frames, or `usize::MAX` frames where `frames` is more than a `usize`
+    /// holds, which takes a target whose `usize` is narrower than 64 bits.
+    ///
+    /// ```
+    /// use tutti_units::Samples;
+    /// assert_eq!(Samples::saturating_from(512), Samples::new(512));
+    /// assert_eq!(Samples::saturating_from(u64::MAX), Samples::new(usize::MAX));
+    /// ```
+    #[inline]
+    #[must_use]
+    pub const fn saturating_from(frames: u64) -> Samples {
+        if frames > usize::MAX as u64 {
+            Samples(usize::MAX)
+        } else {
+            Samples(frames as usize)
+        }
+    }
+
     /// Returns `self - taken`, or zero if `taken` is larger.
     ///
     /// ```

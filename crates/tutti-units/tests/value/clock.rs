@@ -64,3 +64,26 @@ mod zeroed {
         assert_eq!(<Frame as bytemuck::Zeroable>::zeroed(), Frame::ZERO);
     }
 }
+
+mod wide_counts {
+    //! A 64-bit count of frames as a length.
+
+    use tutti_units::Samples;
+
+    /// The count is kept where a `usize` holds it and is the largest length where it does not,
+    /// which `usize::try_from` states independently on either width.
+    #[test]
+    fn a_wide_count_saturates_at_the_largest_length() {
+        for frames in [
+            0,
+            1,
+            u64::from(u32::MAX),
+            u64::from(u32::MAX) + 1,
+            u64::MAX - 1,
+            u64::MAX,
+        ] {
+            let expected = usize::try_from(frames).unwrap_or(usize::MAX);
+            assert_eq!(Samples::saturating_from(frames), Samples::new(expected));
+        }
+    }
+}

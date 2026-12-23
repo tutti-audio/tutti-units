@@ -95,3 +95,32 @@ mod sample_rate_range {
         );
     }
 }
+
+mod sample_rate_key {
+    //! `SampleRate` keys a set.
+
+    use std::collections::HashSet;
+    use tutti_units::SampleRate;
+
+    /// Equal rates are one key, however they were made, and unequal rates are two, down to the
+    /// last bit.
+    #[test]
+    fn equal_rates_are_one_key() {
+        fn needs_eq<T: Eq>() {}
+        needs_eq::<SampleRate>();
+        let next_up = f64::from_bits(48_000.0_f64.to_bits() + 1);
+        let rates: HashSet<SampleRate> = [
+            Some(SampleRate::HZ_48000),
+            SampleRate::from_hz(48_000),
+            SampleRate::new(48_000.0),
+            SampleRate::new(next_up),
+            Some(SampleRate::HZ_44100),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        assert_eq!(rates.len(), 3);
+        assert!(rates.contains(&SampleRate::HZ_48000));
+        assert!(!rates.contains(&SampleRate::HZ_96000));
+    }
+}

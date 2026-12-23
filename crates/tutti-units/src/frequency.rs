@@ -145,6 +145,12 @@ impl NonNegativeHz {
 /// There is no `Default`: use [`DEFAULT`](SampleRate::DEFAULT) where a rate is needed before the
 /// real one is known. There is no `From<f32>`; write `SampleRate::new(f64::from(x))`.
 ///
+/// # Equality and hashing
+///
+/// `SampleRate` is [`Eq`] and [`Hash`](core::hash::Hash), so it can key a map (a table of
+/// filter coefficients per rate, say): it is never NaN, so every rate equals itself, and two
+/// equal rates have the same bits.
+///
 /// # Arithmetic
 ///
 /// `SampleRate` can be compared. It has no `+`, `*` or `/`: 44.1 kHz plus 48 kHz is not a rate,
@@ -166,6 +172,16 @@ impl NonNegativeHz {
 #[unit(Serde(feature = "serde"))]
 #[unit(range(min = f64::MIN_POSITIVE, max = f64::MAX), Atomic)]
 pub struct SampleRate(f64);
+
+// The range starts above zero, so there is no NaN and `==` is reflexive.
+impl Eq for SampleRate {}
+
+// No NaN and no zero of either sign, so rates that are `==` have one bit pattern.
+impl core::hash::Hash for SampleRate {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.0.to_bits().hash(state);
+    }
+}
 
 impl SampleRate {
     /// Returns the sample rate of `hz` hertz, or `None` if `hz` is zero.
