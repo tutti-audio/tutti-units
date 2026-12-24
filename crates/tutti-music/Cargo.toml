@@ -28,7 +28,7 @@ serde = ["dep:serde", "tutti-units/serde"]
 # functions, so they do not depend on the platform's C math library.
 libm = "0.2.15"
 # The unit newtypes every value here is built from.
-tutti-units = { version = "0.1.0", path = "../tutti-units", default-features = false }
+tutti-units = { version = "0.1.0", path = "../tutti-units" }
 serde = { version = "1.0.200", optional = true, default-features = false, features = ["derive", "alloc"] }
 # The `Error` derive of the crate's error types.
 thiserror = { workspace = true }

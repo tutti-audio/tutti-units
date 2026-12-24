@@ -11,7 +11,7 @@ Types for audio quantities such as hertz, decibels, seconds, beats and numbers o
 - Each type converts to the others by a named method (`Db::to_amplitude`, `Seconds::to_samples_ceil`), and offers only the arithmetic that means something for it. Where a type leaves out an operator and has a method for the operation that is meant, its docs say so.
 - A quantity that must stay in a range (`SampleRate`, `Bpm`, `Pan`, ...) only holds values in a range: `new` returns `None` for a value outside it and never clamps. `#[derive(Unit)]` can create such a type for your own quantities: `#[unit(range(..))]` for a type that holds a range, and `#[unit(Ordered, Additive, ..)]` for a plain number with the operators you list.
 - Counts of things (`Samples`, `Losses`) are integers of their own type, so a count of frames is never added to a count of lost events.
-- It has no dependency on an audio backend and does not allocate, so you can use it on its own, for example in a plain DSP library. The float types are `NoUninit`, and with the `metrics` feature (on by default) the counts implement `Count`, both of `tutti-rt-metrics`, so a value can be shared between threads in a counter or a gauge; `tutti-units` then re-exports that crate. With `default-features = false` it depends on nothing that uses atomics.
+- It has no dependency on an audio backend and does not allocate, so you can use it on its own, for example in a plain DSP library. The float types are `NoUninit`, and with the `metrics` feature (off by default) the counts implement `Count`, both of `tutti-rt-metrics`, so a value can be shared between threads in a counter or a gauge; `tutti-units` then re-exports that crate. Without the feature it depends on nothing that uses atomics.
 
 ## Example
 

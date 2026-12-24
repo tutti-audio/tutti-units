@@ -104,7 +104,7 @@
 //!
 //! # Features
 //!
-//! `metrics` is on by default; `serde` is not.
+//! Off by default (`default = []`).
 //!
 //! - `metrics`: implements `tutti-rt-metrics`' `Count` for [`Losses`] and the count types, and
 //!   re-exports that crate. Without it the crate depends on nothing that uses atomics. Deriving

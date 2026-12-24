@@ -15,7 +15,7 @@ categories = ["multimedia::audio", "no-std", "no-std::no-alloc"]
 workspace = true
 
 [features]
-default = ["metrics"]
+default = []
 # The counts implement `tutti-rt-metrics`' `Count`, so a counter keeps them, and the crate
 # re-exports it. Without it the crate depends on nothing that needs an atomic.
 metrics = ["dep:tutti-rt-metrics"]

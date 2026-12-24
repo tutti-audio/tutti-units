@@ -21,7 +21,7 @@ default = []
 serde = ["dep:serde", "tutti-units/serde"]
 
 [dependencies]
-tutti-units = { version = "0.1.0", path = "../tutti-units", default-features = false }
+tutti-units = { version = "0.1.0", path = "../tutti-units" }
 # Pure-Rust `log1p`/`expm1`/`exp`, so a ramp's figures do not depend on the
 # platform's C math library.
 libm = "0.2.15"

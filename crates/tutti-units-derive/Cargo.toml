@@ -27,7 +27,7 @@ proc-macro2 = "1.0.91"
 [dev-dependencies]
 # The doctests derive `Unit` and `Stepped` through their parents, which the code the derives
 # write names.
-tutti-units = { path = "../tutti-units" }
+tutti-units = { path = "../tutti-units", features = ["metrics"] }
 tutti-param = { path = "../tutti-param" }
 # The `Serde` tests derive without a `serde` feature, so the deriving crate names `serde` itself.
 serde = { version = "1.0.200", default-features = false }
