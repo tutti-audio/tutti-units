@@ -2,6 +2,7 @@
 
 use core::iter::Sum;
 use core::ops::{Add, AddAssign};
+#[cfg(feature = "metrics")]
 use tutti_rt_metrics::Count;
 
 /// The events a queue or port did not deliver, split by cause.
@@ -163,6 +164,8 @@ impl Sum for Losses {
 
 /// Stores a `Losses` as four 64-bit words, in the order `lost`, `evicted`, `refused`, `late`,
 /// for use with an atomic counter. Each word stops at `u64::MAX` on its own.
+#[cfg(feature = "metrics")]
+#[cfg_attr(docsrs, doc(cfg(feature = "metrics")))]
 impl Count for Losses {
     type Words = [u64; 4];
     #[inline]

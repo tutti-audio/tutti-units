@@ -1,6 +1,8 @@
 //! The counts and the float quantities in an atomic word: a counter keeps each tally and a
 //! gauge keeps each quantity's bits, a range-checked quantity included.
 
+#![cfg(feature = "metrics")]
+
 use tutti_rt_metrics::{Count, counter, gauge};
 use tutti_units::{Beat, Bpm, Db, Hz, Losses, Pan, PlaybackRate, SampleRate, Samples, Seconds};
 

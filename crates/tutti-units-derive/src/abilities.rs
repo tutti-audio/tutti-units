@@ -483,7 +483,8 @@ fn serde_ranged(target: Target, gate: &TokenStream2) -> TokenStream2 {
 /// unsafe code) or add a derive to the type it is written on. A value read from a gauge is one a
 /// writer stored, so a range-checked unit is in range by construction. For a `u64` or `usize`
 /// count, `Count` of one word, which a `usize` reads as `usize::MAX` when it does not fit. The
-/// paths go through `tutti_units`, which re-exports `tutti_rt_metrics`.
+/// paths go through `tutti_units`: `Count` is under its `tutti_rt_metrics` re-export, which
+/// its `metrics` feature gives, and the `NoUninit` check needs no feature.
 fn atomic(target: Target, form: Form) -> TokenStream2 {
     let Target { ty, .. } = target;
     let cell = units_crate();
@@ -492,7 +493,7 @@ fn atomic(target: Target, form: Form) -> TokenStream2 {
             quote! {
                 // `Atomic` on a float unit needs `#[derive(NoUninit)]` and `#[repr(transparent)]`.
                 const _: fn() = || {
-                    fn needs_no_uninit<T: #cell::tutti_rt_metrics::NoUninit>() {}
+                    fn needs_no_uninit<T: #cell::__NoUninit>() {}
                     needs_no_uninit::<#ty>();
                 };
             }

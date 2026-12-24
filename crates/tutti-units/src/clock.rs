@@ -371,8 +371,24 @@ impl TryFrom<FrameOffset> for Frame {
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
-#[unit(Counted, Saturating, Atomic)]
+#[unit(Counted, Saturating)]
 pub struct Samples(usize);
+
+// Written out, not derived with `Atomic`, so that the `metrics` feature can gate it.
+/// Stores the count as one 64-bit word. A word above `usize::MAX` is read back as `usize::MAX`.
+#[cfg(feature = "metrics")]
+#[cfg_attr(docsrs, doc(cfg(feature = "metrics")))]
+impl tutti_rt_metrics::Count for Samples {
+    type Words = [u64; 1];
+    #[inline]
+    fn to_words(self) -> [u64; 1] {
+        [self.0 as u64]
+    }
+    #[inline]
+    fn from_words([count]: [u64; 1]) -> Self {
+        Samples::saturating_from(count)
+    }
+}
 
 impl Samples {
     /// Returns `frames` frames, or `usize::MAX` frames where `frames` is more than a `usize`

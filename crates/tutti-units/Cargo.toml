@@ -15,7 +15,10 @@ categories = ["multimedia::audio", "no-std", "no-std::no-alloc"]
 workspace = true
 
 [features]
-default = []
+default = ["metrics"]
+# The counts implement `tutti-rt-metrics`' `Count`, so a counter keeps them, and the crate
+# re-exports it. Without it the crate depends on nothing that needs an atomic.
+metrics = ["dep:tutti-rt-metrics"]
 # Enables `Serialize`/`Deserialize` on the unit newtypes and the values built
 # from them that a document or a wire carries (`Samples`, `Frame`, `Latency`,
 # `Tail`). A range-checked type reads back through its own check.
@@ -30,9 +33,9 @@ serde = { version = "1.0.200", optional = true, default-features = false, featur
 tutti-units-derive = { version = "=0.1.0", path = "../tutti-units-derive" }
 # The `Error` derive of the crate's error types, with core's `Error`.
 thiserror = { workspace = true }
-# The counts implement `Count` and the float units are `NoUninit`, the traits `tutti-rt-metrics`
-# needs to keep them in a counter and a gauge. Its crates share one revision.
-tutti-rt-metrics = { git = "https://github.com/tutti-audio/tutti-rt", rev = "761d4eda99a6a15ce1bc90d7bb3a81caec7ae237", version = "0.1.0", default-features = false }
+# The counts implement `Count`, the trait `tutti-rt-metrics` needs to keep them in a counter.
+# Its crates share one revision.
+tutti-rt-metrics = { git = "https://github.com/tutti-audio/tutti-rt", rev = "761d4eda99a6a15ce1bc90d7bb3a81caec7ae237", version = "0.1.0", default-features = false, optional = true }
 # `#[derive(NoUninit)]` on the float units, the bound of a gauge's value, and `#[derive(Zeroable)]`
 # on `Samples` and `Frame`, so memory of zeros holds an event's offset (derive only; no unsafe here).
 bytemuck = { version = "1.16", features = ["derive"] }

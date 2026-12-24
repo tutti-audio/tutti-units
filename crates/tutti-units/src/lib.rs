@@ -70,10 +70,12 @@
 //! The crate has no unsafe code, needs no allocator and works with `no_std`. It depends on
 //! `libm` for maths (and on `serde` behind its feature), on `thiserror` for the error types,
 //! on `tutti-units-derive` for `#[derive(Unit)]`, on `bytemuck` for `#[derive(NoUninit)]` on
-//! the float types and `#[derive(Zeroable)]` on [`Samples`] and [`Frame`], and on `tutti-rt-metrics`, whose trait `Count` the counts implement and
-//! whose bound `NoUninit` the float types meet, so that a value can be kept in that crate's
-//! counter and gauge. That crate is re-exported as [`tutti_rt_metrics`], so a user of the
-//! counter or gauge needs only `tutti-units`. A crate that only needs [`Beat`] gets [`Beat`] and nothing else.
+//! the float types and `#[derive(Zeroable)]` on [`Samples`] and [`Frame`], and, behind the
+//! `metrics` feature, on `tutti-rt-metrics`, whose trait `Count` the counts implement, so that
+//! a count can be kept in that crate's counter. That crate is re-exported as
+//! `tutti_rt_metrics`, so a user of the counter or gauge needs only `tutti-units`. The float
+//! types meet the gauge's bound, `NoUninit`, with the feature on or off. A crate that only
+//! needs [`Beat`] gets [`Beat`] and nothing else.
 //!
 //! # Checked types
 //!
@@ -102,8 +104,11 @@
 //!
 //! # Features
 //!
-//! Off by default (`default = []`).
+//! `metrics` is on by default; `serde` is not.
 //!
+//! - `metrics`: implements `tutti-rt-metrics`' `Count` for [`Losses`] and the count types, and
+//!   re-exports that crate. Without it the crate depends on nothing that uses atomics. Deriving
+//!   [`Unit`](derive@Unit) with `Atomic` on a count type needs it.
 //! - `serde`: implements `Serialize` and `Deserialize` for the types in this crate, except
 //!   [`RunningPhase`] and [`PhaseStep`], whose docs say why. A type that
 //!   holds a range refuses a value outside it when deserializing; a float type refuses NaN and
@@ -136,6 +141,10 @@ mod tempo;
 mod time;
 mod units;
 
+/// The bound of a gauge's value, for the check `#[derive(Unit)]` with `Atomic` writes on a
+/// float unit, with or without the `metrics` feature.
+#[doc(hidden)]
+pub use bytemuck::NoUninit as __NoUninit;
 pub use clock::{Frame, FrameOffset, FrameTooLate, NegativeOffset, Samples};
 pub use control::{Bipolar, Normalized, Velocity};
 pub use convert::{RoundFrom, RoundInto, TryRoundFrom, TryRoundInto};
@@ -159,8 +168,10 @@ pub use tempo::{
     TryFromLoopRangeError,
 };
 pub use time::{Seconds, TimecodeFrames};
-/// The crate that defines `Count` and `NoUninit`, which the types of this crate implement.
-/// `#[derive(Unit)]` with `Atomic` names it through this path.
+/// The crate that defines `Count`, which the counts of this crate implement, and re-exports
+/// `NoUninit`. `#[derive(Unit)]` with `Atomic` on a count names it through this path.
+#[cfg(feature = "metrics")]
+#[cfg_attr(docsrs, doc(cfg(feature = "metrics")))]
 pub use tutti_rt_metrics;
 pub use tutti_units_derive::Unit;
 pub use units::{Quantity, Unit};

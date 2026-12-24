@@ -42,7 +42,7 @@ This repository is value types only: a quantity, its range and checks, the conve
 
 It holds no logic: nothing that applies a value to a signal, no interpolation or stepping policy, no loop playback or per-frame clock, and no design margin, filter or smoothing figure. An algorithm's figures, margins and clamps live in its crate in [tutti-dsp](https://github.com/tutti-audio/tutti-dsp) (a one-pole coefficient is `tutti-dsp-section`'s); a playback clock or loop lives with the player. Views of audio data are [tutti-buffers](https://github.com/tutti-audio/tutti-buffers)'; real-time primitives are [tutti-rt](https://github.com/tutti-audio/tutti-rt)'s.
 
-In the stack, `tutti-units` depends only on `tutti-rt-metrics` from tutti-rt; tutti-buffers, tutti-midi-spec, tutti-midi-platform, tutti-midi and tutti-dsp are built on it.
+In the stack, `tutti-units` depends only on `tutti-rt-metrics` from tutti-rt, behind its default `metrics` feature; tutti-buffers, tutti-midi-spec, tutti-midi-platform, tutti-midi and tutti-dsp are built on it.
 
 ## Crates
 
