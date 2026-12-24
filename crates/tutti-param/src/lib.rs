@@ -31,7 +31,8 @@
 //! - [`ParamKey<D, U>`](ParamKey) names one parameter of the type `D`, with its unit `U` in the
 //!   type.
 //!
-//! The crate needs 64-bit atomics (the cell is an atomic `f64`), is `no_std` with `alloc`
+//! The crate needs native 64-bit atomics (the cell is an atomic `f64`) and refuses to build for
+//! a target without them; the values alone are `tutti-units`'. It is `no_std` with `alloc`
 //! (the cell is an `Arc`) and has no `unsafe` code.
 //!
 //! The unit types in this crate's signatures come from `tutti-units`, which this crate
@@ -71,6 +72,12 @@
 #![deny(missing_docs)]
 #![no_std]
 #![cfg_attr(docsrs, feature(doc_cfg))]
+
+#[cfg(not(target_has_atomic = "64"))]
+compile_error!(
+    "tutti-param needs native 64-bit atomics: a param's cell is an atomic f64 that another thread \
+     reads. For the values without the sharing, use tutti-units, which builds for this target."
+);
 
 extern crate alloc;
 

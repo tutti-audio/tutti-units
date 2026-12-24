@@ -28,9 +28,12 @@ jobs:
       - run: cargo check --workspace --target wasm32-unknown-unknown --locked
       # The crates are no_std: build them for a target with no std (alloc comes with it).
       - run: cargo build -p tutti-units -p tutti-param -p tutti-music -p tutti-tempo --no-default-features --target x86_64-unknown-none --locked
-      # A target with no 64-bit atomics. `tutti-param` is not built for it: its cell is an
-      # atomic `f64`.
+      # A target with no 64-bit atomics.
       - run: cargo build -p tutti-units -p tutti-music -p tutti-tempo --no-default-features --target thumbv7em-none-eabihf --locked
+      # `tutti-param`'s cell is an atomic `f64`: it refuses that target, and says why.
+      - run: |
+          out=$(cargo build -p tutti-param --target thumbv7em-none-eabihf --locked 2>&1) && { echo "tutti-param was built"; exit 1; }
+          echo "$out" | grep -q 'needs native 64-bit atomics' || { echo "$out"; exit 1; }
 
   # `cfg(docsrs)` is how docs.rs builds the docs: it needs nightly (`feature(doc_cfg)`).
   docsrs:
