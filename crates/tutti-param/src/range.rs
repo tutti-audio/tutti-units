@@ -210,14 +210,34 @@ impl ParamRange {
     ///
     /// # Errors
     ///
-    /// Returns [`OutOfRange`] for NaN and for a value outside the range. It never clamps.
+    /// Returns [`OutOfRange`] for NaN and for a value outside the range. It never clamps:
+    /// [`normalize_clamped`](Self::normalize_clamped) does.
     pub fn normalize(&self, plain: f64) -> Result<Normalized, OutOfRange> {
-        if !self.contains(plain) {
-            return Err(OutOfRange(plain));
+        if self.contains(plain) {
+            Ok(self.position(plain))
+        } else {
+            Err(OutOfRange(plain))
         }
+    }
+
+    /// Returns the [`Normalized`] value of the plain value `plain`, brought to the nearer end when it is
+    /// outside the range. NaN gives 0.
+    ///
+    /// It is for a value the caller cannot refuse, such as one a plugin reports of itself.
+    /// [`contains`](Self::contains) tells whether it was in the range.
+    #[must_use]
+    pub fn normalize_clamped(&self, plain: f64) -> Normalized {
+        if plain.is_nan() {
+            return Normalized::clamped(0.0);
+        }
+        self.position(plain.clamp(self.start, self.end))
+    }
+
+    /// The normalized value of `plain`, which is in the range.
+    fn position(&self, plain: f64) -> Normalized {
         let span = self.end - self.start;
         if span == 0.0 {
-            return Ok(Normalized::clamped(0.0));
+            return Normalized::clamped(0.0);
         }
         let position = (plain - self.start) / span;
         let position = match self.steps {
@@ -227,7 +247,7 @@ impl ParamRange {
             }
             None => position,
         };
-        Ok(Normalized::clamped(position))
+        Normalized::clamped(position)
     }
 
     /// Returns the plain value of `normalized`: the start at 0 and the end at 1, linear between.

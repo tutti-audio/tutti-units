@@ -192,3 +192,24 @@ fn serde_round_trips_and_refuses_a_bad_range() {
         assert!(serde_json::from_str::<ParamRange>(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn normalize_clamped_brings_a_value_to_the_nearer_end_and_nan_to_zero() {
+    let range = ParamRange::new(-10.0..=30.0).unwrap();
+    for (plain, normalized) in [
+        (-10.5, 0.0),
+        (f64::NEG_INFINITY, 0.0),
+        (-10.0, 0.0),
+        (0.0, 0.25),
+        (30.0, 1.0),
+        (31.0, 1.0),
+        (f64::INFINITY, 1.0),
+        (f64::NAN, 0.0),
+    ] {
+        assert_eq!(range.normalize_clamped(plain).get(), normalized, "{plain}");
+    }
+    let stepped = range.with_steps(NonZeroU32::new(4).unwrap()).unwrap();
+    assert_eq!(stepped.normalize_clamped(1.0).get(), 0.25);
+    let one = ParamRange::new(2.0..=2.0).unwrap();
+    assert_eq!(one.normalize_clamped(5.0).get(), 0.0);
+}
