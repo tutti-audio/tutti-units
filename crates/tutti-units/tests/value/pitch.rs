@@ -30,3 +30,21 @@ mod modulation_range {
         );
     }
 }
+
+mod octaves {
+    //! An octave is 12 semitones, 1200 cents and a doubling of the frequency.
+
+    use tutti_units::{Cents, FrequencyRatio, Octaves, Semitones};
+
+    #[test]
+    fn an_octave_is_twelve_semitones_and_a_doubling() {
+        let width = Octaves::new(1.5);
+        assert_eq!(width.to_semitones(), Semitones::new(18.0));
+        assert_eq!(width.to_cents(), Cents::new(1800.0));
+        assert_eq!(Semitones::new(18.0).to_octaves(), width);
+        assert_eq!(Cents::new(1800.0).to_octaves(), width);
+        assert_eq!(Octaves::new(-2.0).to_pitch_ratio(), 0.25);
+        let eight = FrequencyRatio::new(8.0).unwrap();
+        assert_eq!(Octaves::from_pitch_ratio(eight), Octaves::new(3.0));
+    }
+}

@@ -38,6 +38,7 @@ finite_tests! {
     radians: Radians,
     semitones: Semitones,
     cents: Cents,
+    octaves: Octaves,
     phase_increment: PhaseIncrement,
     azimuth: Azimuth,
     arc_degrees: ArcDegrees,

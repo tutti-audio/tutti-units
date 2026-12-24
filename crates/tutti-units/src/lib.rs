@@ -148,7 +148,7 @@ pub use frequency::{Hz, NonNegativeHz, PositiveHz, SampleRate};
 pub use latency::{Latency, Tail};
 pub use level::{Amplitude, Ballistics, Db, FiniteDb, Gain, TryFromBallisticsError};
 pub use phase::{Phase, PhaseIncrement, PhaseStep, Radians, RunningPhase};
-pub use pitch::{Cents, FrequencyRatio, Semitones};
+pub use pitch::{Cents, FrequencyRatio, Octaves, Semitones};
 pub use position::{ReadPosition, SampleSpan};
 pub use range::{OutOfRange, RangeChecked};
 pub use real::Real;

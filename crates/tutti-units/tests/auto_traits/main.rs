@@ -6,10 +6,10 @@ use tutti_units::{
     AllPassCoefficient, Amplitude, ArcDegrees, Azimuth, Ballistics, Beat, BeatDuration, Bipolar,
     BitDepth, Bpm, Cents, CompressionRatio, Db, Direction, Drive, Elevation, Feedback, Frame,
     FramesPerBeat, FrequencyRatio, Gain, HoldFactor, Hz, Latency, LoopRange, Losses, Metres, Mix,
-    ModulationIndex, Normalized, OutOfRange, Pan, PerTripDecay, Phase, PhaseIncrement, PhaseStep,
-    PlaybackRate, Q, Radians, ReadPosition, Resonance, RunningPhase, SampleRate, SampleSpan,
-    Samples, Seconds, Semitones, Speed, StereoWidth, StretchFactor, Tail, TimecodeFrames,
-    TryFromBallisticsError, TryFromLoopRangeError, Velocity,
+    ModulationIndex, Normalized, Octaves, OutOfRange, Pan, PerTripDecay, Phase, PhaseIncrement,
+    PhaseStep, PlaybackRate, Q, Radians, ReadPosition, Resonance, RunningPhase, SampleRate,
+    SampleSpan, Samples, Seconds, Semitones, Speed, StereoWidth, StretchFactor, Tail,
+    TimecodeFrames, TryFromBallisticsError, TryFromLoopRangeError, Velocity,
 };
 
 fn assert_send_sync<T: Send + Sync + 'static>() {}
@@ -29,6 +29,7 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<Bpm>();
     assert_send_sync::<OutOfRange<Bpm>>();
     assert_send_sync::<Cents>();
+    assert_send_sync::<Octaves>();
     assert_send_sync::<CompressionRatio>();
     assert_send_sync::<Db>();
     assert_send_sync::<Direction>();
