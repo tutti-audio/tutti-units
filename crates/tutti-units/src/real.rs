@@ -185,6 +185,9 @@ pub trait Real:
     #[must_use]
     fn sqrt(self) -> Self;
     /// `e` to the value.
+    ///
+    /// At `f32` it is taken as `2^(x log2 e)` in `f64` and rounded once, within 0.501 ulp. At
+    /// `f64` it is `libm`'s `exp`.
     #[must_use]
     fn exp(self) -> Self;
     /// `e` to the value, minus one: accurate near zero, where `exp(x) - 1`
@@ -290,6 +293,14 @@ pub trait Real:
     fn is_finite(self) -> bool;
 }
 
+// `e^x` in `f32` through `f64`: the product is out by a few `f64` ulps of at most 150 where the
+// result is finite and not zero, under 1e-6 of an `f32` ulp before the one rounding. A NaN, an
+// infinity, a zero and a result past either end come out of `exp2` as `exp` has them.
+#[inline]
+fn exp_f32(x: f32) -> f32 {
+    libm::exp2(f64::from(x) * core::f64::consts::LOG2_E) as f32
+}
+
 // `x^y` in `f32` through `f64`. `|y log2 x|` is at most 150 where the result is finite and not
 // zero, so the two `f64` functions are out by under 1e-6 of an `f32` ulp before the one rounding.
 //
@@ -318,7 +329,7 @@ macro_rules! real_impl {
     (
         $t:ident,
         $abs:ident, $floor:ident, $ceil:ident, $round:ident, $roundeven:ident, $atan:ident,
-        $sqrt:ident, $exp:ident, $expm1:ident, $log1p:ident, $exp2:ident,
+        $sqrt:ident, $exp:path, $expm1:ident, $log1p:ident, $exp2:ident,
         $ln:ident, $log10:ident, $pow:path, $sin:ident, $cos:ident, $tan:ident,
         $tanh:ident, $atan2:ident, $fma:ident, $copysign:ident,
         $log2:ident, $asin:ident, $acos:ident, $sinh:ident, $cosh:ident, $hypot:ident
@@ -392,7 +403,7 @@ macro_rules! real_impl {
             }
             #[inline]
             fn exp(self) -> Self {
-                libm::$exp(self)
+                $exp(self)
             }
             #[inline]
             fn exp2(self) -> Self {
@@ -517,9 +528,9 @@ mod sealed {
 }
 
 real_impl!(
-    f32, fabsf, floorf, ceilf, roundf, roundevenf, atanf, sqrtf, expf, expm1f, log1pf, exp2f, logf,
-    log10f, pow_f32, sinf, cosf, tanf, tanhf, atan2f, fmaf, copysignf, log2f, asinf, acosf, sinhf,
-    coshf, hypotf
+    f32, fabsf, floorf, ceilf, roundf, roundevenf, atanf, sqrtf, exp_f32, expm1f, log1pf, exp2f,
+    logf, log10f, pow_f32, sinf, cosf, tanf, tanhf, atan2f, fmaf, copysignf, log2f, asinf, acosf,
+    sinhf, coshf, hypotf
 );
 real_impl!(
     f64,
@@ -530,7 +541,7 @@ real_impl!(
     roundeven,
     atan,
     sqrt,
-    exp,
+    libm::exp,
     expm1,
     log1p,
     exp2,

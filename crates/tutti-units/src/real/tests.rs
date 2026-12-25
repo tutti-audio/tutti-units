@@ -626,3 +626,50 @@ fn f32_powf_has_the_special_cases_of_pow() {
     pins(10.0, 39.0, INF);
     pins(10.0, -47.0, 0.0);
 }
+
+/// Every 9001st `f32` bit pattern of both signs, and every pattern within 2000 of each of
+/// `joints`.
+fn patterns(joints: &[f32]) -> impl Iterator<Item = f32> {
+    let spread = (0..=u32::MAX).step_by(9001);
+    let close = joints.iter().flat_map(|j| {
+        let bits = j.to_bits();
+        bits.saturating_sub(2000)..=bits + 2000
+    });
+    spread.chain(close).map(f32::from_bits)
+}
+
+/// The reference is the platform's `f64` `exp`. A correct rounding is at most 0.5 ulp from it.
+#[test]
+fn f32_exp_is_within_half_an_ulp() {
+    for x in patterns(&[0.0, -0.0, 88.72, -87.34, -103.97]) {
+        if x.is_nan() {
+            continue;
+        }
+        let exact = f64::from(x).exp();
+        let got = <f32 as Real>::exp(x);
+        let error = ulps(got, exact);
+        assert!(
+            error <= 0.501,
+            "exp({x:e}) is {got:e}, {error} ulp from {exact:e}"
+        );
+    }
+}
+
+#[test]
+fn f32_exp_has_the_special_cases_and_ends_of_exp() {
+    let exp = <f32 as Real>::exp;
+    assert_eq!(exp(0.0), 1.0);
+    assert_eq!(exp(-0.0), 1.0);
+    assert_eq!(exp(1.0), core::f32::consts::E);
+    assert_eq!(exp(f32::INFINITY), f32::INFINITY);
+    assert_eq!(exp(f32::NEG_INFINITY).to_bits(), 0.0_f32.to_bits());
+    assert!(exp(f32::NAN).is_nan() && exp(-f32::NAN).is_nan());
+    // The last argument with a finite result and the first without: `ln(MAX)` is 88.72283905.
+    assert!(exp(f32::from_bits(0x42b1_7217)).is_finite());
+    assert_eq!(exp(f32::from_bits(0x42b1_7218)), f32::INFINITY);
+    assert_eq!(exp(f32::MAX), f32::INFINITY);
+    // Half the smallest subnormal is `2^-150`, and `ln` of it is -103.972077.
+    assert_eq!(exp(-f32::from_bits(0x42cf_f1b4)), f32::from_bits(1));
+    assert_eq!(exp(-f32::from_bits(0x42cf_f1b5)), 0.0);
+    assert_eq!(exp(-f32::MAX), 0.0);
+}
