@@ -58,6 +58,8 @@
 //! - **Harmony**: [`PitchClassSet`], a set of the twelve pitch classes, and the [`Chord`],
 //!   [`Scale`] and [`Key`] (with its [`Mode`]) built on it. A root is a [`PitchClass`], not a
 //!   [`Note`]: no octave is stored.
+//! - **Tuning**: [`Temperament`], the degrees of a scale in cents up to its period: equal steps,
+//!   5-limit just intonation, Pythagorean, or any list of cents or ratios.
 //! - **Durations**: [`NoteDuration`], a note value with a plain, dotted or triplet
 //!   [`NoteModifier`], converted to beats.
 //! - **Meter**: [`TimeSignature`] and the [`MeterMap`] of changes of signature, each turning a
@@ -81,7 +83,7 @@
 //!
 //! - `serde`: `Serialize`/`Deserialize` on the document- and wire-carried types:
 //!   `Note`, `NoteDuration`, the meter vocabulary, the timecode types and the harmony
-//!   types (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), and
+//!   types (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), `Temperament`, and
 //!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
@@ -96,6 +98,7 @@ mod meter;
 mod pitch;
 mod pitch_set;
 mod rhythm;
+mod temperament;
 mod timecode;
 
 pub use tutti_units;
@@ -106,6 +109,7 @@ pub use meter::{BarPosition, MeterChange, MeterMap, MeterMapError, TimeSignature
 pub use pitch::{Note, PitchClass};
 pub use pitch_set::{PitchClassSet, PitchClassSetIter};
 pub use rhythm::{BeatsPerBar, NoteDuration, NoteModifier, NoteValue};
+pub use temperament::{Temperament, TemperamentError};
 pub use timecode::{SmpteFrameRate, SmpteTimecode, TryFromSmpteTimecodeError};
 
 #[cfg(doctest)]

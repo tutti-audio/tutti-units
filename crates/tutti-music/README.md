@@ -14,6 +14,7 @@ What is in it:
 
 - **Notes**: `Note` and `PitchClass`, twelve-tone equal temperament.
 - **Harmony**: `PitchClassSet`, a set of the twelve pitch classes, and the `Chord`, `Scale` and `Key` (with its `Mode`) built on it.
+- **Tuning**: `Temperament`, the degrees of a scale in cents up to its period: equal steps, 5-limit just intonation, Pythagorean, or any list of cents or ratios.
 - **Durations**: `NoteDuration`, a note value with a plain, dotted or triplet modifier, converted to beats.
 - **Meter**: `TimeSignature`, the `MeterMap` of changes of signature, and `BarNumber`.
 - **Timecode**: `SmpteFrameRate` and the `SmpteTimecode` it counts, drop-frame labels included.
