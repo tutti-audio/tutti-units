@@ -7,7 +7,7 @@
 
 use crate::common::{R, Rng, pt};
 use tutti_tempo::{TempoError, TempoMap, TempoPoint, Transition};
-use tutti_units::{Beat, Bpm, Frame, FrameOffset, Seconds};
+use tutti_units::{Beat, Bpm, Frame, FrameOffset, PlaybackRate, Seconds};
 
 /// 4 beats at 120 are 2.0 s, frame 96 000; a step reads back the tempo it was
 /// given, not `bpm / 60 * 60`.
@@ -774,4 +774,93 @@ fn point_after_is_the_first_point_strictly_after_the_beat() {
         None,
         "a point on the beat is not after it"
     );
+}
+
+/// A step, a ramp in time, a ramp in beats that jumps at its end, and a step. The time of each
+/// beat is the integral of `60 / tempo` over the beats to it, in closed form, and scaling every
+/// tempo divides it by the factor.
+///
+/// - 0 to 4 at 1 beat/s: 4 s.
+/// - 4 to 10, 1 to 2 beats/s linear in time: `2 * 6 / (1 + 2)` = 4 s; 2.5 beats in are
+///   `s + s^2/8`, 2 s.
+/// - 10 to 16, 2 to 4 beats/s linear in beats: `s = 3 ln(1 + b / 6)`.
+/// - From 16, 1.5 beats/s.
+#[test]
+fn scaling_the_tempo_divides_the_time_of_every_beat() {
+    let map = TempoMap::new([
+        pt(0.0, 60.0, Transition::Step),
+        pt(4.0, 60.0, Transition::RampTime { end: None }),
+        pt(
+            10.0,
+            120.0,
+            Transition::RampBeats {
+                end: Bpm::new(240.0),
+            },
+        ),
+        pt(16.0, 90.0, Transition::Step),
+    ])
+    .unwrap();
+    let at_16 = 8.0 + 3.0 * libm::log(2.0);
+    let times = [
+        (-2.0, -2.0),
+        (0.0, 0.0),
+        (4.0, 4.0),
+        (6.5, 6.0),
+        (10.0, 8.0),
+        (13.0, 8.0 + 3.0 * libm::log(1.5)),
+        (16.0, at_16),
+        (19.0, at_16 + 2.0),
+    ];
+    for factor in [0.25, 0.5, 1.0, 1.02, 4.0] {
+        let scaled = map.scaled(PlaybackRate::new(factor).unwrap()).unwrap();
+        for (beat, seconds) in times {
+            let read = scaled.seconds_at(Beat::new(beat)).get();
+            assert!(
+                (read - seconds / factor).abs() < 1e-12 * (1.0 + seconds.abs() / factor),
+                "{factor} at beat {beat}: {read}"
+            );
+        }
+        let tempo = scaled.tempo_at(Beat::new(16.0)).get();
+        assert!((tempo - 90.0 * factor).abs() < 1e-12, "{tempo}");
+    }
+}
+
+/// A tempo that is no `Bpm` once scaled is refused and named by its point, the end of a ramp
+/// too. Nothing is clamped.
+#[test]
+fn a_scaled_tempo_out_of_range_is_refused() {
+    let double = PlaybackRate::new(2.0).unwrap();
+    let half = PlaybackRate::new(0.5).unwrap();
+    let fast = TempoMap::new([
+        pt(0.0, 120.0, Transition::Step),
+        pt(4.0, f64::MAX, Transition::Step),
+    ])
+    .unwrap();
+    assert_eq!(fast.scaled(double), Err(TempoError::TempoOutOfRange(1)));
+    let slow = TempoMap::constant(Bpm::new(f64::MIN_POSITIVE).unwrap());
+    assert_eq!(slow.scaled(half), Err(TempoError::TempoOutOfRange(0)));
+    let ramp = TempoMap::new([
+        pt(
+            0.0,
+            120.0,
+            Transition::RampTime {
+                end: Bpm::new(f64::MIN_POSITIVE),
+            },
+        ),
+        pt(4.0, 120.0, Transition::Step),
+    ])
+    .unwrap();
+    assert_eq!(ramp.scaled(half), Err(TempoError::TempoOutOfRange(0)));
+}
+
+/// 1e308 beats at 1 beat/s are 1e308 s, and four times that is no `f64`.
+#[test]
+fn a_scaled_stretch_too_long_to_time_is_refused() {
+    let map = TempoMap::new([
+        pt(0.0, 60.0, Transition::Step),
+        pt(1e308, 60.0, Transition::Step),
+    ])
+    .unwrap();
+    let quarter = PlaybackRate::new(0.25).unwrap();
+    assert_eq!(map.scaled(quarter), Err(TempoError::Unrepresentable(0)));
 }

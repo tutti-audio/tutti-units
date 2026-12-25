@@ -3,7 +3,7 @@ use crate::first_frame_at_or_after;
 use crate::point::{TempoPoint, Transition};
 use crate::segment::Seg;
 use alloc::vec::Vec;
-use tutti_units::{Beat, BeatDuration, Bpm, Frame, SampleRate, Seconds};
+use tutti_units::{Beat, BeatDuration, Bpm, Frame, PlaybackRate, SampleRate, Seconds};
 
 /// A list of tempo changes that converts between beats, seconds and frames.
 ///
@@ -172,6 +172,47 @@ impl TempoMap {
             segs.push(s);
         }
         Ok(Self { pts, segs })
+    }
+
+    /// Returns the map with every tempo multiplied by `factor`, the beats unmoved: the same
+    /// song at another speed. The time of every beat, before beat 0 too, is this map's divided
+    /// by `factor`.
+    ///
+    /// Each point keeps its beat and its [`Transition`], and both ends of a ramp are scaled: a
+    /// tempo linear in time or in beats stays so. Allocates.
+    ///
+    /// # Errors
+    ///
+    /// [`TempoError::TempoOutOfRange`] if a point's tempo, or the end of its ramp, times
+    /// `factor` is not a [`Bpm`]; nothing is clamped. [`TempoError::Unrepresentable`] if a
+    /// stretch between two points then lasts too long or too short for an `f64`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::{Beat, Bpm, PlaybackRate, Seconds};
+    ///
+    /// let map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// let faster = map.scaled(PlaybackRate::new(1.25).unwrap())?;
+    /// assert_eq!(faster.constant_tempo(), Bpm::new(150.0));
+    /// assert_eq!(faster.seconds_at(Beat::new(5.0)), Seconds::new(2.0));
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
+    pub fn scaled(&self, factor: PlaybackRate) -> Result<Self, TempoError> {
+        let mut points = self.pts.clone();
+        for (i, point) in points.iter_mut().enumerate() {
+            let scale = |tempo: Bpm| {
+                Bpm::new(tempo.get() * factor.get()).ok_or(TempoError::TempoOutOfRange(i))
+            };
+            point.tempo = scale(point.tempo)?;
+            if let Transition::RampTime { end } | Transition::RampBeats { end } =
+                &mut point.transition
+            {
+                *end = end.map(scale).transpose()?;
+            }
+        }
+        Self::new(points)
     }
 
     /// Returns the points the map was built from, in beat order.
