@@ -70,7 +70,7 @@ impl<'a> TempoView<'a> {
 
     /// Returns the sample rate frames are counted at.
     #[must_use]
-    pub fn rate(&self) -> SampleRate {
+    pub fn sample_rate(&self) -> SampleRate {
         self.rate
     }
 
