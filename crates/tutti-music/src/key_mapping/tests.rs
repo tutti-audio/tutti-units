@@ -76,9 +76,10 @@ fn the_formal_octave_is_one_interval_for_every_key() {
     let just = Temperament::just();
     let fifths = KeyMapping::linear(60, 60, hz(264.0))
         .unwrap()
-        .with_pattern(2, [Some(0), Some(1)], 7)
+        .with_pattern(2, [Some(0), Some(2)], 7)
         .unwrap();
-    assert_hz(fifths.pitch(&just, 63), 264.0 * 16.0 / 15.0 * 3.0 / 2.0);
+    // 9/8 and a fifth is 27/16; the degree a fifth's degrees further on, degree 9, is 5/3.
+    assert_hz(fifths.pitch(&just, 63), 264.0 * 9.0 / 8.0 * 3.0 / 2.0);
     // Degrees outside the period, and a formal octave below zero.
     let down = KeyMapping::linear(60, 60, hz(264.0))
         .unwrap()
