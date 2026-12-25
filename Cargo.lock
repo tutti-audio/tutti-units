@@ -739,6 +739,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tutti-scala"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "tutti-music",
+ "tutti-units",
+]
+
+[[package]]
 name = "tutti-tempo"
 version = "0.1.0"
 dependencies = [

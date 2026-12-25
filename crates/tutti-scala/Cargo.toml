@@ -1,0 +1,26 @@
+[package]
+name = "tutti-scala"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Parses Scala scale files (.scl) and keyboard mappings (.kbm) into tutti-music's temperaments and key mappings"
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+exclude = ["tests/"]
+keywords = ["audio", "music", "scala", "microtuning", "no_std"]
+categories = ["multimedia::audio", "parser-implementations", "no-std"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# `Temperament` and `KeyMapping`, which the two files are read into.
+tutti-music = { version = "0.1.0", path = "../tutti-music" }
+tutti-units = { version = "0.1.0", path = "../tutti-units" }
+# The `Error` derive of the crate's error types.
+thiserror = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
