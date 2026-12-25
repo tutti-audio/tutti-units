@@ -33,9 +33,10 @@ pub enum TemperamentError {
 /// any interval above zero can be one. The degrees between are kept in the order given and need
 /// not rise.
 ///
-/// A temperament has no key and no frequency: which key plays which degree, and at what
-/// reference pitch, is not part of it. [`Scale`](crate::Scale) is another thing: a set of the
-/// twelve pitch classes, with no tuning.
+/// A temperament has no key and no frequency. A [`KeyMapping`](crate::KeyMapping) says which key
+/// plays which degree and at what frequency, so a different reference pitch (A at 432 Hz) is a
+/// different mapping of the same temperament. [`Scale`](crate::Scale) is another thing: a set of
+/// the twelve pitch classes, with no tuning.
 ///
 /// # Examples
 ///

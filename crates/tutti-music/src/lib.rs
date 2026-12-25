@@ -54,12 +54,14 @@
 //! # What is in it
 //!
 //! - **Notes**: [`Note`] and [`PitchClass`], twelve-tone equal temperament in scientific pitch
-//!   notation (middle C is C4), ordered by pitch. A MIDI note number is not part of them.
+//!   notation (middle C is C4), ordered by pitch. A MIDI note number is not part of them
+//!   ([`KeyMapping`] takes one).
 //! - **Harmony**: [`PitchClassSet`], a set of the twelve pitch classes, and the [`Chord`],
 //!   [`Scale`] and [`Key`] (with its [`Mode`]) built on it. A root is a [`PitchClass`], not a
 //!   [`Note`]: no octave is stored.
 //! - **Tuning**: [`Temperament`], the degrees of a scale in cents up to its period: equal steps,
-//!   5-limit just intonation, Pythagorean, or any list of cents or ratios.
+//!   5-limit just intonation, Pythagorean, or any list of cents or ratios; and [`KeyMapping`],
+//!   which MIDI key plays which degree and at what reference frequency.
 //! - **Durations**: [`NoteDuration`], a note value with a plain, dotted or triplet
 //!   [`NoteModifier`], converted to beats.
 //! - **Meter**: [`TimeSignature`] and the [`MeterMap`] of changes of signature, each turning a
@@ -83,7 +85,7 @@
 //!
 //! - `serde`: `Serialize`/`Deserialize` on the document- and wire-carried types:
 //!   `Note`, `NoteDuration`, the meter vocabulary, the timecode types and the harmony
-//!   types (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), `Temperament`, and
+//!   types (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), `Temperament`, `KeyMapping`, and
 //!   `tutti-units`' `serde` with them.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
@@ -94,6 +96,7 @@ extern crate alloc;
 
 mod bars;
 mod harmony;
+mod key_mapping;
 mod meter;
 mod pitch;
 mod pitch_set;
@@ -105,6 +108,7 @@ pub use tutti_units;
 
 pub use bars::{BarCount, BarNumber};
 pub use harmony::{Chord, Key, Mode, Scale};
+pub use key_mapping::{KeyMapping, KeyMappingError};
 pub use meter::{BarPosition, MeterChange, MeterMap, MeterMapError, TimeSignature};
 pub use pitch::{Note, PitchClass};
 pub use pitch_set::{PitchClassSet, PitchClassSetIter};

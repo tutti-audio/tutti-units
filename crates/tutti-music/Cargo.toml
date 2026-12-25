@@ -19,7 +19,7 @@ default = []
 # Enables `Serialize`/`Deserialize` on the values a document or a wire carries:
 # `Note`, `NoteDuration`, the meter vocabulary (`TimeSignature`, `BarPosition`,
 # `MeterChange`, `MeterMap`), the timecode types (`SmpteFrameRate`, `SmpteTimecode`), the harmony types
-# (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), `Temperament`, with the
+# (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), `Temperament`, `KeyMapping`, with the
 # unit newtypes they are built from.
 serde = ["dep:serde", "tutti-units/serde"]
 
