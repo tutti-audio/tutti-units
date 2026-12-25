@@ -378,3 +378,85 @@ fn a_negative_offset_moves_back_by_that_many_counts() {
         (7_u64 << 32) + (1 << 31) + 5
     );
 }
+
+/// The counts an offset of `counts` counts moves, by integers: its magnitude to the nearest
+/// count, ties away from zero, stopping at `u64::MAX`; a NaN is 0.
+fn nearest_count(counts: f64) -> u64 {
+    let bits = counts.to_bits();
+    let exponent = (bits >> 52) as i32 & 0x7ff;
+    let mantissa = bits & ((1 << 52) - 1);
+    if exponent == 0x7ff {
+        return if mantissa == 0 { u64::MAX } else { 0 };
+    }
+    // The magnitude is `m * 2^e`.
+    let (m, e) = match exponent {
+        0 => (mantissa, -1074),
+        _ => (mantissa | 1 << 52, exponent - 1075),
+    };
+    match e {
+        12.. if m != 0 => u64::MAX,
+        0.. => u64::try_from(u128::from(m) << e.min(64)).unwrap_or(u64::MAX),
+        -63..0 => (m + (1 << (-e - 1))) >> -e,
+        _ => 0,
+    }
+}
+
+/// An offset of `counts` counts, forward from the start and back from the last position, moves
+/// [`nearest_count`] of them.
+fn assert_moves_the_nearest_count(counts: f64) {
+    // A power of two, so the offset in frames is exact and scales back to `counts`, but for the
+    // counts too small for that, which are all under half of one.
+    let frames = counts / ReadPosition::COUNTS_PER_FRAME;
+    let moved = nearest_count(counts);
+    if counts >= 0.0 || counts.is_nan() {
+        let got = ReadPosition::ZERO.saturating_add_frames(frames);
+        assert_eq!(got.get(), moved, "{counts:e} counts forward");
+    }
+    if counts <= 0.0 || counts.is_nan() {
+        let got = ReadPosition::MAX.saturating_add_frames(frames);
+        assert_eq!(got.get(), u64::MAX - moved, "{counts:e} counts back");
+    }
+}
+
+#[test]
+fn an_offset_is_the_nearest_count_at_every_edge_and_at_random() {
+    let mut edges = [0.0, f64::MIN_POSITIVE, f64::MAX, f64::INFINITY, f64::NAN].to_vec();
+    // Ties, and whole counts, where a float's spacing is under, at and over a count.
+    for whole in [0.0, 1.0, 2.0, 3.0, 1e6, 4_294_967_295.0, 4_294_967_296.0] {
+        edges.extend([whole, whole + 0.25, whole + 0.5, whole + 0.75]);
+    }
+    for power in [31, 32, 51, 52, 53, 62, 63, 64, 65] {
+        let at = f64::from_bits((1023 + power) << 52);
+        edges.extend([
+            at - 1.5,
+            at - 1.0,
+            at - 0.5,
+            at,
+            at + 0.5,
+            at + 1.0,
+            at + 1.5,
+        ]);
+    }
+    for edge in edges {
+        for x in [edge.next_down(), edge, edge.next_up()] {
+            assert_moves_the_nearest_count(x);
+            assert_moves_the_nearest_count(-x);
+        }
+    }
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut draw = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    for _ in 0..100_000 {
+        // Any float, and one with its magnitude among the counts, on a half count or beside it.
+        assert_moves_the_nearest_count(f64::from_bits(draw()));
+        let half = (draw() >> (11 + draw() % 53)) as f64 / 2.0;
+        for x in [half.next_down(), half, half.next_up()] {
+            assert_moves_the_nearest_count(x);
+            assert_moves_the_nearest_count(-x);
+        }
+    }
+}

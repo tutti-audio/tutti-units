@@ -272,8 +272,11 @@ impl ReadPosition {
     #[must_use]
     pub fn saturating_add_frames(self, frames: f64) -> ReadPosition {
         let counts = frames * Self::COUNTS_PER_FRAME;
-        // `as` saturates at the `u64` range and maps NaN to 0.
-        let moved = libm::round(counts.abs()) as u64;
+        // The nearest count, ties away from zero, without a call: this runs per sample. The
+        // addend is the float just under 1/2, so a sum reaches the next whole count only from a
+        // half or more of one (and from `2^52` up, where a float is whole, it changes nothing).
+        // `as` truncates, saturates at the `u64` range and maps NaN to 0.
+        let moved = (counts.abs() + 0.499_999_999_999_999_94) as u64;
         ReadPosition(if counts >= 0.0 {
             self.0.saturating_add(moved)
         } else {
