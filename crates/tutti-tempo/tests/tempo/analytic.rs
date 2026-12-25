@@ -617,7 +617,7 @@ fn a_view_answers_the_closed_forms_across_a_step_and_a_ramp() {
     ])
     .unwrap();
     let mut view = m.view(R);
-    assert_eq!(view.rate(), R);
+    assert_eq!(view.sample_rate(), R);
     // 4 beats at 90 BPM: 2.666.. s.
     assert_eq!(view.frame_at_or_after(Beat::new(3.0)), Frame::new(96_000));
     assert_eq!(view.beat_at_frame(Frame::new(96_000)), Beat::new(3.0));
