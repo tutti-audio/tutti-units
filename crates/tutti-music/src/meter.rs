@@ -138,8 +138,9 @@ pub struct BarPosition {
 }
 
 impl BarPosition {
-    /// Returns whether this position is on a bar's first beat, within a thousandth of a quarter
-    /// note.
+    /// Returns whether this position is a bar line: the first notated beat, exactly at its
+    /// start. A position any distance past the line, a rounding step included, is not one; for
+    /// "in the first beat of a bar" compare [`beat_in_bar`](Self::beat_in_bar) with 1.
     ///
     /// # Examples
     ///
@@ -149,12 +150,13 @@ impl BarPosition {
     ///
     /// let sig = TimeSignature::from_numbers(4, 4).unwrap();
     /// assert!(sig.bar_at(Beat::new(8.0)).is_downbeat());
+    /// assert!(!sig.bar_at(Beat::new(8.0_f64.next_up())).is_downbeat());
     /// assert!(!sig.bar_at(Beat::new(9.0)).is_downbeat());
     /// ```
     #[inline]
     #[must_use]
     pub fn is_downbeat(&self) -> bool {
-        self.beat_in_bar.get() == 1 && self.fraction.get().abs() < DOWNBEAT_EPSILON
+        self.beat_in_bar.get() == 1 && self.fraction == BeatDuration::ZERO
     }
 
     /// Returns the position where the notated beat this position is in starts.
@@ -172,13 +174,6 @@ impl BarPosition {
         self.signature.beat_length()
     }
 }
-
-/// How close to a beat's onset counts as being *on* it.
-///
-/// Beat positions arrive as accumulated `f64`s, so an exact compare would miss a
-/// downbeat by an ULP. One-thousandth of a quarter note is far below audible
-/// placement and far above the accumulated error of a realistic project.
-const DOWNBEAT_EPSILON: f64 = 1e-3;
 
 /// Slack when counting whole bars in a segment, as a fraction of one bar.
 ///
@@ -591,8 +586,17 @@ impl MeterMap {
         }
     }
 
-    /// Returns the first bar line at or after `beat`; a beat within a thousandth of a quarter
-    /// note of a bar line counts as on it.
+    /// Returns the first bar line at or after `beat`.
+    ///
+    /// The bar lines are the beats [`bar_start`](Self::bar_start) gives, and the comparison is
+    /// exact: a beat on a line gives that line, and any beat past it gives the next one. So the
+    /// first line strictly after `beat` is the line at or after the next `f64`:
+    /// `next_bar_line(Beat::new(beat.get().next_up()))`. A beat that was computed, and may be a
+    /// rounding step past the line it means, is past it; a caller that has such a beat asks from
+    /// as far before it as its own arithmetic can err.
+    ///
+    /// A NaN beat reads as beat 0. A beat past the last bar number in the `i64` range gives a
+    /// line that is not after it.
     ///
     /// # Examples
     ///
@@ -608,14 +612,16 @@ impl MeterMap {
     /// .unwrap();
     /// assert_eq!(map.next_bar_line(Beat::new(9.0)), Beat::new(11.5));
     /// assert_eq!(map.next_bar_line(Beat::new(8.0)), Beat::new(8.0));
+    /// // Strictly after the line at beat 8.
+    /// assert_eq!(map.next_bar_line(Beat::new(8.0_f64.next_up())), Beat::new(11.5));
     /// ```
     #[must_use]
     pub fn next_bar_line(&self, beat: Beat) -> Beat {
         let position = self.bar_at(beat);
-        if position.is_downbeat() {
-            position.bar_start
-        } else {
+        if position.bar_start < beat {
             self.bar_start(position.bar + BarCount::new(1))
+        } else {
+            position.bar_start
         }
     }
 

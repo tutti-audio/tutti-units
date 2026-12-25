@@ -863,3 +863,82 @@ fn bar_at_saturates_at_the_ends_of_the_bar_range_and_reads_nan_as_the_origin() {
     );
     assert_eq!(map.bar_at(Beat::new(f64::NAN)), map.bar_at(Beat::ZERO));
 }
+
+fn map_of(changes: &[(f64, u32, u32)]) -> MeterMap {
+    MeterMap::new(changes.iter().map(|&(beat, top, bottom)| {
+        MeterChange::new(
+            Beat::new(beat),
+            TimeSignature::from_numbers(top, bottom).unwrap(),
+        )
+    }))
+    .unwrap()
+}
+
+/// On the line `bar_start(bar)`, one `f64` before it and one after it, for each bar of `bars`.
+fn assert_lines_are_exact(map: &MeterMap, bars: core::ops::Range<i64>) {
+    for n in bars {
+        let line = map.bar_start(BarNumber::new(n));
+        let next = map.bar_start(BarNumber::new(n + 1));
+        let before = Beat::new(line.get().next_down());
+        let after = Beat::new(line.get().next_up());
+        assert!(line < next, "bar {n}");
+        assert_eq!(map.next_bar_line(before), line, "before bar {n}");
+        assert_eq!(map.next_bar_line(line), line, "on bar {n}");
+        assert_eq!(map.next_bar_line(after), next, "after bar {n}");
+        assert!(map.bar_at(line).is_downbeat(), "on bar {n}");
+        assert!(!map.bar_at(before).is_downbeat(), "before bar {n}");
+        assert!(!map.bar_at(after).is_downbeat(), "after bar {n}");
+    }
+}
+
+#[test]
+fn a_bar_line_is_itself_and_the_next_f64_is_past_it() {
+    assert_lines_are_exact(&map_of(&[(0.0, 4, 4)]), -3..20);
+    assert_lines_are_exact(&map_of(&[(0.0, 4, 4), (8.0, 7, 8)]), -3..20);
+    // A change that cuts a bar short, and one at a beat that is no dyadic fraction.
+    assert_lines_are_exact(&map_of(&[(0.0, 4, 4), (6.0, 3, 4)]), -3..20);
+    assert_lines_are_exact(&map_of(&[(0.0, 4, 4), (7.0 / 3.0, 7, 8)]), -3..40);
+    assert_lines_are_exact(&map_of(&[(0.0, 3, 4), (0.1, 5, 16), (4.1, 4, 4)]), -3..20);
+}
+
+#[test]
+fn bar_lines_are_exact_at_large_beats() {
+    // 2^32 beats is 2^30 bars of 4/4: the change is on a line.
+    let change = 4_294_967_296.0;
+    let map = map_of(&[(0.0, 4, 4), (change, 7, 8)]);
+    let first = (1_i64 << 30) + 1;
+    assert_eq!(map.bar_start(BarNumber::new(first)), Beat::new(change));
+    assert_lines_are_exact(&map, first - 8..first + 40);
+    // Near beat 2^40 the `f64`s are 2^-12 apart.
+    let far = first + (1_i64 << 38);
+    assert_lines_are_exact(&map, far..far + 40);
+}
+
+#[test]
+fn a_bar_line_closer_than_a_thousandth_after_another_is_found() {
+    let map = map_of(&[(0.0, 4, 4), (4.0005, 3, 4)]);
+    assert_eq!(
+        map.next_bar_line(Beat::new(4.0_f64.next_up())),
+        Beat::new(4.0005)
+    );
+    assert_eq!(map.next_bar_line(Beat::new(4.0004)), Beat::new(4.0005));
+}
+
+#[test]
+fn next_bar_line_of_a_nan_beat_is_beat_0() {
+    let map = map_of(&[(0.0, 4, 4)]);
+    assert_eq!(map.next_bar_line(Beat::new(f64::NAN)), Beat::ZERO);
+}
+
+#[test]
+fn next_bar_line_past_the_last_bar_number_gives_a_line_not_after_the_beat() {
+    let map = map_of(&[(0.0, 4, 4), (8.0, 7, 8)]);
+    for beat in [1e300, f64::MAX, f64::INFINITY] {
+        let line = map.next_bar_line(Beat::new(beat));
+        assert!(
+            line.get().is_finite() && line.get() <= beat,
+            "{beat}: {line:?}"
+        );
+    }
+    assert!(map.next_bar_line(Beat::new(-1e300)).get() >= -1e300);
+}
