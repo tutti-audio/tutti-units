@@ -167,6 +167,32 @@ fn min_and_max_choose_a_number_over_nan_and_a_stated_zero() {
     extremes::<f64>();
 }
 
+/// `signum` is the sign of a zero and of an infinity as of any number, and hands a NaN back as
+/// it came, sign and payload.
+#[test]
+fn signum_takes_the_sign_bit_and_returns_a_nan_as_it_came() {
+    for (x, want) in [
+        (0.0_f32, 1.0_f32),
+        (-0.0, -1.0),
+        (f32::INFINITY, 1.0),
+        (f32::NEG_INFINITY, -1.0),
+        (f32::from_bits(1), 1.0),
+        (-f32::MIN_POSITIVE, -1.0),
+    ] {
+        assert_eq!(<f32 as Real>::signum(x).to_bits(), want.to_bits(), "{x}");
+        let (x, want) = (f64::from(x), f64::from(want));
+        assert_eq!(<f64 as Real>::signum(x).to_bits(), want.to_bits(), "{x}");
+    }
+    for bits in [0x7fc0_1234_u32, 0xffc0_0001, 0x7f80_0001] {
+        let x = f32::from_bits(bits);
+        assert_eq!(<f32 as Real>::signum(x).to_bits(), bits);
+    }
+    for bits in [0x7ff8_0000_0000_1234_u64, 0xfff8_0000_0000_0001] {
+        let x = f64::from_bits(bits);
+        assert_eq!(<f64 as Real>::signum(x).to_bits(), bits);
+    }
+}
+
 fn phase_at(count: u64) -> RunningPhase {
     RunningPhase::ZERO.wrapping_add(PhaseStep::new(count))
 }

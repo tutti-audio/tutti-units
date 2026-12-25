@@ -456,7 +456,8 @@ macro_rules! real_impl {
                 if <$t>::is_nan(self) {
                     self
                 } else {
-                    libm::$copysign(1.0, self)
+                    // A bit operation: `core`'s, which a loop inlines and vectorizes.
+                    <$t>::copysign(1.0, self)
                 }
             }
             #[inline]
