@@ -138,6 +138,35 @@ fn atan_of_one_is_a_quarter_pi_and_sqrt_of_four_is_two() {
     assert_eq!(<f64 as Real>::sqrt(4.0), 2.0);
 }
 
+/// The bits of `min` and `max` where the answer is not one of two ordered numbers: a NaN loses
+/// from either side, and of two zeros `min` gives the second and `max` the first.
+fn extremes<R: Real + From<f32>>() {
+    let bits = |x: R| Into::<f64>::into(x).to_bits();
+    let v = |x: f32| R::from(x);
+    let want = |x: f64| x.to_bits();
+    for (a, b) in [(0.0_f32, -0.0_f32), (-0.0, 0.0)] {
+        assert_eq!(bits(v(a).min(v(b))), want(f64::from(b)), "min({a}, {b})");
+        assert_eq!(bits(v(a).max(v(b))), want(f64::from(a)), "max({a}, {b})");
+    }
+    for (a, b) in [(1.0_f32, 2.0_f32), (2.0, 1.0)] {
+        assert_eq!(v(a).min(v(b)), v(1.0));
+        assert_eq!(v(a).max(v(b)), v(2.0));
+    }
+    for x in [-3.0, 3.0] {
+        for (a, b) in [(R::NAN, v(x)), (v(x), R::NAN)] {
+            assert_eq!(a.min(b), v(x));
+            assert_eq!(a.max(b), v(x));
+        }
+    }
+    assert!(R::NAN.min(R::NAN).is_nan() && R::NAN.max(R::NAN).is_nan());
+}
+
+#[test]
+fn min_and_max_choose_a_number_over_nan_and_a_stated_zero() {
+    extremes::<f32>();
+    extremes::<f64>();
+}
+
 fn phase_at(count: u64) -> RunningPhase {
     RunningPhase::ZERO.wrapping_add(PhaseStep::new(count))
 }

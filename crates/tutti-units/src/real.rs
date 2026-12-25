@@ -9,11 +9,11 @@ use crate::{Quantity, RunningPhase};
 /// A real number type DSP code is generic over: `f32` or `f64`. A filter, an oscillator or any
 /// other routine written over `R: Real` runs at either width.
 ///
-/// Its math goes through the `libm` crate, never the standard library's float
-/// methods, so a result is the same on every platform. A concrete `f32` or
-/// `f64` call (`x.sqrt()`) resolves to the standard library's inherent method;
-/// generic code over `R: Real`, or the qualified `<f32 as Real>::sqrt(x)`,
-/// reaches `libm`.
+/// A result is the same on every platform: its math goes through the `libm` crate, never the
+/// standard library's float methods, apart from the comparisons of [`min`](Real::min),
+/// [`max`](Real::max) and [`clamp`](Real::clamp), written here. A concrete `f32` or `f64` call
+/// (`x.sqrt()`) resolves to the standard library's inherent method; generic code over `R: Real`,
+/// or the qualified `<f32 as Real>::sqrt(x)`, reaches this trait's.
 ///
 /// ```
 /// use tutti_units::Real;
@@ -251,10 +251,12 @@ pub trait Real:
     /// unless the single rounding is needed.
     #[must_use]
     fn mul_add(self, a: Self, b: Self) -> Self;
-    /// The smaller of the two; a NaN loses to a number.
+    /// The smaller of the two; a NaN loses to a number. Of two that compare equal, a `-0.0`
+    /// and a `+0.0`, the answer is `other`.
     #[must_use]
     fn min(self, other: Self) -> Self;
-    /// The larger of the two; a NaN loses to a number.
+    /// The larger of the two; a NaN loses to a number. Of two that compare equal, a `-0.0`
+    /// and a `+0.0`, the answer is `self`.
     #[must_use]
     fn max(self, other: Self) -> Self;
     /// The value limited to `min..=max`; a NaN is returned unchanged.
@@ -281,7 +283,7 @@ macro_rules! real_impl {
         $abs:ident, $floor:ident, $ceil:ident, $round:ident, $roundeven:ident, $atan:ident,
         $sqrt:ident, $exp:ident, $expm1:ident, $log1p:ident, $exp2:ident,
         $ln:ident, $log10:ident, $pow:ident, $sin:ident, $cos:ident, $tan:ident,
-        $tanh:ident, $atan2:ident, $fma:ident, $min:ident, $max:ident, $copysign:ident,
+        $tanh:ident, $atan2:ident, $fma:ident, $copysign:ident,
         $log2:ident, $asin:ident, $acos:ident, $sinh:ident, $cosh:ident, $hypot:ident
     ) => {
         impl Real for $t {
@@ -419,13 +421,25 @@ macro_rules! real_impl {
             fn mul_add(self, a: Self, b: Self) -> Self {
                 libm::$fma(self, a, b)
             }
+            // Written out: `core`'s `min` and `max` leave the sign of a zero open, and `libm`'s
+            // are calls, which a loop over a block cannot vectorize.
             #[inline]
             fn min(self, other: Self) -> Self {
-                libm::$min(self, other)
+                if <$t>::is_nan(other) || self < other {
+                    self
+                } else {
+                    other
+                }
             }
             #[inline]
             fn max(self, other: Self) -> Self {
-                libm::$max(self, other)
+                // The NaN test is of `other`: in `peak = peak.max(x)` the chain from one call to
+                // the next is then one comparison and one choice.
+                if self >= other || <$t>::is_nan(other) {
+                    self
+                } else {
+                    other
+                }
             }
             #[inline]
             fn clamp(self, min: Self, max: Self) -> Self {
@@ -466,12 +480,12 @@ mod sealed {
 
 real_impl!(
     f32, fabsf, floorf, ceilf, roundf, roundevenf, atanf, sqrtf, expf, expm1f, log1pf, exp2f, logf,
-    log10f, powf, sinf, cosf, tanf, tanhf, atan2f, fmaf, fminf, fmaxf, copysignf, log2f, asinf,
-    acosf, sinhf, coshf, hypotf
+    log10f, powf, sinf, cosf, tanf, tanhf, atan2f, fmaf, copysignf, log2f, asinf, acosf, sinhf,
+    coshf, hypotf
 );
 real_impl!(
     f64, fabs, floor, ceil, round, roundeven, atan, sqrt, exp, expm1, log1p, exp2, log, log10, pow,
-    sin, cos, tan, tanh, atan2, fma, fmin, fmax, copysign, log2, asin, acos, sinh, cosh, hypot
+    sin, cos, tan, tanh, atan2, fma, copysign, log2, asin, acos, sinh, cosh, hypot
 );
 
 #[cfg(test)]
