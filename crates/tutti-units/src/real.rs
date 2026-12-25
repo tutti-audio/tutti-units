@@ -235,7 +235,11 @@ pub trait Real:
     /// The tangent, in radians.
     #[must_use]
     fn tan(self) -> Self;
-    /// The hyperbolic tangent.
+    /// The hyperbolic tangent: odd, never decreasing, and at most 1 in magnitude.
+    ///
+    /// At `f32` it is within 0.501 ulp, a value below `2^-12` in magnitude being its own result;
+    /// above, it is taken as `1 - 2 / (e^(2|x|) + 1)` in `f64` and rounded once. At `f64` it is
+    /// `libm`'s `tanh`.
     #[must_use]
     fn tanh(self) -> Self;
     /// The arctangent, in radians, within `-π/2..=π/2`.
@@ -325,13 +329,26 @@ fn pow_f32(x: f32, y: f32) -> f32 {
     }
 }
 
+// `tanh x` in `f32`. Below `2^-12`, `|x|^3 / 3` is under half the `f32` spacing below `|x|`, so
+// `x` is the correctly rounded value. From there the subtraction from 1 cancels at most 12 of the
+// 53 bits of the `f64` quotient, and the sum `e^(2a) + 1` of a large `a` gives 1.
+#[inline]
+fn tanh_f32(x: f32) -> f32 {
+    let a = libm::fabsf(x);
+    if a < 1.0 / 4096.0 {
+        return x;
+    }
+    let t = 1.0 - 2.0 / (libm::exp2(f64::from(a) * (2.0 * core::f64::consts::LOG2_E)) + 1.0);
+    libm::copysignf(t as f32, x)
+}
+
 macro_rules! real_impl {
     (
         $t:ident,
         $abs:ident, $floor:ident, $ceil:ident, $round:ident, $roundeven:ident, $atan:ident,
         $sqrt:ident, $exp:path, $expm1:ident, $log1p:ident, $exp2:ident,
         $ln:ident, $log10:ident, $pow:path, $sin:ident, $cos:ident, $tan:ident,
-        $tanh:ident, $atan2:ident, $fma:ident, $copysign:ident,
+        $tanh:path, $atan2:ident, $fma:ident, $copysign:ident,
         $log2:ident, $asin:ident, $acos:ident, $sinh:ident, $cosh:ident, $hypot:ident
     ) => {
         impl Real for $t {
@@ -439,7 +456,7 @@ macro_rules! real_impl {
             }
             #[inline]
             fn tanh(self) -> Self {
-                libm::$tanh(self)
+                $tanh(self)
             }
             #[inline]
             fn asin(self) -> Self {
@@ -529,8 +546,8 @@ mod sealed {
 
 real_impl!(
     f32, fabsf, floorf, ceilf, roundf, roundevenf, atanf, sqrtf, exp_f32, expm1f, log1pf, exp2f,
-    logf, log10f, pow_f32, sinf, cosf, tanf, tanhf, atan2f, fmaf, copysignf, log2f, asinf, acosf,
-    sinhf, coshf, hypotf
+    logf, log10f, pow_f32, sinf, cosf, tanf, tanh_f32, atan2f, fmaf, copysignf, log2f, asinf,
+    acosf, sinhf, coshf, hypotf
 );
 real_impl!(
     f64,
@@ -551,7 +568,7 @@ real_impl!(
     sin,
     cos,
     tan,
-    tanh,
+    libm::tanh,
     atan2,
     fma,
     copysign,

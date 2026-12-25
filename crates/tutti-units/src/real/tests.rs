@@ -673,3 +673,60 @@ fn f32_exp_has_the_special_cases_and_ends_of_exp() {
     assert_eq!(exp(-f32::from_bits(0x42cf_f1b5)), 0.0);
     assert_eq!(exp(-f32::MAX), 0.0);
 }
+
+/// The reference is the platform's `f64` `tanh`. A correct rounding is at most 0.5 ulp from it,
+/// the subnormals and the joint at `2^-12` included.
+#[test]
+fn f32_tanh_is_within_half_an_ulp() {
+    for x in patterns(&[0.0, -0.0, 2f32.powi(-12), -2f32.powi(-12), 0.55, 9.01]) {
+        if x.is_nan() {
+            continue;
+        }
+        let exact = f64::from(x).tanh();
+        let got = <f32 as Real>::tanh(x);
+        let error = ulps(got, exact);
+        assert!(
+            error <= 0.501,
+            "tanh({x:e}) is {got:e}, {error} ulp from {exact:e}"
+        );
+    }
+}
+
+#[test]
+fn f32_tanh_never_decreases_is_odd_and_stays_within_one() {
+    let tanh = <f32 as Real>::tanh;
+    // Every value from well under the joint at `2^-12` to well over it, then a spread of the
+    // rest from 0 to infinity.
+    let joint = 2f32.powi(-12).to_bits();
+    let close = (joint - 100_000..joint + 100_000).map(|b| (b, b + 1));
+    let spread = (0..f32::INFINITY.to_bits() - 4099)
+        .step_by(4099)
+        .map(|b| (b, b + 4099));
+    for (a, b) in close.chain(spread) {
+        let (a, b) = (f32::from_bits(a), f32::from_bits(b));
+        let (low, high) = (tanh(a), tanh(b));
+        assert!(low <= high, "tanh({a:e}) = {low:e} is above tanh({b:e})");
+        assert!(high <= 1.0, "tanh({b:e}) = {high:e}");
+        assert_eq!(tanh(-a).to_bits(), (-low).to_bits(), "{a:e}");
+    }
+}
+
+#[test]
+fn f32_tanh_has_the_special_cases_of_tanh() {
+    let tanh = <f32 as Real>::tanh;
+    for (x, want) in [
+        (0.0, 0.0),
+        (f32::INFINITY, 1.0),
+        (f32::MAX, 1.0),
+        (10.0, 1.0),
+        (f32::from_bits(1), f32::from_bits(1)),
+        (f32::MIN_POSITIVE, f32::MIN_POSITIVE),
+        (1e-20, 1e-20),
+        // tanh(1) = 0.761594155955764888.
+        (1.0, 0.761_594_2),
+    ] {
+        assert_eq!(tanh(x).to_bits(), f32::to_bits(want), "tanh({x:e})");
+        assert_eq!(tanh(-x).to_bits(), (-want).to_bits(), "tanh(-{x:e})");
+    }
+    assert!(tanh(f32::NAN).is_nan() && tanh(-f32::NAN).is_nan());
+}
