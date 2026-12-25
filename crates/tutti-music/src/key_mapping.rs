@@ -54,7 +54,7 @@ pub enum KeyMappingError {
     },
 }
 
-/// The degrees of a run of keys that repeats along the keyboard.
+/// The degrees of a group of keys that repeats along the keyboard.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 struct Pattern {
