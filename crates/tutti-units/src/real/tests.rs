@@ -397,3 +397,232 @@ fn log2_hypot_and_the_inverse_and_hyperbolic_functions_hold_their_identities() {
     identities::<f32>();
     identities::<f64>();
 }
+
+/// How far `got` is from `exact`, in units of the `f32` spacing at `exact`. A result past the
+/// largest `f32` by half a spacing or more is infinite.
+fn ulps(got: f32, exact: f64) -> f64 {
+    if got.is_infinite() && exact.abs() >= 2f64.powi(128) - 2f64.powi(103) {
+        let same_sign = f64::from(got.signum()) == exact.signum();
+        return if same_sign { 0.0 } else { f64::INFINITY };
+    }
+    let exponent = ((exact.abs().to_bits() >> 52) as i32 - 1023).clamp(-126, 127);
+    (f64::from(got) - exact).abs() / 2f64.powi(exponent - 23)
+}
+
+/// The reference is the platform's `f64` `pow`, under `1e-8` of an `f32` ulp from the exact
+/// power. A correct rounding is at most 0.5 ulp from it.
+#[test]
+fn f32_powf_is_within_half_an_ulp_of_the_power() {
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut word = move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let check = |x: f32, y: f32| {
+        let exact = f64::from(x).powf(f64::from(y));
+        let got = <f32 as Real>::powf(x, y);
+        let error = ulps(got, exact);
+        assert!(
+            error <= 0.501,
+            "{x:e}^{y:e} is {got:e}, {error} ulp from {exact:e}"
+        );
+    };
+    for _ in 0..20_000 {
+        let unit = (word() >> 11) as f64 / (1_u64 << 53) as f64;
+        // The exponent that puts the result's binary logarithm at `log`.
+        let to = |x: f32, log: f64| (log / f64::from(x).log2()) as f32;
+        let across = -150.0 + 278.0 * unit;
+        let any = f32::from_bits(1 + (word() % 0x7f7f_ffff) as u32);
+        check(any, to(any, across));
+        let step = 1 + (word() % (1 << (word() % 22))) as u32;
+        for near_one in [1.0_f32.to_bits() + step, 1.0_f32.to_bits() - step] {
+            let x = f32::from_bits(near_one);
+            check(x, to(x, across));
+        }
+        let subnormal = f32::from_bits(1 + (word() % 0x007f_ffff) as u32);
+        check(subnormal, to(subnormal, across));
+        check(subnormal, (2.2 * unit - 1.1) as f32);
+        check(any, to(any, -150.5 + 25.0 * unit));
+        check(any, to(any, 127.9 + 0.2 * unit));
+        let negative = -((12.0 * unit - 6.0).exp2() as f32);
+        check(negative, (word() % 81) as f32 - 40.0);
+        check(
+            f32::lit(1e-3 + 300.0 * unit),
+            (word() % 1000) as f32 / 100.0 - 5.0,
+        );
+    }
+}
+
+/// Past `|y| = 2^27` with `x` beside 1 the result is still a number: `(1 - 9 * 2^-24)^-134221856`
+/// is about `e^72`.
+#[test]
+fn f32_powf_of_a_base_beside_one_to_a_huge_power_is_finite() {
+    let x = f32::from_bits(0x3f7f_fff7);
+    let y = f32::from_bits(0xcd00_0034);
+    assert_eq!(<f32 as Real>::powf(x, y), 1.859_537_4e31);
+}
+
+/// `x^1`, `x^-1`, `x^2` and `x^0.5` are the IEEE operations, bit for bit: at a tie (`x * x`
+/// or `1 / x` halfway between two values) the even one.
+#[test]
+fn f32_powf_of_one_two_and_a_half_is_the_ieee_operation() {
+    let same = |got: f32, want: f32, x: f32| {
+        assert_eq!(
+            got.to_bits(),
+            want.to_bits(),
+            "{x:e}: {got:e}, not {want:e}"
+        );
+    };
+    // `(1 + 2^-12)^2` needs 25 bits, and the rest run from the subnormals to the overflow.
+    let ties = [1.0 + 2f32.powi(-12), 1.0 + 3.0 * 2f32.powi(-12)];
+    let spread =
+        (0..0x7f7f_u32).map(|i| f32::from_bits((i << 16) | (i.wrapping_mul(0x9e37) & 0xffff)));
+    let large = (0..4096_u32).map(|i| f32::from_bits(0x7f00_0000 + i * 2011));
+    for x in ties.into_iter().chain(spread).chain(large) {
+        for x in [x, -x] {
+            same(<f32 as Real>::powf(x, 1.0), x, x);
+            same(<f32 as Real>::powf(x, -1.0), 1.0 / x, x);
+            same(<f32 as Real>::powf(x, 2.0), x * x, x);
+            if x > 0.0 {
+                same(<f32 as Real>::powf(x, 0.5), <f32 as Real>::sqrt(x), x);
+            }
+        }
+    }
+}
+
+#[test]
+fn f32_powf_returns_an_exact_power_exactly() {
+    for base in -256_i32..=256 {
+        let mut exact = 1_i128;
+        for k in 0..=40 {
+            let want = exact as f32;
+            if want as i128 == exact {
+                let got = <f32 as Real>::powf(base as f32, k as f32);
+                assert_eq!(got, want, "{base}^{k}");
+            }
+            let Some(next) = exact.checked_mul(i128::from(base)) else {
+                break;
+            };
+            exact = next;
+        }
+    }
+    for k in -149..=127 {
+        assert_eq!(
+            <f32 as Real>::powf(2.0, k as f32),
+            2f32.powi(k.max(-126)) * 2f32.powi((k + 126).min(0))
+        );
+    }
+    for (x, y, want) in [
+        (16.0, 0.25, 2.0),
+        (81.0, 0.75, 27.0),
+        (4.0, 1.5, 8.0),
+        (100.0, 1.5, 1000.0),
+        (1024.0, -0.5, 0.031_25),
+    ] {
+        assert_eq!(<f32 as Real>::powf(x, y), want, "{x}^{y}");
+    }
+}
+
+/// The values C99 (F.10.4.4) and IEEE 754 give `pow`, sign of a zero and of an infinity
+/// included.
+#[test]
+fn f32_powf_has_the_special_cases_of_pow() {
+    const INF: f32 = f32::INFINITY;
+    const NAN: f32 = f32::NAN;
+    let pins = |x: f32, y: f32, want: f32| {
+        let got = <f32 as Real>::powf(x, y);
+        if want.is_nan() {
+            assert!(got.is_nan(), "{x}^{y} is {got}, not NaN");
+        } else {
+            assert_eq!(
+                got.to_bits(),
+                want.to_bits(),
+                "{x}^{y} is {got}, not {want}"
+            );
+        }
+    };
+    let finite = [
+        0.3,
+        2.5,
+        7.0,
+        f32::MIN_POSITIVE,
+        f32::MAX,
+        f32::from_bits(1),
+    ];
+    // `y = ±0` and `x = +1` give 1 for any other argument, a NaN included.
+    for a in finite
+        .into_iter()
+        .flat_map(|a| [a, -a])
+        .chain([0.0, -0.0, INF, -INF, NAN])
+    {
+        pins(a, 0.0, 1.0);
+        pins(a, -0.0, 1.0);
+        pins(1.0, a, 1.0);
+    }
+    // A NaN otherwise gives NaN.
+    for a in [0.0, -1.0, 0.5, 3.0, INF, -INF, NAN] {
+        pins(NAN, if a == 0.0 { 1.0 } else { a }, NAN);
+        if a != 1.0 {
+            pins(a, NAN, NAN);
+        }
+    }
+    let odd = [1.0, 3.0, 7.0, 16_777_215.0];
+    let other = [0.3, 2.5, 4.0, 16_777_216.0, f32::MAX];
+    for y in odd {
+        pins(0.0, -y, INF);
+        pins(-0.0, -y, -INF);
+        pins(0.0, y, 0.0);
+        pins(-0.0, y, -0.0);
+        pins(-INF, -y, -0.0);
+        pins(-INF, y, -INF);
+    }
+    for y in other {
+        for zero in [0.0, -0.0] {
+            pins(zero, -y, INF);
+            pins(zero, y, 0.0);
+        }
+        pins(-INF, -y, 0.0);
+        pins(-INF, y, INF);
+    }
+    for y in [0.3, 3.0, 4.0, f32::MAX, INF] {
+        pins(INF, -y, 0.0);
+        pins(INF, y, INF);
+    }
+    // An infinite exponent.
+    pins(-1.0, INF, 1.0);
+    pins(-1.0, -INF, 1.0);
+    for x in [0.0, 0.5, f32::from_bits(1), 0.999_999_94] {
+        for x in [x, -x] {
+            pins(x, -INF, INF);
+            pins(x, INF, 0.0);
+        }
+    }
+    for x in [1.000_000_1, 3.0, f32::MAX, INF] {
+        for x in [x, -x] {
+            pins(x, -INF, 0.0);
+            pins(x, INF, INF);
+        }
+    }
+    // A negative finite base: NaN at a fractional exponent, the sign of an odd one.
+    for x in [-0.3, -1.0, -2.5, -f32::MAX, -f32::from_bits(1)] {
+        for y in [0.5, -0.5, 1.5, 0.3, -2.5, 8_388_607.5] {
+            pins(x, y, NAN);
+        }
+    }
+    pins(-2.0, 3.0, -8.0);
+    pins(-2.0, -3.0, -0.125);
+    pins(-2.0, 4.0, 16.0);
+    pins(-2.0, -4.0, 0.0625);
+    pins(-1.0, 16_777_215.0, -1.0);
+    pins(-1.0, 16_777_216.0, 1.0);
+    pins(-1.0, f32::MAX, 1.0);
+    // Overflow and underflow keep the sign.
+    pins(-10.0, 39.0, -INF);
+    pins(-10.0, 40.0, INF);
+    pins(-10.0, -47.0, -0.0);
+    pins(-10.0, -48.0, 0.0);
+    pins(10.0, 39.0, INF);
+    pins(10.0, -47.0, 0.0);
+}

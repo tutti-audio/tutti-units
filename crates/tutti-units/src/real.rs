@@ -207,7 +207,20 @@ pub trait Real:
     /// The base-2 logarithm.
     #[must_use]
     fn log2(self) -> Self;
-    /// The value to the power `y`.
+    /// The value to the power `y`, with the special cases of C99's `pow`.
+    ///
+    /// At `f32` it is taken as `2^(y log2 |x|)` in `f64` and rounded once, within 0.501 ulp, so a
+    /// result an `f32` holds exactly is returned exactly. The exponents 1, -1, 2 and 0.5 are the
+    /// IEEE operation (`x`, `1 / x`, `x * x`, the square root), correctly rounded. At `f64` it
+    /// is `libm`'s `pow`.
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f32 as Real>::powf(3.0, 4.0), 81.0);
+    /// assert_eq!(<f32 as Real>::powf(-8.0, 3.0), -512.0);
+    /// assert!(<f32 as Real>::powf(-8.0, 0.25).is_nan());
+    /// ```
     #[must_use]
     fn powf(self, y: Self) -> Self;
     /// The sine, in radians.
@@ -277,12 +290,36 @@ pub trait Real:
     fn is_finite(self) -> bool;
 }
 
+// `x^y` in `f32` through `f64`. `|y log2 x|` is at most 150 where the result is finite and not
+// zero, so the two `f64` functions are out by under 1e-6 of an `f32` ulp before the one rounding.
+//
+// `libm::powf` keeps the arguments C99 gives a value of their own (a zero, infinite or NaN base or
+// exponent, a negative base with a fractional exponent) and the exponents it takes in one IEEE
+// operation: `x * x` and `1 / x` round a tie to even, which the two steps do not.
+#[inline]
+fn pow_f32(x: f32, y: f32) -> f32 {
+    let base = libm::fabsf(x);
+    let exponent = libm::fabsf(y);
+    let ordinary = base > 0.0 && base < f32::INFINITY && exponent < f32::INFINITY;
+    let one_operation = exponent == 1.0 || y == 2.0 || y == 0.5;
+    if !ordinary || one_operation || (x < 0.0 && y != libm::truncf(y)) {
+        return libm::powf(x, y);
+    }
+    let magnitude = libm::exp2(f64::from(y) * libm::log2(f64::from(base))) as f32;
+    // A negative base is here only with a whole `y`, and an odd one keeps the sign.
+    if x < 0.0 && libm::fmodf(y, 2.0) != 0.0 {
+        -magnitude
+    } else {
+        magnitude
+    }
+}
+
 macro_rules! real_impl {
     (
         $t:ident,
         $abs:ident, $floor:ident, $ceil:ident, $round:ident, $roundeven:ident, $atan:ident,
         $sqrt:ident, $exp:ident, $expm1:ident, $log1p:ident, $exp2:ident,
-        $ln:ident, $log10:ident, $pow:ident, $sin:ident, $cos:ident, $tan:ident,
+        $ln:ident, $log10:ident, $pow:path, $sin:ident, $cos:ident, $tan:ident,
         $tanh:ident, $atan2:ident, $fma:ident, $copysign:ident,
         $log2:ident, $asin:ident, $acos:ident, $sinh:ident, $cosh:ident, $hypot:ident
     ) => {
@@ -375,7 +412,7 @@ macro_rules! real_impl {
             }
             #[inline]
             fn powf(self, y: Self) -> Self {
-                libm::$pow(self, y)
+                $pow(self, y)
             }
             #[inline]
             fn sin(self) -> Self {
@@ -481,12 +518,38 @@ mod sealed {
 
 real_impl!(
     f32, fabsf, floorf, ceilf, roundf, roundevenf, atanf, sqrtf, expf, expm1f, log1pf, exp2f, logf,
-    log10f, powf, sinf, cosf, tanf, tanhf, atan2f, fmaf, copysignf, log2f, asinf, acosf, sinhf,
+    log10f, pow_f32, sinf, cosf, tanf, tanhf, atan2f, fmaf, copysignf, log2f, asinf, acosf, sinhf,
     coshf, hypotf
 );
 real_impl!(
-    f64, fabs, floor, ceil, round, roundeven, atan, sqrt, exp, expm1, log1p, exp2, log, log10, pow,
-    sin, cos, tan, tanh, atan2, fma, copysign, log2, asin, acos, sinh, cosh, hypot
+    f64,
+    fabs,
+    floor,
+    ceil,
+    round,
+    roundeven,
+    atan,
+    sqrt,
+    exp,
+    expm1,
+    log1p,
+    exp2,
+    log,
+    log10,
+    libm::pow,
+    sin,
+    cos,
+    tan,
+    tanh,
+    atan2,
+    fma,
+    copysign,
+    log2,
+    asin,
+    acos,
+    sinh,
+    cosh,
+    hypot
 );
 
 #[cfg(test)]
