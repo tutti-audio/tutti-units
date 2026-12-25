@@ -244,11 +244,22 @@ impl From<PhaseIncrement> for PhaseStep {
     #[inline]
     fn from(inc: PhaseIncrement) -> PhaseStep {
         const CYCLE: f64 = 18_446_744_073_709_551_616.0; // 2^64
-        let fraction = inc.0 - libm::trunc(inc.0);
-        // `|fraction| < 1`, so the product's magnitude is below 2^64 and fits an `i128`; the
-        // `u64` cast of the signed count is its value modulo 2^64. NaN (an infinite or NaN
-        // increment) casts to 0.
-        PhaseStep((fraction * CYCLE) as i128 as u64)
+        // Without a call, since this runs per sample: under `2^63` the cast to `i64` truncates
+        // exactly, and from there up a float is whole, as a NaN or an infinity has no
+        // fraction: 0 for all of them.
+        let fraction = if inc.0.abs() < 9_223_372_036_854_775_808.0 {
+            inc.0 - inc.0 as i64 as f64
+        } else {
+            0.0
+        };
+        // `|fraction| < 1`, so the count's magnitude is below 2^64, and a negative one is its
+        // value modulo 2^64.
+        let count = fraction * CYCLE;
+        PhaseStep(if count < 0.0 {
+            ((-count) as u64).wrapping_neg()
+        } else {
+            count as u64
+        })
     }
 }
 

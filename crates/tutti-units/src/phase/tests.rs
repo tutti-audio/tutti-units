@@ -461,3 +461,62 @@ fn nyquist_is_half_a_cycle_a_frame() {
         );
     }
 }
+
+/// The step of an increment of `inc` cycles by integers: the fraction of a cycle past the whole
+/// cycles towards zero, in counts of `2^-64` cycle towards zero, modulo a cycle; a NaN or an
+/// infinity is 0.
+fn step_of(inc: f64) -> u64 {
+    let bits = inc.to_bits();
+    let exponent = (bits >> 52) as i32 & 0x7ff;
+    let mantissa = bits & ((1 << 52) - 1);
+    if exponent == 0x7ff {
+        return 0;
+    }
+    // The magnitude is `m * 2^-s`.
+    let (m, s) = match exponent {
+        0 => (mantissa, 1074),
+        _ => (mantissa | 1 << 52, 1075 - exponent),
+    };
+    let count = match s {
+        ..=0 => 0,
+        1..=64 => ((u128::from(m) % (1 << s)) << (64 - s)) as u64,
+        65..128 => m >> (s - 64),
+        _ => 0,
+    };
+    if inc < 0.0 {
+        count.wrapping_neg()
+    } else {
+        count
+    }
+}
+
+#[test]
+fn a_step_is_the_fraction_of_the_increment_at_every_edge_and_at_random() {
+    let check = |x: f64| {
+        let got = PhaseStep::from(PhaseIncrement::new(x));
+        assert_eq!(got.get(), step_of(x), "{x:e}");
+    };
+    let mut edges = [0.0, 0.25, 0.5, 1.0, 1.5, 3.0, f64::MIN_POSITIVE, f64::MAX].to_vec();
+    edges.extend([f64::INFINITY, f64::NAN]);
+    for power in [
+        -65, -64, -63, -53, -12, -11, -1, 0, 1, 31, 52, 53, 62, 63, 64,
+    ] {
+        let at = f64::from_bits(((1023 + power) as u64) << 52);
+        edges.extend([at, at + 0.25, at * 1.5]);
+    }
+    for edge in edges {
+        for x in [edge.next_down(), edge, edge.next_up()] {
+            check(x);
+            check(-x);
+        }
+    }
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    for _ in 0..200_000 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        // Any float, and one near the cycles an increment is made of.
+        check(f64::from_bits(state));
+        check((state as i64 >> (state % 50)) as f64 / (1u64 << 40) as f64);
+    }
+}
