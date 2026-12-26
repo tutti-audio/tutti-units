@@ -243,6 +243,26 @@ fn frame_count_inverts_from_frame_count_and_to_seconds_follows_it() {
     assert!((timecode(1, 0, 0, 0, Fps30).unwrap().to_seconds().get() - 3600.0).abs() < 0.001);
 }
 
+/// A count as large as there is reads as the frame it is within its day: the hours start again, so
+/// whole days are worth nothing, at every rate.
+#[test]
+fn the_largest_frame_count_reads_as_its_frame_of_the_day() {
+    for Row {
+        rate,
+        frames_in_day: per_day,
+        ..
+    } in RATES
+    {
+        for count in [u64::MAX, u64::MAX - 1_000_000] {
+            assert_eq!(
+                SmpteTimecode::from_frame_count(count, rate),
+                SmpteTimecode::from_frame_count(count % per_day, rate),
+                "{rate:?} {count}"
+            );
+        }
+    }
+}
+
 /// A position survives its word at every rate and at the edges of each field
 /// (the last label of the day, a drop-frame minute's `;02`), and a word no
 /// position encodes reads as none: a rate past the table, an hour of 24, a

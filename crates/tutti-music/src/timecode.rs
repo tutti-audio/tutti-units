@@ -574,11 +574,6 @@ impl SmpteTimecode {
     ///
     /// It is the inverse of [`frame_count`](Self::frame_count). Hours start again after 23.
     ///
-    /// # Panics
-    ///
-    /// In a build with overflow checks, panics if `count` is near `u64::MAX` and the rate is
-    /// drop-frame.
-    ///
     /// # Examples
     ///
     /// ```
@@ -592,6 +587,8 @@ impl SmpteTimecode {
     #[must_use]
     pub fn from_frame_count(count: u64, frame_rate: SmpteFrameRate) -> Self {
         let per_sec = frame_rate.labels_per_second();
+        // Whole days change no label, and without them the added numbers cannot overflow.
+        let count = count % frame_rate.frames_per_day();
         let labelled = if frame_rate.is_drop_frame() {
             let (tens, rem) = (
                 count / DROP_FRAMES_PER_TEN_MINUTES,
