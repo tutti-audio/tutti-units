@@ -942,3 +942,66 @@ fn next_bar_line_past_the_last_bar_number_gives_a_line_not_after_the_beat() {
     }
     assert!(map.next_bar_line(Beat::new(-1e300)).get() >= -1e300);
 }
+
+/// A signature set with one of its bar lines has its bars on every line a bar length from it, whichever is
+/// given, and is the map a list of changes makes.
+#[test]
+fn set_signature_puts_the_bar_lines_where_the_given_one_is() {
+    let three_four = TimeSignature::from_numbers(3, 4).unwrap();
+    let mut on_zero = MeterMap::new([
+        MeterChange::new(Beat::ZERO, TimeSignature::default()),
+        MeterChange::new(Beat::new(8.0), seven_eight()),
+        MeterChange::new(Beat::new(15.0), TimeSignature::default()),
+    ])
+    .unwrap();
+    on_zero.set_signature(three_four, Beat::new(12.0)).unwrap();
+    let plain = MeterMap::new([MeterChange::new(Beat::ZERO, three_four)]).unwrap();
+    assert_eq!(on_zero, plain);
+
+    let short = MeterMap::new([
+        MeterChange::new(Beat::ZERO, three_four),
+        MeterChange::new(Beat::new(1.0), three_four),
+    ])
+    .unwrap();
+    for line in [-2.0, 1.0, 4.0, 301.0] {
+        let mut map = MeterMap::default();
+        map.set_signature(three_four, Beat::new(line)).unwrap();
+        assert_eq!(map, short, "the bar line on beat {line}");
+    }
+}
+
+/// A bar line a rounding step off a multiple of the bar length is that multiple: no sliver of a bar.
+#[test]
+fn set_signature_takes_a_line_within_rounding_of_a_whole_bar_as_whole() {
+    let plain = MeterMap::new([MeterChange::new(Beat::ZERO, seven_eight())]).unwrap();
+    for line in [35.0_f64.next_down(), 35.0, 35.0_f64.next_up()] {
+        let mut map = MeterMap::default();
+        map.set_signature(seven_eight(), Beat::new(line)).unwrap();
+        assert_eq!(map, plain, "the bar line on beat {line}");
+    }
+}
+
+/// A bar line that is no beat is refused and leaves the map as it was.
+#[test]
+fn set_signature_refuses_a_line_that_is_not_finite() {
+    for line in [f64::NAN, f64::INFINITY] {
+        let mut map = MeterMap::default();
+        let refused = map.set_signature(seven_eight(), Beat::new(line));
+        assert!(matches!(refused, Err(MeterMapError::NotFinite { .. })));
+        assert_eq!(map, MeterMap::default());
+    }
+}
+
+/// After the first call the map has room for any signature and line: the calls after it stay in the same
+/// memory.
+#[test]
+fn set_signature_uses_the_memory_the_map_has() {
+    let mut map = MeterMap::default();
+    map.set_signature(seven_eight(), Beat::ZERO).unwrap();
+    let memory = (map.changes.as_ptr(), map.starts.as_ptr());
+    for line in 0..20 {
+        map.set_signature(TimeSignature::default(), Beat::new(f64::from(line)))
+            .unwrap();
+        assert_eq!((map.changes.as_ptr(), map.starts.as_ptr()), memory);
+    }
+}

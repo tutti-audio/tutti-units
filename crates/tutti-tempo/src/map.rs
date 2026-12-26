@@ -7,8 +7,9 @@ use tutti_units::{Beat, BeatDuration, Bpm, Frame, PlaybackRate, SampleRate, Seco
 
 /// A list of tempo changes that converts between beats, seconds and frames.
 ///
-/// A map is built once with [`TempoMap::new`] and not changed afterwards; queries only borrow
-/// it. Building allocates; querying does not.
+/// A map is built with [`TempoMap::new`] and queries only borrow it. Building allocates;
+/// querying does not, and neither does [`set_constant`](TempoMap::set_constant), which gives a
+/// map another single tempo.
 ///
 /// # Examples
 ///
@@ -90,6 +91,37 @@ impl TempoMap {
         Self::new([TempoPoint::step(Beat::ZERO, tempo)]).expect(
             "a Bpm is at least the smallest normal f64, so one step from beat 0 is representable",
         )
+    }
+
+    /// Replaces every point by the one tempo `tempo`, as [`constant`](Self::constant) builds it.
+    ///
+    /// It uses the memory the map has, so it never allocates or frees: an audio callback that is
+    /// told the tempo of each block can call it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_tempo::TempoMap;
+    /// use tutti_units::Bpm;
+    ///
+    /// let mut map = TempoMap::constant(Bpm::new(120.0).unwrap());
+    /// map.set_constant(Bpm::new(90.0).unwrap());
+    /// assert_eq!(map, TempoMap::constant(Bpm::new(90.0).unwrap()));
+    /// ```
+    pub fn set_constant(&mut self, tempo: Bpm) {
+        let point = TempoPoint::step(Beat::ZERO, tempo);
+        // A map has at least one point and one segment, so there is room for one of each.
+        self.pts.clear();
+        self.pts.push(point);
+        self.segs.clear();
+        self.segs.push(Seg::new(
+            point.beat,
+            Seconds::new(0.0),
+            tempo,
+            tempo.get() / 60.0,
+            point.transition,
+            BeatDuration::new(f64::INFINITY),
+        ));
     }
 
     /// Creates a map from `points`, which must be in increasing beat order, the first at beat

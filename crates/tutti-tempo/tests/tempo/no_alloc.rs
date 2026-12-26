@@ -5,7 +5,7 @@ use crate::common::{R, pt};
 use assert_no_alloc::assert_no_alloc;
 use core::num::NonZeroU64;
 use tutti_tempo::{TempoMap, Transition};
-use tutti_units::{Beat, Frame, Seconds};
+use tutti_units::{Beat, Bpm, Frame, Seconds};
 
 #[test]
 fn queries_do_not_allocate() {
@@ -44,4 +44,20 @@ fn queries_do_not_allocate() {
         }
     });
     assert!(acc.is_finite() && acc > 0.0, "the calls ran");
+}
+
+/// Another single tempo is set in the memory the map has, and is the map `constant` builds.
+#[test]
+fn a_constant_tempo_is_set_without_allocating() {
+    let step = |beat, bpm| pt(beat, bpm, Transition::Step);
+    for mut map in [
+        TempoMap::constant(Bpm::new(120.0).unwrap()),
+        TempoMap::new([step(0.0, 100.0), step(3.0, 140.0), step(7.0, 80.0)]).unwrap(),
+    ] {
+        for bpm in [90.0, 133.7] {
+            let tempo = Bpm::new(bpm).unwrap();
+            assert_no_alloc(|| map.set_constant(tempo));
+            assert_eq!(map, TempoMap::constant(tempo));
+        }
+    }
 }

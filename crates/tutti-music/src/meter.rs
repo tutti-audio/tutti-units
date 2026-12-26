@@ -536,6 +536,64 @@ impl MeterMap {
         Ok(Self { changes, starts })
     }
 
+    /// Replaces every change by the one signature `signature`, with its bar lines where one of them
+    /// is on `bar_line`.
+    ///
+    /// When beat 0 is not on a bar line of that signature, the map begins with a short bar from
+    /// beat 0 up to the first line. The map is the same whichever of its bar lines is given.
+    ///
+    /// The first call may allocate room for the two changes that takes. The calls after it on the
+    /// same map do not, so an audio callback that is told the signature and the bar of each block
+    /// can call it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{MeterMap, TimeSignature};
+    /// use tutti_units::Beat;
+    ///
+    /// // 3/4 with a bar line on beat 13, so also on beats 1, 4, 7 and 10.
+    /// let mut map = MeterMap::default();
+    /// map.set_signature(TimeSignature::from_numbers(3, 4).unwrap(), Beat::new(13.0))?;
+    /// assert_eq!(map.next_bar_line(Beat::new(2.0)), Beat::new(4.0));
+    /// assert_eq!(map.bar_at(Beat::new(14.0)).bar_start, Beat::new(13.0));
+    /// # Ok::<(), tutti_music::MeterMapError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`MeterMapError::NotFinite`] if `bar_line` is NaN or infinite; the map is unchanged.
+    pub fn set_signature(
+        &mut self,
+        signature: TimeSignature,
+        bar_line: Beat,
+    ) -> Result<(), MeterMapError> {
+        if !bar_line.get().is_finite() {
+            return Err(MeterMapError::NotFinite {
+                index: 0,
+                beat: bar_line,
+            });
+        }
+        let length = signature.bar_length().get();
+        // The first line from beat 0 on. A remainder within rounding of a whole bar is on beat 0.
+        let floor = libm::floor(bar_line.get() / length);
+        let first = bar_line.get() - floor * length;
+        let short = (first / length).min(1.0 - first / length) > BAR_COUNT_EPSILON;
+
+        self.changes.clear();
+        self.starts.clear();
+        self.changes.reserve(2);
+        self.starts.reserve(2);
+        self.changes.push(MeterChange::new(Beat::ZERO, signature));
+        self.starts.push(BarNumber::FIRST);
+        if short {
+            self.changes
+                .push(MeterChange::new(Beat::new(first), signature));
+            self.starts.push(BarNumber::FIRST + BarCount::new(1));
+        }
+        Ok(())
+    }
+
     /// The bar number each change starts on.
     ///
     /// A change always begins a bar, so a stretch that does not divide evenly ends in a short
