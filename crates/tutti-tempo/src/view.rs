@@ -37,7 +37,7 @@ impl TempoMap {
 ///
 /// ```
 /// use tutti_tempo::{TempoMap, TempoPoint};
-/// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+/// use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 ///
 /// let map = TempoMap::new([
 ///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
@@ -46,6 +46,11 @@ impl TempoMap {
 /// let mut view = map.view(SampleRate::HZ_48000);
 /// assert_eq!(view.frame_at_or_after(Beat::new(4.0)), Frame::new(96_000));
 /// assert_eq!(view.beat_at_frame(Frame::new(96_000)), Beat::new(4.0));
+///
+/// // Four beats at 120 per minute take 2 s; from there the tempo is 180.
+/// assert_eq!(view.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
+/// assert_eq!(view.beat_at_seconds(Seconds::new(2.0)), Beat::new(4.0));
+/// assert_eq!(view.tempo_at(Beat::new(4.0)), Bpm::new(180.0).unwrap());
 /// # Ok::<(), tutti_tempo::TempoError>(())
 /// ```
 #[derive(Clone, Debug)]
@@ -77,6 +82,8 @@ impl<'a> TempoView<'a> {
     }
 
     /// Returns the time from beat 0 to `beat`, as [`TempoMap::seconds_at`] does.
+    ///
+    /// See [`TempoView`](Self#examples) for an example.
     #[must_use]
     #[inline]
     pub fn seconds_at(&mut self, beat: Beat) -> Seconds {
@@ -84,6 +91,8 @@ impl<'a> TempoView<'a> {
     }
 
     /// Returns the beat at `seconds`, as [`TempoMap::beat_at_seconds`] does.
+    ///
+    /// See [`TempoView`](Self#examples) for an example.
     #[must_use]
     #[inline]
     pub fn beat_at_seconds(&mut self, seconds: Seconds) -> Beat {
@@ -91,6 +100,8 @@ impl<'a> TempoView<'a> {
     }
 
     /// Returns the tempo at `beat`, as [`TempoMap::tempo_at`] does.
+    ///
+    /// See [`TempoView`](Self#examples) for an example.
     #[must_use]
     #[inline]
     pub fn tempo_at(&mut self, beat: Beat) -> Bpm {

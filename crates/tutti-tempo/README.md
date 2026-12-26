@@ -1,8 +1,7 @@
 # tutti-tempo
 
-[![crates.io](https://img.shields.io/crates/v/tutti-tempo.svg)](https://crates.io/crates/tutti-tempo)
-[![docs.rs](https://docs.rs/tutti-tempo/badge.svg)](https://docs.rs/tutti-tempo)
-[![license](https://img.shields.io/crates/l/tutti-tempo.svg)](#license)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/tutti-units/blob/main/Cargo.toml)
 
 Find where each beat of a song falls in time, even when the song speeds up or slows down.
 
@@ -26,16 +25,18 @@ step of audio, and there are 48 000 in a second here:
 use tutti_tempo::{TempoMap, TempoPoint};
 use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 
-let map = TempoMap::new([
-    TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
-    TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
-])?;
-assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
+fn main() -> Result<(), tutti_tempo::TempoError> {
+    let map = TempoMap::new([
+        TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
+        TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+    ])?;
+    assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
 
-let mut view = map.view(SampleRate::HZ_48000);
-// 2 s at 120, then one beat of a third of a second.
-assert_eq!(view.frame_at_or_after(Beat::new(5.0)), Frame::new(112_000));
-# Ok::<(), tutti_tempo::TempoError>(())
+    let mut view = map.view(SampleRate::HZ_48000);
+    // 2 s at 120, then one beat of a third of a second.
+    assert_eq!(view.frame_at_or_after(Beat::new(5.0)), Frame::new(112_000));
+    Ok(())
+}
 ```
 
 The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-tempo/src/lib.rs)
