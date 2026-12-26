@@ -90,7 +90,7 @@ impl Chord {
 
     /// Returns the minor chord on `root`: the root, 3 and 7 semitones up.
     ///
-    /// See [`major`](Self::major) for the two side by side.
+    /// See [`major`](Self::major) for an example with both.
     #[must_use]
     pub const fn minor(root: PitchClass) -> Self {
         Self::new(root, Self::MINOR)
