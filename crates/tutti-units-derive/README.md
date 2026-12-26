@@ -1,18 +1,21 @@
 # tutti-units-derive
 
-[![crates.io](https://img.shields.io/crates/v/tutti-units-derive.svg)](https://crates.io/crates/tutti-units-derive)
-[![docs.rs](https://docs.rs/tutti-units-derive/badge.svg)](https://docs.rs/tutti-units-derive)
-[![license](https://img.shields.io/crates/l/tutti-units-derive.svg)](#license)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/tutti-units/blob/main/Cargo.toml)
 
-`#[derive(Unit)]` derives a unit-of-measure type from a tuple struct with one field, such as `struct Hz(f64)`. You choose the operators it supports with `#[unit(..)]`; operators you do not list do not exist. Every unit type in `tutti-units` is written with it.
+Write your own unit types for audio code, with only the operators you choose, in a few lines.
 
-- An `f64` quantity gets a total `new`, `get`, `finite` (`None` for NaN and infinity: the constructor for a number from outside, which `Serde` reads back through), `Quantity`, `Unit` and `Display`, and what it lists: `Ordered` (`<`), `Bounded` (`min`, `max`, `clamp`), `Additive` (`+` and `-`), `Signed` (unary `-`), `Scalable` (`*` and `/` by an `f64`), `Ratio` (a unit divided by the same unit gives an `f64`), `Modular` (`%`), `Affine(Dur)` (a position minus a position is a duration `Dur`), `Default` (zero), `Circular` (an angle on a circle), `Serde` (serialization) and `Atomic` (a check that the type can be a gauge's value: you derive `bytemuck::NoUninit` beside `#[repr(transparent)]`). Several `#[unit(..)]` attributes merge, so `Serde(feature = "serde")` makes its impls depend on a feature and notes it on docs.rs.
-- An integer count gets `Display`, and `Counted` (`ZERO`, `new` and `get`), `Saturating` (`+` that stops at the largest value instead of overflowing) and `Atomic` where it lists them.
-- With `range(..)` the type holds only the values of a range: `new` returns `None` for a value outside it instead of clamping, and the derive also generates `get`, `TryFrom`, `From<Self>` for the field's type and `RangeChecked`, whose `tutti_units::OutOfRange<Self>` error carries the rejected value. An integer range (`min = 1, max = 8`, or `bits = W`) also generates `MIN` and `MAX`. A closed `f64` interval also generates `MIN`, `MAX`, `clamped`, ordering, `Display` and `Default`.
+- `#[derive(Unit)]` makes a unit, such as a length in metres, from a struct with one number in it.
+- It can also make a type that refuses values outside a range.
+- `#[derive(Stepped)]` turns an enum such as a waveform choice into the steps of a switch.
+- `#[derive(Controls)]` lists the parameters of a struct by name.
 
-`#[derive(Stepped)]` derives `tutti_param::Stepped` for an enum whose variants have no fields, such as a switch or a mode: variant `n` in the order written (not its discriminant) is step `n`, and any index at or past the end gives the last variant.
+Do not depend on this crate directly. Add `tutti-units`, which re-exports `Unit`, or `tutti-param`, which re-exports the other two. The generated code names those crates.
 
-Add [`tutti-units`](https://crates.io/crates/tutti-units), which re-exports `Unit`, or [`tutti-param`](https://crates.io/crates/tutti-param), which re-exports `Stepped`, and do not depend on this crate directly: the code `Unit` writes names `::tutti_units`, so the crate that uses it needs only `tutti-units`, and the code `Stepped` writes names `::tutti_param`. The derive refuses, with an error that names the type and the reason, anything that is not a tuple struct with one private field, a generic type, an unknown ability, and an ability that does not fit the field's type.
+```toml
+[dependencies]
+tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
+```
 
 ## Example
 
@@ -47,7 +50,7 @@ pub struct Cycles(f64);
 assert_eq!(Cycles::new(440.0) / Cycles::new(220.0), 2.0);
 ```
 
-See the documentation of [`Unit`](https://docs.rs/tutti-units/latest/tutti_units/derive.Unit.html), as re-exported by `tutti-units`, for the whole attribute grammar.
+The documentation of `Unit` lists everything `#[unit(..)]` accepts. Build it with `cargo doc --open -p tutti-units-derive`.
 
 ### Stepped
 
@@ -67,7 +70,7 @@ assert_eq!(Filter::from_step(2), Filter::BandPass);
 assert_eq!(Filter::from_step(99), Filter::BandPass);
 ```
 
-Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.
+It needs Rust 1.100 or later.
 
 ## License
 
