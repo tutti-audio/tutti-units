@@ -1,39 +1,41 @@
-//! Checks that a range-checked type (one whose constructor returns `None` for a value it cannot
-//! hold) keeps the contract: [`check_range_contract`] for the constructor and conversions,
-//! [`check_range_serde`] for the serde form. They name none of the types they check: a crate
-//! states, for its own type, how to build it and which raws (the plain numbers the type wraps)
-//! it takes and refuses.
+//! Checks a type with a range, whose constructor returns `None` outside it.
+//!
+//! [`check_range_contract`] checks the constructor and conversions, and [`check_range_serde`] the
+//! serde form. You say how to build your type and which numbers it takes and refuses.
 
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
 
-/// A type's constructor and accessor, with a list of raw values it should accept and a list it
-/// should refuse, as input to [`check_range_contract`] and [`check_range_serde`].
+/// The functions of a type to check, and numbers it must take and refuse.
 #[derive(Debug)]
 pub struct RangeContract<'a, T, R> {
-    /// The checked constructor: returns `None` for a raw the type cannot hold.
+    /// The checked constructor, which returns `None` for a number the type cannot hold.
     pub new: fn(R) -> Option<T>,
-    /// The accessor that returns the raw the type wraps.
+    /// Returns the number inside.
     pub get: fn(T) -> R,
-    /// Values of the raw type that `new` must accept.
+    /// Numbers that `new` must accept.
     pub valid: &'a [R],
-    /// Values of the raw type that `new` must refuse.
+    /// Numbers that `new` must refuse.
     pub invalid: &'a [R],
 }
 
-/// Checks the constructor and conversions of a range-checked type.
+/// Checks the constructor and conversions.
 ///
-/// For each valid raw, `new`, `get`, `TryFrom`, and `Into` agree. For each
-/// invalid raw, `new` is `None`, `TryFrom` errs with an error that carries the
-/// raw (its `Debug` and its `Display` show it). The serde half is
-/// [`check_range_serde`].
+/// For each valid number, `new`, `get`, `TryFrom` and `Into` must agree. For each invalid one,
+/// `new` returns `None` and `TryFrom` fails, with the number in both the `Debug` and `Display` text
+/// of its error.
+///
+/// # Panics
+///
+/// Panics if `valid` or `invalid` is empty, or, naming the number, if the type breaks a rule.
 ///
 /// # Examples
+///
+/// A percentage from 0 to 100:
 ///
 /// ```
 /// use tutti_test_support::range_contract::{RangeContract, check_range_contract};
 ///
-/// // A percentage from 0 to 100.
 /// #[derive(Clone, Copy, Debug, PartialEq)]
 /// struct Percent(u8);
 /// #[derive(Debug)]
@@ -60,11 +62,6 @@ pub struct RangeContract<'a, T, R> {
 ///     invalid: &[101, 255],
 /// });
 /// ```
-///
-/// # Panics
-///
-/// Panics if `valid` or `invalid` is empty, or, naming the raw, if the type breaks the
-/// contract.
 pub fn check_range_contract<T, R>(c: &RangeContract<'_, T, R>)
 where
     T: TryFrom<R> + Into<R> + Copy + PartialEq + Debug,
@@ -92,17 +89,30 @@ where
     }
 }
 
-/// Checks that the type's serde form is its range.
+/// Checks the serde form.
 ///
-/// For each valid raw, the value serialises as the bare raw and deserialises
-/// back to itself. For each invalid raw, deserialising refuses. NaN and
-/// infinity reach serde as JSON `null`, and so does a raw whose own
-/// serialisation refuses it (a NaN unit).
+/// A valid number must be written as the bare number and read back. An invalid one must be refused
+/// when read. JSON writes NaN and infinity as `null`, which must be refused too.
 ///
 /// # Panics
 ///
-/// Panics if `valid` or `invalid` is empty, or, naming the raw, if the type breaks the serde
-/// contract.
+/// Panics if `valid` or `invalid` is empty, or, naming the number, if the type breaks a rule.
+///
+/// # Examples
+///
+/// The standard library's `NonZeroU8` keeps these rules:
+///
+/// ```
+/// use core::num::NonZeroU8;
+/// use tutti_test_support::range_contract::{RangeContract, check_range_serde};
+///
+/// check_range_serde(&RangeContract {
+///     new: NonZeroU8::new,
+///     get: NonZeroU8::get,
+///     valid: &[1, 255],
+///     invalid: &[0],
+/// });
+/// ```
 pub fn check_range_serde<T, R>(c: &RangeContract<'_, T, R>)
 where
     T: Copy + PartialEq + Debug + Serialize + DeserializeOwned,

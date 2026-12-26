@@ -1,18 +1,19 @@
-//! Checks that a plain quantity (one whose `new` is total, so its arithmetic may make a NaN)
-//! refuses NaN and infinity where a number enters from outside: [`check_finite_contract`] for
-//! its `finite` constructor, [`check_finite_serde`] for its serde form.
+//! Checks that a type whose `new` takes any number still refuses NaN and infinity from outside.
+//!
+//! "Outside" means a user or a saved file. [`check_finite_contract`] checks the `finite`
+//! constructor, and [`check_finite_serde`] the serde form.
 
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
 
-/// A plain quantity's total constructor, its checked `finite` and its accessor.
+/// The functions of a type to check: `new`, `finite` and `get`.
 #[derive(Debug)]
 pub struct FiniteContract<T> {
-    /// The total constructor: keeps any `f64`, NaN included.
+    /// The constructor that takes any `f64`, NaN included.
     pub new: fn(f64) -> T,
-    /// The constructor for a number from outside: `None` for NaN and an infinity.
+    /// The constructor that returns `None` for NaN and infinity.
     pub finite: fn(f64) -> Option<T>,
-    /// The accessor that returns the raw the type wraps.
+    /// Returns the number inside.
     pub get: fn(T) -> f64,
 }
 
@@ -21,12 +22,29 @@ const FINITE: [f64; 7] = [0.0, -0.0, 1.0, -2.5, 440.0, f64::MAX, f64::MIN];
 /// The values `finite` must refuse.
 const NOT_FINITE: [f64; 3] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
-/// Checks `finite`: it keeps each finite value as it is (the bits of `-0.0` too), agrees with
-/// `new` on it, and returns `None` for NaN and both infinities.
+/// Checks the `finite` constructor.
+///
+/// It must keep each finite number exactly, `-0.0` included, agree with `new`, and return `None`
+/// for NaN and both infinities.
 ///
 /// # Panics
 ///
-/// Panics, naming the raw, if the type breaks the contract.
+/// Panics, naming the number, if the type breaks a rule.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_test_support::finite_contract::{FiniteContract, check_finite_contract};
+///
+/// #[derive(Clone, Copy, Debug, PartialEq)]
+/// struct Level(f64);
+///
+/// check_finite_contract(&FiniteContract {
+///     new: Level,
+///     finite: |x| x.is_finite().then_some(Level(x)),
+///     get: |level| level.0,
+/// });
+/// ```
 pub fn check_finite_contract<T: Copy + Debug + PartialEq>(c: &FiniteContract<T>) {
     for raw in FINITE {
         let t = (c.finite)(raw).unwrap_or_else(|| panic!("finite refused {raw:?}"));
@@ -38,13 +56,48 @@ pub fn check_finite_contract<T: Copy + Debug + PartialEq>(c: &FiniteContract<T>)
     }
 }
 
-/// Checks the serde form: a finite value serialises as the bare `f64` and reads back, a
-/// non-finite one refuses to serialise (it was made with `new`), and a NaN or an infinity
-/// refuses to deserialise.
+/// Checks the serde form.
+///
+/// A finite value must be written as the bare number and read back. NaN and infinity must be
+/// refused both ways.
 ///
 /// # Panics
 ///
-/// Panics, naming the raw, if the type breaks the serde contract.
+/// Panics, naming the number, if the type breaks a rule.
+///
+/// # Examples
+///
+/// A type that writes and reads only finite numbers:
+///
+/// ```
+/// use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser};
+/// use tutti_test_support::finite_contract::{FiniteContract, check_finite_serde};
+///
+/// #[derive(Clone, Copy, Debug, PartialEq)]
+/// struct Level(f64);
+///
+/// impl Serialize for Level {
+///     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+///         if !self.0.is_finite() {
+///             return Err(ser::Error::custom("not finite"));
+///         }
+///         s.serialize_f64(self.0)
+///     }
+/// }
+///
+/// impl<'de> Deserialize<'de> for Level {
+///     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+///         let x = f64::deserialize(d)?;
+///         x.is_finite().then_some(Level(x)).ok_or_else(|| de::Error::custom("not finite"))
+///     }
+/// }
+///
+/// check_finite_serde(&FiniteContract {
+///     new: Level,
+///     finite: |x| x.is_finite().then_some(Level(x)),
+///     get: |level| level.0,
+/// });
+/// ```
 pub fn check_finite_serde<T>(c: &FiniteContract<T>)
 where
     T: Copy + Debug + PartialEq + Serialize + DeserializeOwned,
