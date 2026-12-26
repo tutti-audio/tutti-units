@@ -5,24 +5,14 @@ use core::fmt::Write;
 
 use crate::{DeclaredUnit, Param, ParamCell, ParamValue};
 
-/// The parameters of a type, by name, for code that does not know the type: a generic editor,
-/// automation, or saving a project.
+/// A struct that can list its parameters by name.
 ///
-/// Derive it for a struct whose fields are [`Param`]s. A parameter has the name of its field. A
-/// field can also hold more `Controls`: a struct that derives it too, an array, a `Vec`, a
-/// `Box` or an `Option`. The name is then a path with dots, such as `filter.cutoff` or
-/// `bands.0.level`. A `Box` and an `Option` add nothing to the path.
-///
-/// For an enum, the variant is a part of the path, in snake case: the parameter of
-/// `Rate(Param<Hz>)` is called `rate`, and that of `Free { rate: Param<Hz> }` is called
-/// `free.rate`.
-///
-/// Every field has to implement `Controls`. Mark one that does not, such as a meter, with
-/// `#[controls(skip)]`. So a new parameter cannot be forgotten.
-///
-/// Listing the parameters allocates, so do not do it in the audio callback.
+/// Use it in code that does not know the struct: a generic editor, automation, or saving a
+/// project. You rarely write it by hand. Derive it for a struct whose fields are [`Param`]s.
 ///
 /// # Examples
+///
+/// A channel strip with a filter and one send level:
 ///
 /// ```
 /// use core::sync::atomic::Ordering;
@@ -68,7 +58,20 @@ use crate::{DeclaredUnit, Param, ParamCell, ParamValue};
 /// assert_eq!(strip.filter.cutoff.load(), Hz::new(300.0));
 /// ```
 ///
-/// A field that is not a parameter and not marked does not compile:
+/// # How names are made
+///
+/// A parameter has the name of its field. A field can also hold more `Controls`: a struct that
+/// derives it, an array, a `Vec`, a `Box` or an `Option`. The name is then a path with dots, such
+/// as `filter.cutoff` or `bands.0.level`. A `Box` and an `Option` add nothing to the path.
+///
+/// In an enum, the variant is part of the path, in snake case. The parameter of `Rate(Param<Hz>)`
+/// is called `rate`, and that of `Free { rate: Param<Hz> }` is called `free.rate`.
+///
+/// # Fields that are not parameters
+///
+/// Every field has to implement `Controls`, so a new parameter cannot be forgotten. Mark a field
+/// that is not one, such as a meter, with `#[controls(skip)]`. Without the mark this does not
+/// compile:
 ///
 /// ```compile_fail,E0277
 /// use tutti_param::{Controls, Param};
@@ -80,13 +83,18 @@ use crate::{DeclaredUnit, Param, ParamCell, ParamValue};
 ///     peak: f32,
 /// }
 /// ```
+///
+/// # Real-time use
+///
+/// Listing the parameters allocates, so do not do it in the audio callback.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no parameters to list",
     note = "implement or derive `Controls` for it, or mark the field with `#[controls(skip)]`"
 )]
 pub trait Controls {
-    /// Adds the parameters of `self` to `list`. This is what the derive writes; to read the
-    /// parameters, call [`params`](Self::params).
+    /// Adds the parameters of `self` to `list`.
+    ///
+    /// The derive writes this method. To read the parameters, call [`params`](Self::params).
     fn list(&self, list: &mut ParamList);
 
     /// Returns all parameters, in the order of the fields.
@@ -150,7 +158,7 @@ impl<C: Controls> Controls for Option<C> {
     }
 }
 
-/// The parameters that [`Controls::list`] adds to.
+/// The list that [`Controls::list`] adds parameters to.
 #[derive(Debug)]
 pub struct ParamList {
     /// The name of the controls being listed, empty for the outermost ones.
@@ -159,7 +167,7 @@ pub struct ParamList {
 }
 
 impl ParamList {
-    /// Adds the parameters of a field, with `name` before their own names.
+    /// Adds the parameters of a field, with `name` in front of their own names.
     ///
     /// `name` should not contain a dot, since a dot separates the parts of a path.
     pub fn field<C: Controls + ?Sized>(&mut self, name: &str, controls: &C) {
@@ -173,7 +181,7 @@ impl ParamList {
     }
 }
 
-/// A parameter of a [`Controls`], with its name and without its unit as a type.
+/// One parameter found by [`Controls`]: its name, unit and value.
 ///
 /// It shares the value of the [`Param`] it was made from.
 #[derive(Clone, Debug)]
@@ -184,8 +192,9 @@ pub struct NamedParam {
 }
 
 impl NamedParam {
-    /// Returns the name, a path with dots such as `filter.cutoff`. It is empty if the list was made
-    /// from a [`Param`] and not from a struct.
+    /// Returns the name, a path with dots such as `filter.cutoff`.
+    ///
+    /// It is empty if you listed a single [`Param`] instead of a struct.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name

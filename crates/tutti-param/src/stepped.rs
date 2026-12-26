@@ -1,30 +1,31 @@
-/// A value with a fixed number of possible states, numbered from 0: a `bool`, a small integer,
-/// or an enum with `#[derive(Stepped)]`.
+/// A value with a fixed number of states, numbered from 0.
 ///
-/// A `Param` stores such a value as its number (the step) in the same `f64` cell as a
-/// continuous value. A `bool` has two steps, an enum one for each variant in the order
-/// written, and a `u8` or `u16` one for each value. [`from_step`](Self::from_step) never
-/// fails: an index past the end gives the last state, so a read in the audio callback cannot
-/// fail.
+/// A `bool`, a `u8`, a `u16` and an enum with `#[derive(Stepped)]` are stepped values. Use one
+/// for a switch or a mode. A [`Param`](crate::Param) stores it as the number of its step.
+///
+/// A `bool` has two steps. An enum has one for each variant, in the order written, and an integer
+/// one for each value.
 ///
 /// # Examples
+///
+/// Going to a step number and back:
 ///
 /// ```
 /// use tutti_param::Stepped;
 ///
 /// assert_eq!(<bool as Stepped>::COUNT, 2);
 /// assert_eq!(true.to_step(), 1);
-/// assert_eq!(u8::from_step(300), 255); // holds at the last step
+/// assert_eq!(u8::from_step(300), 255); // past the end gives the last
 /// ```
 pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
     /// The number of steps, at least one.
     const COUNT: u32;
 
-    /// The names of the steps, in order, or an empty slice if they are only numbered, as for a
-    /// `bool` or an integer. The derive gives the names of the variants.
+    /// The names of the steps in order, or an empty slice.
     ///
-    /// If it is not empty, it has to have [`COUNT`](Self::COUNT) names: with another number, a
-    /// [`DeclaredUnit`](crate::DeclaredUnit) of the type does not build.
+    /// A `bool` or an integer has none, and the derive gives the names of the variants. A list that
+    /// is not empty needs [`COUNT`](Self::COUNT) names. With another number, a
+    /// [`DeclaredUnit`](crate::DeclaredUnit) of the type does not compile.
     ///
     /// A project can be saved with these names, so renaming a variant can change what an old file
     /// means.
@@ -33,8 +34,9 @@ pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
     /// Returns this value's step, below [`COUNT`](Self::COUNT).
     fn to_step(self) -> u32;
 
-    /// Returns the value at step `index`, or the last value if `index` is
-    /// [`COUNT`](Self::COUNT) or more.
+    /// Returns the value at step `index`.
+    ///
+    /// An `index` of [`COUNT`](Self::COUNT) or more gives the last value, so this never fails.
     fn from_step(index: u32) -> Self;
 }
 

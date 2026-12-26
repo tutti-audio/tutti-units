@@ -6,13 +6,17 @@ use atomic_float::AtomicF64;
 
 use crate::ParamValue;
 
-/// The shared value of a [`Param`] as a plain `f64`, with no unit type.
+/// A parameter's value as a bare number, without its unit.
 ///
-/// Use it where you hold parameters of different units in one list. It holds what
-/// [`ParamValue::to_cell`] makes of a value: a unit's number, or a stepped value's step index.
-/// Cloning a `ParamCell` shares the same value. It converts to and from an `Arc<AtomicF64>`.
+/// Use it to keep parameters of different units in one list. The number is a unit's value, or a
+/// [`Stepped`](crate::Stepped) value's step. Cloning a `ParamCell` shares the number. It converts
+/// to and from an `Arc<AtomicF64>`
+/// ([`AtomicF64`](atomic_float::AtomicF64), from the `atomic_float` crate, which this crate
+/// re-exports as [`atomic_float`](crate::atomic_float)).
 ///
 /// # Examples
+///
+/// Writing the number changes the [`Param`] it came from:
 ///
 /// ```
 /// use core::sync::atomic::Ordering;
@@ -28,7 +32,7 @@ use crate::ParamValue;
 pub struct ParamCell(Arc<AtomicF64>);
 
 impl ParamCell {
-    /// Loads the value with the given memory ordering.
+    /// Returns the number, loaded with the given memory ordering.
     #[inline]
     pub fn load(&self, order: Ordering) -> f64 {
         self.0.load(order)
@@ -40,14 +44,15 @@ impl ParamCell {
         self.0.store(value, order);
     }
 
-    /// Returns a new cell holding the current value, which no other holder shares: the
-    /// counterpart of [`Param::make_unique`]. Allocates.
+    /// Returns a new cell with the current value, shared with nobody.
+    ///
+    /// [`Param::make_unique`] does the same for a `Param`. Allocates.
     #[must_use]
     pub fn to_unshared(&self) -> Self {
         Self(Arc::new(AtomicF64::new(self.0.load(Ordering::Acquire))))
     }
 
-    /// Returns whether both are the same cell.
+    /// Returns `true` if both are the same cell.
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
@@ -66,35 +71,28 @@ impl From<ParamCell> for Arc<AtomicF64> {
     }
 }
 
-/// A value that can be changed from one thread and read from another without locking. Clones
-/// share the same value.
+/// A value that one thread can change while another reads it, without locks.
 ///
-/// The value's type is part of the `Param`'s type: a unit or a [`Stepped`](crate::Stepped)
-/// value. A control thread and the audio thread hold clones of the same `Param`, and neither
-/// allocates to read or write it. [`load`](Self::load) and [`store`](Self::store) never lock,
-/// allocate or clone the shared cell, so they are safe in the audio callback.
-/// [`new`](Self::new) and [`make_unique`](Self::make_unique) allocate. `clone` does not
-/// allocate but changes a reference count, so keep it off the audio path.
-///
-/// The cell holds the value as an `f64`: a unit's number, or a stepped value's step index.
-/// [`load`](Self::load) reads it back through [`ParamValue::from_cell`], which gives a value for
-/// every `f64`, so a read cannot fail. [`SampleRate`](tutti_units::SampleRate) is not changed at
-/// audio rate, so use it directly rather than through a `Param`.
+/// The unit is part of the type: `Param<Hz>` is a different type from `Param<Db>`. Clones share
+/// one value, so give one to the user interface and one to the audio callback. To stop sharing,
+/// call [`make_unique`](Self::make_unique).
 ///
 /// # Examples
+///
+/// One side writes and the other reads:
 ///
 /// ```
 /// use tutti_units::Hz;
 /// use tutti_param::Param;
 ///
-/// let cutoff = Param::new(Hz::new(1_000.0)); // control thread: allocates
-/// let on_audio_thread = cutoff.clone(); // shares the cell
+/// let cutoff = Param::new(Hz::new(1_000.0));
+/// let on_audio_thread = cutoff.clone();
 ///
 /// cutoff.store(Hz::new(2_000.0));
 /// assert_eq!(on_audio_thread.load(), Hz::new(2_000.0));
 /// ```
 ///
-/// A switch or a mode is a param too, stored as its step index:
+/// A mode is stored as the number of its step:
 ///
 /// ```
 /// use tutti_param::{Param, Stepped};
@@ -109,15 +107,31 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// let on_audio_thread = wave.clone();
 /// wave.store(Wave::Saw);
 /// assert_eq!(on_audio_thread.load(), Wave::Saw);
-/// assert_eq!(on_audio_thread.load_raw(), 1.0); // the cell holds the step index
+/// assert_eq!(on_audio_thread.load_raw(), 1.0);
 /// ```
+///
+/// # Real-time use
+///
+/// [`load`](Self::load) and [`store`](Self::store) never lock, wait or allocate, so both are safe
+/// in the audio callback.
+///
+/// [`new`](Self::new) and [`make_unique`](Self::make_unique) allocate. `clone` does not, but it
+/// changes a reference count, so keep it out of the callback.
+///
+/// # How the value is stored
+///
+/// The value is one shared atomic `f64`. [`load`](Self::load) reads it back with
+/// [`ParamValue::from_cell`], so reading cannot fail.
+///
+/// A [`SampleRate`](tutti_units::SampleRate) does not change while audio plays, so pass it as it
+/// is rather than in a `Param`.
 pub struct Param<V: ParamValue> {
     inner: Arc<AtomicF64>,
     _value: PhantomData<fn() -> V>,
 }
 
 impl<V: ParamValue> Param<V> {
-    /// Creates a parameter holding `v`. Allocates the shared cell.
+    /// Creates a parameter with the value `v`. Allocates.
     #[inline]
     pub fn new(v: V) -> Self {
         Self {
@@ -126,46 +140,49 @@ impl<V: ParamValue> Param<V> {
         }
     }
 
-    /// Returns the current value, loaded with `Acquire` ordering to pair with
-    /// [`store`](Self::store)'s `Release`.
+    /// Returns the current value.
     ///
-    /// Safe in the audio callback: it does not clone or allocate.
+    /// It loads with `Acquire` ordering, which pairs with the `Release` of
+    /// [`store`](Self::store). It never clones or allocates.
     #[inline]
     pub fn load(&self) -> V {
         V::from_cell(self.inner.load(Ordering::Acquire))
     }
 
-    /// Returns the cell's `f64` as it was written, loaded with `Acquire` ordering. Code that
-    /// holds its last finite value reads it here, because [`load`](Self::load) has already
-    /// turned a value that is not valid into a valid one.
+    /// Returns the stored number exactly as it was written.
     ///
-    /// Safe in the audio callback: it does not clone or allocate.
+    /// [`load`](Self::load) converts the number to a `V`, which limits it for a unit with a range.
+    /// Use `load_raw` to see what was there before, for example to skip a number that is not finite.
+    /// It loads with `Acquire` ordering and never allocates.
     #[inline]
     #[must_use]
     pub fn load_raw(&self) -> f64 {
         self.inner.load(Ordering::Acquire)
     }
 
-    /// Stores `v` with `Release` ordering; every clone of this `Param` sees it.
+    /// Sets the value, for this `Param` and every clone of it.
     ///
-    /// Safe in the audio callback: it does not clone or allocate.
+    /// It stores with `Release` ordering and never clones or allocates.
     #[inline]
     pub fn store(&self, v: V) {
         self.inner.store(v.to_cell(), Ordering::Release);
     }
 
-    /// Returns whether both are clones that share the same cell.
+    /// Returns `true` if both share one value.
     #[inline]
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.inner, &other.inner)
     }
 
-    /// Gives this `Param` its own copy of the value; afterwards other clones do not see its
-    /// changes and it does not see theirs. Use it to take a snapshot of the current settings,
-    /// for example before rendering audio to a file while the controls keep moving. Allocates.
+    /// Stops sharing: this `Param` gets its own copy of the current value.
+    ///
+    /// Afterwards it does not see changes made through the other clones, and they do not see its
+    /// changes. Allocates.
     ///
     /// # Examples
+    ///
+    /// Taking a snapshot of the settings, to render a file while the knobs keep moving:
     ///
     /// ```
     /// use tutti_param::Param;
@@ -182,8 +199,7 @@ impl<V: ParamValue> Param<V> {
         *self = Self::new(self.load());
     }
 
-    /// Returns the shared cell as a [`ParamCell`], for code that holds parameters without their
-    /// value types.
+    /// Returns the shared value as a [`ParamCell`], which has no unit type.
     ///
     /// This changes a reference count, so do not call it in the audio callback.
     #[inline]

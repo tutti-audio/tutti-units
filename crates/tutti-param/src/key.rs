@@ -2,14 +2,16 @@ use core::marker::PhantomData;
 
 use crate::ParamId;
 
-/// A name for one parameter of the type `D`, with the parameter's unit `U` in the type, so that
-/// setting a `Hz` parameter to a `Db` value does not compile.
+/// The name of one parameter, with its owner and unit in the type.
 ///
-/// Declare one constant per parameter, such as
-/// `const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff")`. A key is `Copy`, `Eq` and
-/// `Hash` whatever `D` and `U` are, and holds only the untyped [`ParamId`] ([`id`](Self::id)).
+/// Setting a `Hz` parameter to a `Db` value through its key does not compile. Declare one
+/// constant per parameter. `D` is the type that has the parameter, and `U` is its unit.
+///
+/// A key is `Copy`, `Eq` and `Hash` whatever `D` and `U` are. It stores only a [`ParamId`].
 ///
 /// # Examples
+///
+/// The key of an equalizer's band levels:
 ///
 /// ```
 /// use tutti_param::ParamKey;
@@ -31,8 +33,9 @@ pub struct ParamKey<D: ?Sized, U> {
 }
 
 impl<D: ?Sized, U> ParamKey<D, U> {
-    /// Creates the key of the parameter called `name`; its id is [`ParamId::from_name`], at
-    /// element 0.
+    /// Creates the key of the parameter called `name`.
+    ///
+    /// Its id is [`ParamId::from_name`], at member 0.
     #[must_use]
     pub const fn from_name(name: &str) -> Self {
         Self {
@@ -41,8 +44,7 @@ impl<D: ?Sized, U> ParamKey<D, U> {
         }
     }
 
-    /// Returns the key of element `index` of an array of parameters, such as band `index` of an
-    /// equaliser.
+    /// Returns the key of member `index` of a group, such as one band of an equalizer.
     #[must_use]
     pub const fn at(self, index: u8) -> Self {
         Self {
@@ -51,7 +53,7 @@ impl<D: ?Sized, U> ParamKey<D, U> {
         }
     }
 
-    /// Returns the untyped [`ParamId`] of this key.
+    /// Returns the [`ParamId`] of this key.
     #[must_use]
     pub const fn id(self) -> ParamId {
         self.id

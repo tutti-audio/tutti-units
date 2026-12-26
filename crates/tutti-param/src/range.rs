@@ -1,16 +1,15 @@
-//! `ParamRange`: the range of one parameter, known at run time.
+//! The range of one parameter, known at run time.
 
 use core::num::NonZeroU32;
 use core::ops::RangeInclusive;
 
 use tutti_units::Normalized;
 
-/// Why a [`ParamRange`] could not be made.
+/// The reason a [`ParamRange`] could not be made.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum RangeError {
-    /// An end is NaN or an infinity, or the two ends are so far apart that their distance is
-    /// not finite.
+    /// An end is NaN or infinite, or the distance between the ends is.
     #[error("the ends {start} and {end} are not finite, or their distance is not")]
     NotFinite {
         /// The first end given.
@@ -26,40 +25,43 @@ pub enum RangeError {
         /// The last end given.
         end: f64,
     },
-    /// Steps were asked of a range whose ends are equal: it holds one value.
+    /// The ends are equal, so there is nothing to divide into steps.
     #[error("a range of the one value {value} has no steps")]
     NoRoomForSteps {
         /// The only value of the range.
         value: f64,
     },
-    /// The distance between the ends divided by the steps is not exact: the steps would not land
-    /// on the ends.
+    /// The range cannot be divided into that many exactly equal steps.
     #[error("a distance of {span} is not a whole number of {steps} equal steps")]
     InexactSteps {
         /// The distance between the ends.
         span: f64,
-        /// The steps asked.
+        /// The number of steps asked for.
         steps: NonZeroU32,
     },
 }
 
-/// The error of [`ParamRange::normalize`]: the value is NaN or outside the range.
+/// The value is NaN or outside the range.
+///
+/// [`ParamRange::normalize`] returns this error.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 #[error("{0} is not in the range of the parameter")]
 pub struct OutOfRange(pub f64);
 
-/// The range of one parameter, held at run time: where the values of a plugin parameter, in the
-/// plugin's own unit (dB, Hz, an index), start and end, and how many equal steps it has if it is
-/// stepped.
+/// The lowest and highest value of a parameter, and its steps if it has any.
 ///
-/// [`normalize`](Self::normalize) maps a plain value to a [`Normalized`] one and
-/// [`unnormalize`](Self::unnormalize) maps back, linearly. The default value of a parameter is not
-/// part of its range: it belongs to the parameter's description.
+/// Use it when you learn a range only while the program runs, as with a plugin's parameter. The
+/// values are in the parameter's own unit, such as decibels or hertz. A *stepped* range allows
+/// only evenly spaced values.
 ///
-/// A range is built at run time, from a unit's own ends when the parameter is that unit:
-/// `ParamRange::new(Pan::MIN.get()..=Pan::MAX.get())`.
+/// [`normalize`](Self::normalize) turns a value into a [`Normalized`] one, from 0 at the start to
+/// 1 at the end. [`unnormalize`](Self::unnormalize) turns it back. The mapping is a straight line.
+///
+/// A range has no default value: that belongs to the description of the parameter.
 ///
 /// # Examples
+///
+/// A level from -12 dB to 0 dB:
 ///
 /// ```
 /// use tutti_param::ParamRange;
@@ -69,10 +71,20 @@ pub struct OutOfRange(pub f64);
 /// assert_eq!(gain.unnormalize(Normalized::new(0.25).unwrap()), -9.0);
 /// assert_eq!(gain.normalize(-9.0).unwrap(), Normalized::new(0.25).unwrap());
 /// assert!(gain.normalize(1.0).is_err());
+/// ```
+///
+/// A switch with the four positions 0, 1, 2 and 3, which is three steps:
+///
+/// ```
+/// use tutti_param::ParamRange;
+/// use tutti_units::Normalized;
 ///
 /// let mode = ParamRange::new(0.0..=3.0).unwrap().with_steps(3.try_into().unwrap()).unwrap();
 /// assert_eq!(mode.normalize(2.0).unwrap(), Normalized::new(2.0 / 3.0).unwrap());
 /// ```
+///
+/// For a parameter that is one of the units, take the unit's own ends, as in
+/// `ParamRange::new(Pan::MIN.get()..=Pan::MAX.get())`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(into = "Parts"))]
@@ -125,14 +137,15 @@ impl<'de> serde::Deserialize<'de> for ParamRange {
 }
 
 impl ParamRange {
-    /// Creates the continuous range `range`, both ends included.
+    /// Creates a range without steps that includes both ends.
     ///
-    /// The ends may be equal: the range then holds one value.
+    /// The ends may be equal, and the range then holds one value.
     ///
     /// # Errors
     ///
-    /// Returns [`RangeError::NotFinite`] if an end is NaN or an infinity, or the distance
-    /// between them overflows, and [`RangeError::Inverted`] if the first end is above the last.
+    /// - [`RangeError::NotFinite`] if an end is NaN or infinite, or the distance between the ends
+    ///   overflows.
+    /// - [`RangeError::Inverted`] if the first end is above the last.
     pub const fn new(range: RangeInclusive<f64>) -> Result<Self, RangeError> {
         let (start, end) = (*range.start(), *range.end());
         if !(start.is_finite() && end.is_finite()) || !(end - start).is_finite() {
@@ -148,14 +161,15 @@ impl ParamRange {
         })
     }
 
-    /// Returns this range divided into `steps` equal steps: a value is one of `steps + 1` points,
-    /// the first at the start and the last at the end.
+    /// Returns this range divided into `steps` equal steps.
+    ///
+    /// A value is then one of `steps + 1` points, from the start to the end.
     ///
     /// # Errors
     ///
-    /// Returns [`RangeError::NoRoomForSteps`] if the ends are equal, and
-    /// [`RangeError::InexactSteps`] if the distance between the ends is not `steps` times a step
-    /// exactly (as a whole number of steps over a whole number of units is).
+    /// - [`RangeError::NoRoomForSteps`] if the ends are equal.
+    /// - [`RangeError::InexactSteps`] if dividing the distance by `steps` and multiplying it back does
+    ///   not give the same number. A whole number of steps over a whole number of units is exact.
     pub const fn with_steps(self, steps: NonZeroU32) -> Result<Self, RangeError> {
         let span = self.end - self.start;
         if span == 0.0 {
@@ -183,35 +197,34 @@ impl ParamRange {
         self.end
     }
 
-    /// Returns the range as a [`RangeInclusive`].
+    /// Returns both ends as a [`RangeInclusive`].
     #[must_use]
     pub const fn range(&self) -> RangeInclusive<f64> {
         RangeInclusive::new(self.start, self.end)
     }
 
-    /// Returns the number of steps, or `None` for a continuous range.
+    /// Returns the number of steps, or `None` for a range without steps.
     #[must_use]
     pub const fn steps(&self) -> Option<NonZeroU32> {
         self.steps
     }
 
-    /// Returns whether `plain` lies between the ends, both included. It is `false` for NaN.
+    /// Returns `true` if `plain` is between the ends or equal to one. NaN is not.
     #[must_use]
     pub fn contains(&self, plain: f64) -> bool {
         plain >= self.start && plain <= self.end
     }
 
-    /// Returns the [`Normalized`] value of the plain value `plain`: 0 at the start and 1 at the
-    /// end, linear between.
+    /// Returns where `plain` lies in the range, from 0 at the start to 1 at the end.
     ///
-    /// A stepped range gives the value of the nearest step, rounding halves away from zero (the
-    /// step of a value halfway between two is the later one). A range whose ends are equal gives
-    /// 0 without a division.
+    /// In a stepped range it gives the position of the nearest step, and a value halfway between two
+    /// steps takes the later one. A range whose ends are equal gives 0.
+    ///
+    /// It never limits a value to the range; [`normalize_clamped`](Self::normalize_clamped) does.
     ///
     /// # Errors
     ///
-    /// Returns [`OutOfRange`] for NaN and for a value outside the range. It never clamps:
-    /// [`normalize_clamped`](Self::normalize_clamped) does.
+    /// Returns [`OutOfRange`] if `plain` is NaN or outside the range.
     pub fn normalize(&self, plain: f64) -> Result<Normalized, OutOfRange> {
         if self.contains(plain) {
             Ok(self.position(plain))
@@ -220,11 +233,10 @@ impl ParamRange {
         }
     }
 
-    /// Returns the [`Normalized`] value of the plain value `plain`, brought to the nearer end when it is
-    /// outside the range. NaN gives 0.
+    /// Like [`normalize`](Self::normalize), but moves an outside value to the nearer end.
     ///
-    /// It is for a value the caller cannot refuse, such as one a plugin reports of itself.
-    /// [`contains`](Self::contains) tells whether it was in the range.
+    /// NaN gives 0. Use it for a value you cannot refuse, such as one a plugin reports about itself.
+    /// [`contains`](Self::contains) tells you whether it was in the range.
     #[must_use]
     pub fn normalize_clamped(&self, plain: f64) -> Normalized {
         if plain.is_nan() {
@@ -250,10 +262,10 @@ impl ParamRange {
         Normalized::clamped(position)
     }
 
-    /// Returns the plain value of `normalized`: the start at 0 and the end at 1, linear between.
+    /// Returns the value at position `normalized`: the start at 0 and the end at 1.
     ///
-    /// A stepped range gives the value of the nearest step, rounding halves away from zero. A
-    /// range whose ends are equal gives that value. The result is always in the range.
+    /// A stepped range gives the nearest step, rounding halves away from zero. A range whose ends are
+    /// equal gives that value. The result is always in the range.
     #[must_use]
     pub fn unnormalize(&self, normalized: Normalized) -> f64 {
         let n = normalized.get();

@@ -1,4 +1,4 @@
-//! The units a param can be in: each is a [`ParamValue`] by its [`ByUnit`] encoding.
+//! The units a parameter can be in.
 
 use tutti_units::{
     AllPassCoefficient, Amplitude, ArcDegrees, Azimuth, Beat, BeatDuration, Bipolar, BitDepth, Bpm,
