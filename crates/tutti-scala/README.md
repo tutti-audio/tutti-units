@@ -1,8 +1,7 @@
 # tutti-scala
 
-[![crates.io](https://img.shields.io/crates/v/tutti-scala.svg)](https://crates.io/crates/tutti-scala)
-[![docs.rs](https://docs.rs/tutti-scala/badge.svg)](https://docs.rs/tutti-scala)
-[![license](https://img.shields.io/crates/l/tutti-scala.svg)](#license)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/tutti-units/blob/main/Cargo.toml)
 
 Use the tuning files of the [Scala](https://www.huygens-fokker.org/scala/) program, to tune an instrument unlike a piano.
 
@@ -23,16 +22,18 @@ step between two piano keys:
 ```rust
 use tutti_scala::{parse_kbm, parse_scl};
 
-let scale = parse_scl(b"! fifths.scl\nA fifth and an octave\n 2\n!\n 3/2\n 2/1\n")?;
-let temperament = scale.temperament()?;
-assert!((temperament.cents(1).get() - 701.955).abs() < 1e-3);
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let scale = parse_scl(b"! fifths.scl\nA fifth and an octave\n 2\n!\n 3/2\n 2/1\n")?;
+    let temperament = scale.temperament()?;
+    assert!((temperament.cents(1).get() - 701.955).abs() < 1e-3);
 
-// One step a key, step 0 on middle C (key 60), which sounds at 256 Hz.
-let mapping = parse_kbm(b"0\n0\n127\n60\n60\n256.0\n2\n")?;
-let above = mapping.pitch(&temperament, 61).unwrap();
-let middle = mapping.pitch(&temperament, 60).unwrap();
-assert!(((above - middle).to_cents().get() - 701.955).abs() < 1e-3);
-# Ok::<(), Box<dyn std::error::Error>>(())
+    // One step a key, step 0 on middle C (key 60), which sounds at 256 Hz.
+    let mapping = parse_kbm(b"0\n0\n127\n60\n60\n256.0\n2\n")?;
+    let above = mapping.pitch(&temperament, 61).unwrap();
+    let middle = mapping.pitch(&temperament, 60).unwrap();
+    assert!(((above - middle).to_cents().get() - 701.955).abs() < 1e-3);
+    Ok(())
+}
 ```
 
 The formats are described in [Scala scale file format](https://www.huygens-fokker.org/scala/scl_format.html)
