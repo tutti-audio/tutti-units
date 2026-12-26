@@ -43,13 +43,12 @@ If you also use another tutti-audio crate, give this dependency the `rev` that c
 | Hertz, decibels, seconds, frames, sample rates, pitch intervals, beats and tempo | [`tutti-units`](crates/tutti-units) |
 | Changing a setting from your interface while the audio callback reads it | [`tutti-param`](crates/tutti-param) |
 | Notes, chords, scales, keys, tunings, time signatures, bar numbers and SMPTE timecode | [`tutti-music`](crates/tutti-music) |
-| Reading Scala tuning files (`.scl` and `.kbm`) | [`tutti-scala`](crates/tutti-scala) |
 | Turning beats into seconds or frames when the tempo changes | [`tutti-tempo`](crates/tutti-tempo) |
 | The derive macro for a unit of your own (use it through `tutti-units`) | [`tutti-units-derive`](crates/tutti-units-derive) |
 
-`tutti-param`, `tutti-music`, `tutti-scala` and `tutti-tempo` re-export `tutti-units` as `<crate>::tutti_units`. If you add `tutti-units` yourself, use the same version.
+`tutti-param`, `tutti-music` and `tutti-tempo` re-export `tutti-units` as `<crate>::tutti_units`. If you add `tutti-units` yourself, use the same version.
 
-For the code that runs inside an audio callback, see [tutti-rt](https://github.com/tutti-audio/tutti-rt).
+For the code that runs inside an audio callback, see [tutti-rt](https://github.com/tutti-audio/tutti-rt). To read tuning files of the Scala program (`.scl` and `.kbm`), see [tutti-scala](https://github.com/tutti-audio/tutti-scala).
 
 ## Good to know
 

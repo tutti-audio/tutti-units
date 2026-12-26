@@ -14,7 +14,7 @@ In the stack, `tutti-units` depends only on `tutti-rt-metrics` from tutti-rt, be
 
 `tutti-units` also depends on `libm` for its maths, so that a result does not depend on the platform; on `thiserror` for the error types; on `tutti-units-derive` for `#[derive(Unit)]`; on `bytemuck` for `#[derive(NoUninit)]` on the float types and `#[derive(Zeroable)]` on `Samples`, `Frame` and `FrameOffset`; and on `serde` behind its feature.
 
-Each of `tutti-param`, `tutti-music` and `tutti-tempo` uses only `tutti-units` of the crates here (`tutti-tempo`'s doctests use `tutti-music` as a dev-dependency), `tutti-scala` uses `tutti-music` and `tutti-units`, and the derive crate comes with them.
+Each of `tutti-param`, `tutti-music` and `tutti-tempo` uses only `tutti-units` of the crates here (`tutti-tempo`'s doctests use `tutti-music` as a dev-dependency), and the derive crate comes with them.
 
 ## Checks
 
