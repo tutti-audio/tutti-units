@@ -239,7 +239,7 @@ impl Note {
 
     /// Returns the pitch class, discarding the octave.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[inline]
     #[must_use]
     pub const fn class(self) -> PitchClass {
@@ -248,7 +248,7 @@ impl Note {
 
     /// Returns the octave in scientific pitch notation, where middle C is 4.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[inline]
     #[must_use]
     pub const fn octave(self) -> i8 {

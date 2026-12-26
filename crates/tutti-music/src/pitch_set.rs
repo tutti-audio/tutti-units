@@ -91,7 +91,7 @@ impl PitchClassSet {
 
     /// Removes `class`. Returns `true` if it was in the set.
     ///
-    /// See [`insert`](Self::insert#examples) for an example.
+    /// See [`insert`](Self::insert) for an example.
     pub fn remove(&mut self, class: PitchClass) -> bool {
         let present = self.contains(class);
         self.0 &= !Self::bit(class);
@@ -100,7 +100,7 @@ impl PitchClassSet {
 
     /// Returns the number of classes in the set.
     ///
-    /// See [`insert`](Self::insert#examples) for an example.
+    /// See [`insert`](Self::insert) for an example.
     #[inline]
     #[must_use]
     pub const fn len(self) -> u32 {
@@ -109,7 +109,7 @@ impl PitchClassSet {
 
     /// Returns whether the set holds no class.
     ///
-    /// See [`insert`](Self::insert#examples) for an example.
+    /// See [`insert`](Self::insert) for an example.
     #[inline]
     #[must_use]
     pub const fn is_empty(self) -> bool {

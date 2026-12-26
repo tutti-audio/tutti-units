@@ -67,7 +67,7 @@ impl TimeSignature {
     /// Returns the top number: how many notated beats are in a bar. This is not the bar's
     /// length in quarter notes; see [`bar_length`](Self::bar_length).
     ///
-    /// See [`from_numbers`](Self::from_numbers#examples) for an example.
+    /// See [`from_numbers`](Self::from_numbers) for an example.
     #[inline]
     #[must_use]
     pub const fn beats_per_bar(self) -> BeatsPerBar {
@@ -76,7 +76,7 @@ impl TimeSignature {
 
     /// Returns the bottom number: the note value that is one notated beat.
     ///
-    /// See [`from_numbers`](Self::from_numbers#examples) for an example.
+    /// See [`from_numbers`](Self::from_numbers) for an example.
     #[inline]
     #[must_use]
     pub const fn note_value(self) -> NoteValue {

@@ -48,7 +48,7 @@ impl BarNumber {
     ///
     /// For a number counted from 0, use [`from_index`](Self::from_index).
     ///
-    /// See [`index`](Self::index#examples) for an example.
+    /// See [`index`](Self::index) for an example.
     #[inline]
     #[must_use]
     pub const fn new(n: i64) -> Self {
@@ -57,7 +57,7 @@ impl BarNumber {
 
     /// Returns the bar number as a musician reads it, counted from 1.
     ///
-    /// See [`index`](Self::index#examples) for an example.
+    /// See [`index`](Self::index) for an example.
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {
@@ -85,7 +85,7 @@ impl BarNumber {
     ///
     /// It is the inverse of [`index`](Self::index).
     ///
-    /// See [`index`](Self::index#examples) for an example.
+    /// See [`index`](Self::index) for an example.
     #[inline]
     #[must_use]
     pub const fn from_index(index: i64) -> Self {
@@ -112,7 +112,7 @@ impl BarCount {
 
     /// Returns the number of bars, negative for backwards.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {

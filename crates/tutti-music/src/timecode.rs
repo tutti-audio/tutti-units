@@ -433,7 +433,7 @@ impl SmpteTimecode {
 
     /// Returns the hours, from 0 to 23.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[must_use]
     pub const fn hours(self) -> u8 {
         self.hours
@@ -441,7 +441,7 @@ impl SmpteTimecode {
 
     /// Returns the minutes, from 0 to 59.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[must_use]
     pub const fn minutes(self) -> u8 {
         self.minutes
@@ -449,7 +449,7 @@ impl SmpteTimecode {
 
     /// Returns the seconds, from 0 to 59.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[must_use]
     pub const fn seconds(self) -> u8 {
         self.seconds
@@ -457,7 +457,7 @@ impl SmpteTimecode {
 
     /// Returns the frame number within the second.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[must_use]
     pub const fn frames(self) -> u8 {
         self.frames
@@ -465,7 +465,7 @@ impl SmpteTimecode {
 
     /// Returns the frame rate.
     ///
-    /// See [`new`](Self::new#examples) for an example.
+    /// See [`new`](Self::new) for an example.
     #[must_use]
     pub const fn frame_rate(self) -> SmpteFrameRate {
         self.frame_rate
