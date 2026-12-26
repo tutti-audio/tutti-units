@@ -153,7 +153,8 @@ mod tempo;
 mod time;
 mod units;
 
-/// Its `NoUninit` is what you derive for a float unit of your own that says `Atomic`.
+/// Its `NoUninit` is what you derive for a float unit of your own that says `Atomic`. Without
+/// `bytemuck` in your `Cargo.toml`, add `#[bytemuck(crate = "tutti_units::bytemuck")]` to the type.
 pub use bytemuck;
 /// The bound of a gauge's value, for the check `#[derive(Unit)]` with `Atomic` writes on a
 /// float unit, with or without the `metrics` feature.
