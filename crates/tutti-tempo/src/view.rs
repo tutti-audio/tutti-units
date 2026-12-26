@@ -133,6 +133,24 @@ impl<'a> TempoView<'a> {
     /// Returns the tempo at `frame`, exactly on the curve.
     ///
     /// A [`TempoCell`] has instead the average over its frames.
+    ///
+    /// # Examples
+    ///
+    /// Half way in time through a ramp from 120 to 180 that lasts 1.6 s:
+    ///
+    /// ```
+    /// use tutti_tempo::{TempoMap, TempoPoint};
+    /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
+    ///
+    /// let map = TempoMap::new([
+    ///     TempoPoint::ramp_time(Beat::ZERO, Bpm::new(120.0).unwrap()),
+    ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
+    /// ])?;
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// let tempo = view.tempo_at_frame(Frame::new(38_400)); // 0.8 s
+    /// assert!((tempo.get() - 150.0).abs() < 1e-9);
+    /// # Ok::<(), tutti_tempo::TempoError>(())
+    /// ```
     #[must_use]
     #[inline]
     pub fn tempo_at_frame(&mut self, frame: Frame) -> Bpm {

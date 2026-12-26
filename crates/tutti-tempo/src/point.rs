@@ -1,6 +1,25 @@
 use tutti_units::{Beat, Bpm};
 
 /// The way the tempo gets from one [`TempoPoint`] to the next.
+///
+/// # Examples
+///
+/// The two ramps from 120 to 180 over four beats take slightly different times:
+///
+/// ```
+/// use tutti_tempo::{TempoMap, TempoPoint};
+/// use tutti_units::{Beat, Bpm};
+///
+/// let (slow, fast) = (Bpm::new(120.0).unwrap(), Bpm::new(180.0).unwrap());
+/// let end = TempoPoint::step(Beat::new(4.0), fast);
+/// let by_time = TempoMap::new([TempoPoint::ramp_time(Beat::ZERO, slow), end])?;
+/// let by_beats = TempoMap::new([TempoPoint::ramp_beats(Beat::ZERO, slow), end])?;
+///
+/// assert!((by_time.seconds_at(Beat::new(4.0)).get() - 1.6).abs() < 1e-9);
+/// // 4 beats / (3 - 2 beats per second) * ln(3 / 2).
+/// assert!((by_beats.seconds_at(Beat::new(4.0)).get() - 4.0 * 1.5_f64.ln()).abs() < 1e-9);
+/// # Ok::<(), tutti_tempo::TempoError>(())
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Transition {
