@@ -4,7 +4,9 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::{format_ident, quote};
 use syn::ext::IdentExt;
 use syn::visit::Visit;
-use syn::{Data, DeriveInput, Field, Fields, FieldsNamed, Ident, Type, WhereClause, parse_quote};
+use syn::{
+    Attribute, Data, DeriveInput, Field, Fields, FieldsNamed, Ident, Type, WhereClause, parse_quote,
+};
 
 #[cfg(test)]
 mod tests;
@@ -13,6 +15,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
     let input: DeriveInput = syn::parse2(input)?;
     let ty = &input.ident;
     let param = crate::stepped::param_crate();
+    refuse_attributes(&input.attrs)?;
     let mut listed = Vec::new();
     let body = match &input.data {
         Data::Struct(data) => {
@@ -24,8 +27,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
             };
             let (names, texts) = named(fields, &mut listed)?;
             quote! {
-                let Self { #(#names,)* .. } = self;
-                #(list.field(#texts, #names);)*
+                #(list.field(#texts, &self.#names);)*
             }
         }
         Data::Enum(data) => {
@@ -34,6 +36,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
             }
             let mut arms = Vec::new();
             for variant in &data.variants {
+                refuse_attributes(&variant.attrs)?;
                 let name = &variant.ident;
                 let path = snake_case(&name.unraw().to_string());
                 arms.push(match &variant.fields {
@@ -44,7 +47,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
                             quote!(Self::#name(_) => {})
                         } else {
                             listed.push(field.ty.clone());
-                            quote!(Self::#name(controls) => list.field(#path, controls),)
+                            quote!(Self::#name(field_0) => list.field(#path, field_0),)
                         }
                     }
                     Fields::Unnamed(_) => {
@@ -59,9 +62,14 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
                     Fields::Named(fields) => {
                         let (names, texts) = named(fields, &mut listed)?;
                         let texts = texts.iter().map(|text| format!("{path}.{text}"));
+                        // The prefix keeps a field called `list` apart from the argument.
+                        let bindings: Vec<Ident> = names
+                            .iter()
+                            .map(|name| format_ident!("field_{}", name.unraw()))
+                            .collect();
                         quote! {
-                            Self::#name { #(#names,)* .. } => {
-                                #(list.field(#texts, #names);)*
+                            Self::#name { #(#names: #bindings,)* .. } => {
+                                #(list.field(#texts, #bindings);)*
                             }
                         }
                     }
@@ -80,8 +88,11 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
         .map(|param| param.ident.clone())
         .collect();
     // A bound on the types of the fields, not on the parameters: a field may hold `F::Cells`.
-    let bounded = listed.iter().filter(|field| names_any(field, &params));
-    let bounded: Vec<&Type> = bounded.collect();
+    // A field that holds `ty` itself gets none, because the bound would need itself to be proven.
+    let bounded: Vec<&Type> = listed
+        .iter()
+        .filter(|field| names_any(field, &params) && !names_any(field, std::slice::from_ref(ty)))
+        .collect();
     if !bounded.is_empty() {
         let clause: &mut WhereClause = generics.make_where_clause();
         for field in bounded {
@@ -98,6 +109,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
     };
     Ok(quote! {
         #[automatically_derived]
+        #[allow(deprecated)]
         impl #impl_generics #param::Controls for #ty #ty_generics #where_clause {
             fn list(&self, #list: &mut #param::ParamList) {
                 #body
@@ -123,6 +135,17 @@ fn named<'a>(
         texts.push(name.unraw().to_string());
     }
     Ok((names, texts))
+}
+
+/// Refuses `#[controls(..)]` where it has no meaning, on a type or a variant.
+fn refuse_attributes(attrs: &[Attribute]) -> syn::Result<()> {
+    match attrs.iter().find(|attr| attr.path().is_ident("controls")) {
+        Some(attr) => Err(syn::Error::new_spanned(
+            attr,
+            "`#[controls(skip)]` goes on a field",
+        )),
+        None => Ok(()),
+    }
 }
 
 /// Whether the field has `#[controls(skip)]`.

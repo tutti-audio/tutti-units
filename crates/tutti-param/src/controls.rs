@@ -9,8 +9,9 @@ use crate::{DeclaredUnit, Param, ParamCell, ParamValue};
 /// automation, or saving a project.
 ///
 /// Derive it for a struct whose fields are [`Param`]s. A parameter has the name of its field. A
-/// field can also hold more `Controls`: a struct that derives it too, a `Vec`, a slice, a `Box` or
-/// an `Option`. The name is then a path with dots, such as `filter.cutoff` or `bands.0.level`.
+/// field can also hold more `Controls`: a struct that derives it too, an array, a `Vec`, a
+/// `Box` or an `Option`. The name is then a path with dots, such as `filter.cutoff` or
+/// `bands.0.level`. A `Box` and an `Option` add nothing to the path.
 ///
 /// For an enum, the variant is a part of the path, in snake case: the parameter of
 /// `Rate(Param<Hz>)` is called `rate`, and that of `Free { rate: Param<Hz> }` is called
@@ -122,6 +123,12 @@ impl<C: Controls> Controls for [C] {
     }
 }
 
+impl<C: Controls, const N: usize> Controls for [C; N] {
+    fn list(&self, list: &mut ParamList) {
+        self.as_slice().list(list);
+    }
+}
+
 impl<C: Controls> Controls for Vec<C> {
     fn list(&self, list: &mut ParamList) {
         self.as_slice().list(list);
@@ -177,7 +184,8 @@ pub struct NamedParam {
 }
 
 impl NamedParam {
-    /// Returns the name, a path with dots such as `filter.cutoff`.
+    /// Returns the name, a path with dots such as `filter.cutoff`. It is empty if the list was made
+    /// from a [`Param`] and not from a struct.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name

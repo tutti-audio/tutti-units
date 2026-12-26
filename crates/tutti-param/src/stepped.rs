@@ -23,6 +23,9 @@ pub trait Stepped: Copy + PartialEq + Send + Sync + 'static {
     /// The names of the steps, in order, or an empty slice if they are only numbered, as for a
     /// `bool` or an integer. The derive gives the names of the variants.
     ///
+    /// If it is not empty, it has to have [`COUNT`](Self::COUNT) names: with another number, a
+    /// [`DeclaredUnit`](crate::DeclaredUnit) of the type does not build.
+    ///
     /// A project can be saved with these names, so renaming a variant can change what an old file
     /// means.
     const NAMES: &'static [&'static str] = &[];

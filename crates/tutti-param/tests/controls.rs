@@ -2,7 +2,7 @@
 
 use core::sync::atomic::Ordering;
 
-use tutti_param::{Controls, DeclaredUnit, Param, Stepped};
+use tutti_param::{Controls, DeclaredUnit, Param, ParamValue, Stepped};
 use tutti_units::{Db, Hz, Normalized, Pan};
 
 #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
@@ -116,7 +116,11 @@ fn a_variant_is_a_part_of_the_path() {
     let count = Param::new(3);
     let long = Interval::LongBeat { count };
     assert_eq!(names(&long), ["long_beat.count"]);
-    assert_eq!(names(&synth(0, false, long)).last().unwrap(), "pan");
+    let synth = names(&synth(0, false, long));
+    assert!(
+        synth.contains(&"interval.long_beat.count".to_owned()),
+        "{synth:?}"
+    );
     assert!(names(&Interval::Off).is_empty());
     assert!(names(&Interval::Fixed(1)).is_empty());
 }
@@ -131,4 +135,58 @@ fn a_listed_param_shares_its_cell_and_knows_its_unit() {
     assert_eq!(params[0].unit().step_count(), None);
     assert_eq!(params[1].unit().step_count(), Some(2));
     assert_eq!(params[1].unit().step_names(), ["LowPass", "HighPass"]);
+}
+
+/// The names of the derive's own variables, in the fields.
+#[derive(Controls)]
+struct List {
+    list: [Param<Hz>; 2],
+    field_0: Param<Hz>,
+}
+
+#[derive(Controls)]
+enum Lists {
+    Named {
+        list: Param<Hz>,
+        field_list: Param<Hz>,
+    },
+}
+
+#[test]
+fn a_field_can_have_any_name() {
+    let hz = || Param::new(Hz::new(1.0));
+    let list = List {
+        list: [hz(), hz()],
+        field_0: hz(),
+    };
+    assert_eq!(names(&list), ["list.0", "list.1", "field_0"]);
+    let named = Lists::Named {
+        list: hz(),
+        field_list: hz(),
+    };
+    assert_eq!(names(&named), ["named.list", "named.field_list"]);
+}
+
+#[derive(Controls)]
+struct Node<V: ParamValue> {
+    level: Param<V>,
+    children: Vec<Node<V>>,
+}
+
+#[test]
+fn a_generic_type_can_hold_itself() {
+    let node = |children| Node {
+        level: Param::new(Db::UNITY),
+        children,
+    };
+    let tree = node(vec![node(vec![]), node(vec![node(vec![])])]);
+    assert_eq!(
+        names(&tree),
+        [
+            "level",
+            "children.0.level",
+            "children.1.level",
+            "children.1.children.0.level",
+        ]
+    );
 }

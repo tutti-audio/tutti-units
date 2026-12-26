@@ -34,6 +34,14 @@ fn a_controls_derive_refuses_what_has_no_names() {
             quote! { struct Odd { #[controls(hide)] a: u8 } },
             "the only item of `#[controls(..)]` is `skip`",
         ),
+        (
+            quote! { enum Hidden { #[controls(skip)] Rate(Param<Hz>) } },
+            "goes on a field",
+        ),
+        (
+            quote! { #[controls(skip)] struct Whole { a: Param<Hz> } },
+            "goes on a field",
+        ),
     ] {
         let error = controls::expand(input).expect_err("refused").to_string();
         assert!(error.contains(why), "{error}");
