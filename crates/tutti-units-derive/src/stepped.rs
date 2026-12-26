@@ -2,6 +2,7 @@
 
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+use syn::ext::IdentExt;
 use syn::{Data, DeriveInput, Fields, spanned::Spanned};
 
 #[cfg(test)]
@@ -16,6 +17,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
         .collect();
     let count = u32::try_from(names.len()).expect("an enum has fewer than 2^32 variants");
     let steps: Vec<u32> = (0..count).collect();
+    let texts = names.iter().map(|name| name.unraw().to_string());
     // The last variant is the catch-all: an index past the count holds at the last step.
     let (last, rest) = names
         .split_last()
@@ -25,6 +27,7 @@ pub(crate) fn expand(input: TokenStream2) -> syn::Result<TokenStream2> {
     Ok(quote! {
         impl #param::Stepped for #ty {
             const COUNT: u32 = #count;
+            const NAMES: &'static [&'static str] = &[#(#texts),*];
 
             fn to_step(self) -> u32 {
                 match self {
@@ -84,6 +87,6 @@ fn fieldless_variants<'a>(
 
 /// The parameter crate's path as derived code names it: the one place the derive spells the
 /// crate that owns `Stepped`.
-fn param_crate() -> TokenStream2 {
+pub(crate) fn param_crate() -> TokenStream2 {
     quote!(::tutti_param)
 }

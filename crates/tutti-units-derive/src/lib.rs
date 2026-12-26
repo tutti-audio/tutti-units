@@ -1,10 +1,10 @@
-//! `#[derive(Unit)]`, re-exported by `tutti-units`, and `#[derive(Stepped)]`, re-exported by
-//! `tutti-param`.
+//! `#[derive(Unit)]`, re-exported by `tutti-units`, and `#[derive(Stepped)]` and
+//! `#[derive(Controls)]`, re-exported by `tutti-param`.
 //!
 //! Add `tutti-units` and derive through it; do not depend on this crate directly. The code the
 //! `Unit` derive writes names `::tutti_units` and `::core`, so the crate that uses it needs only
-//! `tutti-units` (named exactly that). The code the `Stepped` derive writes names `::tutti_param`,
-//! so a crate that derives it depends on `tutti-param` (named exactly that).
+//! `tutti-units` (named exactly that). The code the other two write names `::tutti_param`,
+//! so a crate that derives them depends on `tutti-param` (named exactly that).
 //!
 //! The `#[unit(..)]` attribute is documented on the derive, which `tutti-units` re-exports as
 //! `tutti_units::Unit`.
@@ -345,6 +345,7 @@ fn units_crate() -> TokenStream2 {
 
 mod abilities;
 mod attr;
+mod controls;
 mod range;
 mod stepped;
 mod unit;
@@ -355,3 +356,31 @@ mod tests;
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
+
+/// Derives `Controls` for a struct or an enum whose fields hold parameters.
+///
+/// A field with `#[controls(skip)]` is left out. The trait's documentation in `tutti-param`
+/// explains the names.
+///
+/// The derive refuses, with an error that names the type and the reason, a struct without named
+/// fields, a union, an empty enum, and a variant with several fields without names.
+///
+/// ```
+/// use tutti_param::{Controls, Param};
+/// use tutti_units::{BeatDuration, Hz};
+///
+/// #[derive(Controls)]
+/// enum Step {
+///     Rate(Param<Hz>),
+///     Division(Param<BeatDuration>),
+/// }
+///
+/// let step = Step::Rate(Param::new(Hz::new(4.0)));
+/// assert_eq!(step.params()[0].name(), "rate");
+/// ```
+#[proc_macro_derive(Controls, attributes(controls))]
+pub fn derive_controls(input: TokenStream) -> TokenStream {
+    controls::expand(input.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
