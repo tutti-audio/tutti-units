@@ -72,7 +72,7 @@ impl ParamCell {
 
     /// Returns `true` if both are the same cell.
     ///
-    /// See [`to_unshared`](Self::to_unshared#examples) for an example.
+    /// See [`to_unshared`](Self::to_unshared) for an example.
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
