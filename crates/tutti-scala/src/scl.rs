@@ -5,7 +5,9 @@ use alloc::vec::Vec;
 use tutti_music::{Temperament, TemperamentError};
 use tutti_units::{Cents, FrequencyRatio};
 
-/// Why bytes are not a scale file. A line number counts from 1 and counts comments.
+/// The reason bytes are not a scale file.
+///
+/// A line number counts from 1, comments included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum SclError {
@@ -24,12 +26,12 @@ pub enum SclError {
         /// The line.
         line: usize,
     },
-    /// The file ends before the pitches it counts.
+    /// The file ends before the number of pitches it states.
     #[error("{expected} pitches were announced and {found} are there")]
     MissingPitch {
         /// The number the file states.
         expected: usize,
-        /// How many pitch lines follow.
+        /// The number of pitch lines there are.
         found: usize,
     },
     /// A pitch line starts with neither cents nor a ratio.
@@ -38,19 +40,19 @@ pub enum SclError {
         /// The line.
         line: usize,
     },
-    /// A ratio below zero.
+    /// A ratio is below zero.
     #[error("line {line} has a negative ratio")]
     NegativeRatio {
         /// The line.
         line: usize,
     },
-    /// A ratio with 0 above or below the line.
+    /// A ratio has a 0 above or below the line, so it is no pitch.
     #[error("line {line} has a ratio with a zero, which is no pitch")]
     ZeroRatio {
         /// The line.
         line: usize,
     },
-    /// A line follows the pitches the file counts.
+    /// A line follows the last pitch the file states.
     #[error("line {line} comes after the last pitch the file counts")]
     ExtraLine {
         /// The line.
@@ -58,7 +60,9 @@ pub enum SclError {
     },
 }
 
-/// A scale file as written: its description and its pitches.
+/// The contents of a scale file: its description and its pitches.
+///
+/// [`parse_scl`] returns it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scl {
     description: Vec<u8>,
@@ -66,41 +70,122 @@ pub struct Scl {
 }
 
 impl Scl {
-    /// Returns the description line, in the character set of the file.
+    /// Returns the description line, as bytes.
     ///
-    /// The format leaves the set to the author; files of the Scala archive are ISO 8859-1,
-    /// whose bytes are the first 256 characters:
-    /// `description().iter().map(|&byte| char::from(byte)).collect::<String>()`.
+    /// The format does not fix the character set. Files of the Scala archive use ISO 8859-1, where each
+    /// byte is one character.
+    ///
+    /// # Examples
+    ///
+    /// The byte `0xE9` is an é:
+    ///
+    /// ```
+    /// use tutti_scala::parse_scl;
+    ///
+    /// let scale = parse_scl(b"Caf\xE9\n0\n")?;
+    /// let text: String = scale.description().iter().map(|&byte| char::from(byte)).collect();
+    /// assert_eq!(text, "Café");
+    /// # Ok::<(), tutti_scala::SclError>(())
+    /// ```
     #[must_use]
     pub fn description(&self) -> &[u8] {
         &self.description
     }
 
-    /// Returns the pitches in the order of the file, in cents above 1/1, which is implied and
-    /// not among them. The last is the period.
+    /// Returns the pitches in the order of the file, in cents above the first note.
+    ///
+    /// The first note, written 1/1, is implied and not in the list. The last pitch is the *period*,
+    /// after which the scale repeats. [`parse_scl`] shows it.
     #[must_use]
     pub fn pitches(&self) -> &[Cents] {
         &self.pitches
     }
 
-    /// Returns the scale as a temperament: the last pitch is its period.
+    /// Returns the scale as a [`Temperament`], with the last pitch as its period.
     ///
     /// # Errors
     ///
-    /// [`TemperamentError::Empty`] for a file of no pitches, and
-    /// [`TemperamentError::Period`] where the last pitch is not above 1/1.
+    /// - [`TemperamentError::Empty`] if the file has no pitches.
+    /// - [`TemperamentError::Period`] if the last pitch is not above the first note.
+    ///
+    /// # Examples
+    ///
+    /// A fifth and an octave, and a file with no pitches:
+    ///
+    /// ```
+    /// use tutti_scala::parse_scl;
+    /// use tutti_scala::tutti_music::TemperamentError;
+    ///
+    /// let fifths = parse_scl(b"Fifths\n 2\n 3/2\n 2/1\n")?;
+    /// assert!((fifths.temperament()?.cents(1).get() - 701.955).abs() < 1e-3);
+    ///
+    /// let empty = parse_scl(b"Nothing\n 0\n")?;
+    /// assert_eq!(empty.temperament(), Err(TemperamentError::Empty));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn temperament(&self) -> Result<Temperament, TemperamentError> {
         Temperament::from_cents(self.pitches.iter().copied())
     }
 }
 
-/// Reads a scale file from its bytes. The crate docs say what is accepted.
+/// Reads a scale file from its bytes.
 ///
-/// What is allocated grows with the pitch lines read, not with the number the file states.
+/// The first line that is not a comment describes the scale and may be empty. The second is the
+/// number of pitches. One pitch per line follows.
 ///
 /// # Errors
 ///
-/// [`SclError`], with the line, for bytes that are not a scale file.
+/// Returns an [`SclError`] for bytes that are not a scale file.
+///
+/// A file that states more pitches than it has is one:
+///
+/// ```
+/// use tutti_scala::{SclError, parse_scl};
+///
+/// assert_eq!(
+///     parse_scl(b"Short\n 3\n 100.0\n"),
+///     Err(SclError::MissingPitch { expected: 3, found: 1 }),
+/// );
+/// ```
+///
+/// # Examples
+///
+/// A pitch with a period in it is in cents. Without one it is a ratio of frequencies, so `2` means
+/// 2/1, an octave:
+///
+/// ```
+/// use tutti_scala::parse_scl;
+/// use tutti_scala::tutti_units::Cents;
+///
+/// let cents = parse_scl(b"\n 2\n 2.0\n 1200.0\n")?;
+/// assert_eq!(cents.pitches(), [Cents::new(2.0), Cents::new(1200.0)]);
+///
+/// let ratio = parse_scl(b"\n 1\n 2\n")?;
+/// assert_eq!(ratio.pitches(), [Cents::new(1200.0)]);
+/// # Ok::<(), tutti_scala::SclError>(())
+/// ```
+///
+/// # What is accepted
+///
+/// The rules of the [format page], and where it says nothing:
+///
+/// - Pitches need not rise. A pitch's step number is its place in the file.
+/// - Text after a pitch is ignored, if a space or tab separates it. `5/4E` and `100.0cents` are
+///   refused, and so is `5 /4`.
+/// - Numbers are digits, with one `-` for negative cents. `+5.0` and `1.0e3` are refused.
+/// - A negative ratio is an error, and so is a ratio with a 0.
+/// - Ratio terms go up to 2⁶⁴ - 1. The page asks for at least 2³¹ - 1.
+/// - The count stands alone on its line. A further line that is neither blank nor a comment is
+///   refused.
+///
+/// A count of 0 reads, as a scale of the first note alone, and so does a last pitch that is not
+/// above zero. [`Scl::temperament`] refuses both.
+///
+/// The page does not say that the last pitch is the period. The [Scala help] does, under "Scales":
+/// "The last note (with the highest degree number) of a scale serves as the formal octave".
+///
+/// [format page]: https://www.huygens-fokker.org/scala/scl_format.html
+/// [Scala help]: https://www.huygens-fokker.org/scala/help.htm
 pub fn parse_scl(input: &[u8]) -> Result<Scl, SclError> {
     if input.starts_with(text::BYTE_ORDER_MARK) {
         return Err(SclError::ByteOrderMark);
