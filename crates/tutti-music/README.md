@@ -15,7 +15,6 @@ Work with notes, chords, bars of a song and video timecode, without mixing them 
 ```toml
 [dependencies]
 tutti-music = { git = "https://github.com/tutti-audio/tutti-units" }
-tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
 ```
 
 A song is counted in *beats*, grouped into *bars*. With four beats to a bar, beat 8 (counting
@@ -23,7 +22,7 @@ from 0) opens the third bar:
 
 ```rust
 use tutti_music::{BarNumber, BeatsPerBar, TimeSignature};
-use tutti_units::Beat;
+use tutti_music::tutti_units::Beat;
 
 fn main() {
     let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(8.0));

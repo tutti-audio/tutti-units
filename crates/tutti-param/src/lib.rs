@@ -11,7 +11,7 @@
 //!
 //! ```
 //! use tutti_param::Param;
-//! use tutti_units::Hz;
+//! use tutti_param::tutti_units::Hz;
 //!
 //! let cutoff = Param::new(Hz::new(1_000.0));
 //! let on_audio_thread = cutoff.clone(); // the same value, not a copy

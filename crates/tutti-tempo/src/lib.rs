@@ -13,7 +13,7 @@
 //!
 //! ```
 //! use tutti_tempo::{TempoMap, TempoPoint};
-//! use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
+//! use tutti_tempo::tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 //!
 //! let map = TempoMap::new([
 //!     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),

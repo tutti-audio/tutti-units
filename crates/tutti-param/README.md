@@ -15,7 +15,6 @@ Turn a knob while sound is playing, without clicks from a stalled audio thread.
 ```toml
 [dependencies]
 tutti-param = { git = "https://github.com/tutti-audio/tutti-units" }
-tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
 ```
 
 The *cutoff* of a filter is the frequency where it starts to take sound away. Here a knob moves
@@ -23,7 +22,7 @@ it, and the audio side reads the new value:
 
 ```rust
 use tutti_param::Param;
-use tutti_units::Hz;
+use tutti_param::tutti_units::Hz;
 
 fn main() {
     let cutoff = Param::new(Hz::new(1_000.0));
@@ -57,7 +56,7 @@ A key names one setting of one type, and its unit decides which numbers are vali
 
 ```rust
 use tutti_param::{ParamId, ParamKey, ParamValue};
-use tutti_units::Hz;
+use tutti_param::tutti_units::Hz;
 
 struct Svf;
 

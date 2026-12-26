@@ -15,7 +15,6 @@ Find where each beat of a song falls in time, even when the song speeds up or sl
 ```toml
 [dependencies]
 tutti-tempo = { git = "https://github.com/tutti-audio/tutti-units" }
-tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
 ```
 
 The music plays at 120 beats per minute for four beats, then at 180. A *frame* is one time
@@ -23,7 +22,7 @@ step of audio, and there are 48 000 in a second here:
 
 ```rust
 use tutti_tempo::{TempoMap, TempoPoint};
-use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
+use tutti_tempo::tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 
 fn main() -> Result<(), tutti_tempo::TempoError> {
     let map = TempoMap::new([
