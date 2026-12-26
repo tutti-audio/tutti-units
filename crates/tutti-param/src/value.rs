@@ -189,6 +189,25 @@ impl<S: Stepped> ParamValue for S {
 /// assert_ne!(PAN, DeclaredUnit::new::<Hz>());
 /// assert!(DeclaredUnit::new::<Azimuth>().is_circular());
 /// ```
+///
+/// A stepped value has a number of steps and their names; a unit has neither:
+///
+/// ```
+/// use tutti_param::{DeclaredUnit, Stepped};
+/// use tutti_units::Hz;
+///
+/// #[derive(Clone, Copy, Debug, PartialEq, Stepped)]
+/// enum Wave {
+///     Sine,
+///     Saw,
+/// }
+///
+/// let wave = DeclaredUnit::new::<Wave>();
+/// assert_eq!(wave.step_count(), Some(2));
+/// assert_eq!(wave.step_names(), ["Sine", "Saw"]);
+/// assert_eq!(DeclaredUnit::new::<Hz>().step_count(), None);
+/// assert!(DeclaredUnit::new::<Hz>().step_names().is_empty());
+/// ```
 #[derive(Clone, Copy)]
 pub struct DeclaredUnit {
     value: fn(f64) -> Arc<dyn Any + Send + Sync>,
@@ -217,18 +236,24 @@ impl DeclaredUnit {
     /// Returns the value that `cell` stands for, as a `U` inside an `Arc<dyn Any>`.
     ///
     /// Get at it with `downcast_ref::<U>()`. Allocates.
+    ///
+    /// See [`DeclaredUnit`](Self#examples) for an example.
     #[must_use]
     pub fn value(self, cell: f64) -> Arc<dyn Any + Send + Sync> {
         (self.value)(cell)
     }
 
     /// Returns `true` if `cell` is a valid value of the unit.
+    ///
+    /// See [`DeclaredUnit`](Self#examples) for an example.
     #[must_use]
     pub fn accepts(self, cell: f64) -> bool {
         (self.accepts)(cell)
     }
 
     /// Returns the number of steps of a [`Stepped`] value, or `None` for a unit.
+    ///
+    /// See [`DeclaredUnit`](Self#examples) for an example.
     #[must_use]
     pub const fn step_count(self) -> Option<u32> {
         self.step_count
@@ -237,12 +262,16 @@ impl DeclaredUnit {
     /// Returns the names of the steps in order ([`Stepped::NAMES`]).
     ///
     /// It is empty for a unit, and for steps that are only numbered.
+    ///
+    /// See [`DeclaredUnit`](Self#examples) for an example.
     #[must_use]
     pub const fn step_names(self) -> &'static [&'static str] {
         self.step_names
     }
 
     /// Returns `true` if the unit is an angle ([`ParamValue::CIRCULAR`]).
+    ///
+    /// See [`DeclaredUnit`](Self#examples) for an example.
     #[must_use]
     pub const fn is_circular(self) -> bool {
         self.circular

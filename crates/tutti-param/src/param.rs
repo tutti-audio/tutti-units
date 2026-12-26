@@ -41,6 +41,8 @@ impl ParamCell {
     }
 
     /// Stores `value` with the given memory ordering.
+    ///
+    /// See [`ParamCell`](Self#examples) for an example.
     #[inline]
     pub fn store(&self, value: f64, order: Ordering) {
         self.0.store(value, order);
@@ -70,7 +72,7 @@ impl ParamCell {
 
     /// Returns `true` if both are the same cell.
     ///
-    /// [`to_unshared`](Self::to_unshared) shows it.
+    /// See [`to_unshared`](Self::to_unshared#examples) for an example.
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
@@ -195,6 +197,8 @@ impl<V: ParamValue> Param<V> {
     /// Sets the value, for this `Param` and every clone of it.
     ///
     /// It stores with `Release` ordering and never clones or allocates.
+    ///
+    /// See [`Param`](Self#examples) for an example.
     #[inline]
     pub fn store(&self, v: V) {
         self.inner.store(v.to_cell(), Ordering::Release);

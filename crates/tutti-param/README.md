@@ -1,8 +1,7 @@
 # tutti-param
 
-[![crates.io](https://img.shields.io/crates/v/tutti-param.svg)](https://crates.io/crates/tutti-param)
-[![docs.rs](https://docs.rs/tutti-param/badge.svg)](https://docs.rs/tutti-param)
-[![license](https://img.shields.io/crates/l/tutti-param.svg)](#license)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/tutti-units/blob/main/Cargo.toml)
 
 Turn a knob while sound is playing, without clicks from a stalled audio thread.
 
@@ -26,11 +25,13 @@ it, and the audio side reads the new value:
 use tutti_param::Param;
 use tutti_units::Hz;
 
-let cutoff = Param::new(Hz::new(1_000.0));
-let in_callback = cutoff.clone();
+fn main() {
+    let cutoff = Param::new(Hz::new(1_000.0));
+    let in_callback = cutoff.clone();
 
-cutoff.store(Hz::new(2_000.0));
-assert_eq!(in_callback.load(), Hz::new(2_000.0));
+    cutoff.store(Hz::new(2_000.0));
+    assert_eq!(in_callback.load(), Hz::new(2_000.0));
+}
 ```
 
 A switch is an enum of your own, stored as the number of its step:
@@ -44,10 +45,12 @@ enum Slope {
     Steep,
 }
 
-assert_eq!(Slope::from_step(9), Slope::Steep); // past the end gives the last
-let slope = Param::new(Slope::Gentle);
-slope.store(Slope::Steep);
-assert_eq!(slope.clone().load(), Slope::Steep);
+fn main() {
+    assert_eq!(Slope::from_step(9), Slope::Steep); // past the end gives the last
+    let slope = Param::new(Slope::Gentle);
+    slope.store(Slope::Steep);
+    assert_eq!(slope.clone().load(), Slope::Steep);
+}
 ```
 
 A key names one setting of one type, and its unit decides which numbers are valid:
@@ -57,11 +60,15 @@ use tutti_param::{ParamId, ParamKey, ParamValue};
 use tutti_units::Hz;
 
 struct Svf;
+
 impl Svf {
     const CUTOFF: ParamKey<Svf, Hz> = ParamKey::from_name("cutoff");
 }
-assert_eq!(Svf::CUTOFF.id(), ParamId::from_name("cutoff"));
-assert_eq!(Hz::checked_from_cell(f64::NAN), None);
+
+fn main() {
+    assert_eq!(Svf::CUTOFF.id(), ParamId::from_name("cutoff"));
+    assert_eq!(Hz::checked_from_cell(f64::NAN), None);
+}
 ```
 
 The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-param/src/lib.rs)

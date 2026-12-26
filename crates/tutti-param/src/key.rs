@@ -36,6 +36,8 @@ impl<D: ?Sized, U> ParamKey<D, U> {
     /// Creates the key of the parameter called `name`.
     ///
     /// Its id is [`ParamId::from_name`], at member 0.
+    ///
+    /// See [`ParamKey`](Self#examples) for an example.
     #[must_use]
     pub const fn from_name(name: &str) -> Self {
         Self {
@@ -56,6 +58,8 @@ impl<D: ?Sized, U> ParamKey<D, U> {
     }
 
     /// Returns the [`ParamId`] of this key.
+    ///
+    /// See [`ParamKey`](Self#examples) for an example.
     #[must_use]
     pub const fn id(self) -> ParamId {
         self.id

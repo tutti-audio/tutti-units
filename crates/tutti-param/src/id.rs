@@ -81,6 +81,8 @@ impl ParamId {
     }
 
     /// Returns the number, to give back to the plugin format.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[must_use]
     pub const fn get(self) -> u32 {
         self.0
