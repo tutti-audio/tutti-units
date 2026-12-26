@@ -5,19 +5,19 @@ use crate::segment::Seg;
 use alloc::vec::Vec;
 use tutti_units::{Beat, BeatDuration, Bpm, Frame, PlaybackRate, SampleRate, Seconds};
 
-/// A list of tempo changes that converts between beats, seconds and frames.
+/// The tempo changes of a piece, for converting between beats, seconds and frames.
 ///
-/// A map is built with [`TempoMap::new`] and queries only borrow it. Building allocates;
-/// querying does not, and neither does [`set_constant`](TempoMap::set_constant), which gives a
-/// map another single tempo.
+/// Build one with [`new`](Self::new), or with [`constant`](Self::constant) for a single tempo. For
+/// questions in frames, take a [`view`](Self::view).
 ///
 /// # Examples
+///
+/// Four beats at 120 beats per minute last two seconds:
 ///
 /// ```
 /// use tutti_tempo::{TempoMap, TempoPoint};
 /// use tutti_units::{Beat, Bpm, Seconds};
 ///
-/// // 120 BPM for four beats, then 180.
 /// let map = TempoMap::new([
 ///     TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
 ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
@@ -25,6 +25,11 @@ use tutti_units::{Beat, BeatDuration, Bpm, Frame, PlaybackRate, SampleRate, Seco
 /// assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
 /// # Ok::<(), tutti_tempo::TempoError>(())
 /// ```
+///
+/// # Memory
+///
+/// Building a map allocates. Asking it a question does not, and neither does
+/// [`set_constant`](Self::set_constant).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TempoMap {
     pts: Vec<TempoPoint>,
@@ -71,7 +76,7 @@ fn reached(transition: Transition, next: &TempoPoint) -> Bpm {
 pub(crate) struct Cursor(usize);
 
 impl TempoMap {
-    /// Creates a map with the one tempo `tempo` from beat 0 on.
+    /// Creates a map with one tempo from beat 0 on.
     ///
     /// # Examples
     ///
@@ -93,10 +98,10 @@ impl TempoMap {
         )
     }
 
-    /// Replaces every point by the one tempo `tempo`, as [`constant`](Self::constant) builds it.
+    /// Replaces every point by the one tempo `tempo`.
     ///
-    /// It uses the memory the map has, so it never allocates or frees: an audio callback that is
-    /// told the tempo of each block can call it.
+    /// The map is then as [`constant`](Self::constant) would build it. It reuses its memory and never
+    /// allocates or frees, so an audio callback that learns the tempo of each block can call it.
     ///
     /// # Examples
     ///
@@ -124,14 +129,19 @@ impl TempoMap {
         ));
     }
 
-    /// Creates a map from `points`, which must be in increasing beat order, the first at beat
-    /// 0, with a step last. Allocates.
+    /// Creates a map from `points`, in increasing order of beat.
+    ///
+    /// The first point is at beat 0 and the last one is a step. Allocates.
     ///
     /// # Errors
     ///
-    /// A [`TempoError`] naming what is wrong: no points, a first point off
-    /// beat 0, beats that are not finite and strictly increasing, a last point that ramps, or a
-    /// stretch between two points whose duration an `f64` cannot hold.
+    /// Returns a [`TempoError`] if:
+    ///
+    /// - there are no points;
+    /// - the first point is not at beat 0;
+    /// - a beat is not finite, or not later than the one before;
+    /// - the last point is a ramp;
+    /// - an `f64` cannot hold the time between two points.
     ///
     /// # Examples
     ///
@@ -206,18 +216,18 @@ impl TempoMap {
         Ok(Self { pts, segs })
     }
 
-    /// Returns the map with every tempo multiplied by `factor`, the beats unmoved: the same
-    /// song at another speed. The time of every beat, before beat 0 too, is this map's divided
-    /// by `factor`.
+    /// Returns a copy that plays `factor` times as fast.
     ///
-    /// Each point keeps its beat and its [`Transition`], and both ends of a ramp are scaled: a
-    /// tempo linear in time or in beats stays so. Allocates.
+    /// Every tempo is multiplied by `factor`, including the end of each ramp. Points keep their beats
+    /// and their kind of [`Transition`]. The time of every beat, before beat 0 too, is divided by
+    /// `factor`. Allocates.
     ///
     /// # Errors
     ///
-    /// [`TempoError::TempoOutOfRange`] if a point's tempo, or the end of its ramp, times
-    /// `factor` is not a [`Bpm`]; nothing is clamped. [`TempoError::Unrepresentable`] if a
-    /// stretch between two points then lasts too long or too short for an `f64`.
+    /// - [`TempoError::TempoOutOfRange`] if a tempo times `factor` is not a [`Bpm`]. Nothing is
+    ///   limited to the range.
+    /// - [`TempoError::Unrepresentable`] if the time between two points then gets too long or too
+    ///   short for an `f64`.
     ///
     /// # Examples
     ///
@@ -247,7 +257,7 @@ impl TempoMap {
         Self::new(points)
     }
 
-    /// Returns the points the map was built from, in beat order.
+    /// Returns the points of the map, in order of beat.
     #[must_use]
     pub fn points(&self) -> &[TempoPoint] {
         &self.pts
@@ -276,8 +286,9 @@ impl TempoMap {
             .map(|p| p.beat)
     }
 
-    /// Returns the tempo if the map has exactly one point (as [`constant`](Self::constant)
-    /// builds), otherwise `None`. Useful to a consumer that cannot follow tempo changes.
+    /// Returns the tempo if the map has exactly one point, otherwise `None`.
+    ///
+    /// It helps code that cannot follow changes of tempo.
     ///
     /// # Examples
     ///
@@ -347,11 +358,10 @@ impl TempoMap {
         )
     }
 
-    /// Returns the time from beat 0 to `beat`; negative before beat 0, where the first tempo
-    /// applies.
+    /// Returns the time from beat 0 to `beat`.
     ///
-    /// To ask many nearby questions, take a [`view`](Self::view): it gives the same answers
-    /// faster.
+    /// It is negative before beat 0, where the first tempo applies. A [`view`](Self::view) gives the
+    /// same answers faster when you ask about nearby beats one after another.
     ///
     /// # Examples
     ///
@@ -374,7 +384,9 @@ impl TempoMap {
         s.sec0 + s.sec_in(beat - s.beat0)
     }
 
-    /// Returns the beat `seconds` after beat 0; the inverse of [`seconds_at`](Self::seconds_at).
+    /// Returns the beat that plays `seconds` after beat 0.
+    ///
+    /// It is the inverse of [`seconds_at`](Self::seconds_at).
     ///
     /// # Examples
     ///
@@ -396,8 +408,9 @@ impl TempoMap {
         s.beat0 + s.beat_in(seconds - s.sec0)
     }
 
-    /// Returns the tempo in force at `beat`. At the beat of a point, the new point's tempo
-    /// applies.
+    /// Returns the tempo at `beat`.
+    ///
+    /// On the beat of a point, that point's tempo applies.
     ///
     /// # Examples
     ///
@@ -410,7 +423,6 @@ impl TempoMap {
     ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
     /// ])?;
     /// assert_eq!(map.tempo_at(Beat::new(3.9)), Bpm::new(120.0).unwrap());
-    /// // On the point itself, the new tempo.
     /// assert_eq!(map.tempo_at(Beat::new(4.0)), Bpm::new(180.0).unwrap());
     /// # Ok::<(), tutti_tempo::TempoError>(())
     /// ```

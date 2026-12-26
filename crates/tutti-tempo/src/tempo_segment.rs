@@ -1,32 +1,35 @@
 use tutti_units::Frame;
 use tutti_units::{Beat, BeatDuration, Bpm, SampleRate};
 
-/// How far past a frame a beat may fall, in frames, and still count as on it: a millionth of a
-/// frame.
+/// How far past a frame a beat may fall and still count as on it: 0.000001 frames.
 ///
-/// That is far below anything musical (20 ns at 48 kHz). It absorbs a one-ulp (smallest
-/// representable step) disagreement between two `f64` beats, such as a clip start and the
-/// playhead computed two ways, while an ulp of the beat is under a millionth of a frame:
-/// `ulp(beat) * frames_per_beat < 1e-6`. The worst supported case, 40 BPM at 192 kHz (288 000
-/// frames a beat), holds below beat 2^14 (16 384 beats, 6.8 hours); 120 BPM at 48 kHz holds
-/// below beat 2^18 (36 hours). Past that, a beat an ulp late can land one frame late.
+/// Two ways of computing the same beat can differ in the last digit of an `f64`. This allowance,
+/// about 21 picoseconds at 48 000 Hz, keeps them on one frame. [`first_frame_at_or_after`]
+/// applies it.
 ///
-/// [`first_frame_at_or_after`] applies it. [`TempoView::frame_at_or_after`](crate::TempoView::frame_at_or_after)
-/// has a second limit, on the frame count, for the same reason: the tolerance is absolute, and
-/// an `f64` frame count resolves less than a millionth of a frame only below 2^32 frames.
+/// # How far it reaches
+///
+/// It works while the last digit of a beat is worth less than 0.000001 frames. At 40 beats per
+/// minute and 192 kHz that holds below beat 16 384 (6.8 hours). At 120 and 48 kHz it holds below
+/// beat 262 144 (36 hours). Past that, a beat can land one frame late.
+///
+/// [`TempoView::frame_at_or_after`](crate::TempoView::frame_at_or_after) also has a limit on the
+/// number of frames.
 pub const FRAME_TOLERANCE: f64 = 1e-6;
 
-/// Returns the first frame at or after a point `frames_ahead` frames past an origin frame,
-/// ignoring an excess of up to [`FRAME_TOLERANCE`] over a whole frame.
+/// Returns the first whole frame at or after a position given in frames.
 ///
-/// So `3.0` and `3.000_000_001` are frame 3, and `3.25` is frame 4. The result is relative to
-/// the origin, and negative when the point is before it. A NaN gives 0. A block `[0, len)`
-/// contains the point if and only if the result is in `0..len`, so blocks that tile the frames
-/// place every point in exactly one of them.
+/// Use it to decide which frame something that falls between two frames happens on. A position up
+/// to [`FRAME_TOLERANCE`] past a whole frame counts as that frame. NaN gives 0.
 ///
-/// `frames_ahead` is a distance already converted to frames: [`TempoSegment::frame_of`] does
-/// that for a beat, or take [`FramesPerBeat::to_frames`](tutti_units::FramesPerBeat::to_frames)
-/// for a span of beats.
+/// `frames_ahead` counts from any starting frame you like, and the result counts from the same
+/// one. It is negative for a position before that frame.
+///
+/// A block of `len` frames contains the position if the result is in `0..len`. So blocks that
+/// follow each other put each position in exactly one of them.
+///
+/// [`TempoSegment::frame_of`] does this for a beat. For a span of beats, get `frames_ahead` from
+/// [`FramesPerBeat::to_frames`](tutti_units::FramesPerBeat::to_frames).
 ///
 /// # Examples
 ///
@@ -34,7 +37,7 @@ pub const FRAME_TOLERANCE: f64 = 1e-6;
 /// use tutti_tempo::first_frame_at_or_after;
 ///
 /// assert_eq!(first_frame_at_or_after(3.0), 3);
-/// assert_eq!(first_frame_at_or_after(3.000_000_000_1), 3); // an ulp late
+/// assert_eq!(first_frame_at_or_after(3.000_000_000_1), 3); // within the tolerance
 /// assert_eq!(first_frame_at_or_after(3.25), 4);
 /// assert_eq!(first_frame_at_or_after(-0.5), 0);
 /// ```
@@ -43,44 +46,46 @@ pub fn first_frame_at_or_after(frames_ahead: f64) -> i64 {
     libm::ceil(frames_ahead - FRAME_TOLERANCE) as i64
 }
 
-/// A constant tempo, starting at a known frame and beat, that converts frames to beats
-/// ([`beat_at`](Self::beat_at)) and beats to frames ([`frame_of`](Self::frame_of)) at a sample
-/// rate.
+/// A stretch of one tempo, for converting between frames and beats.
 ///
-/// The beat is computed from the frame count as `origin_beat + frames * tempo / (60 * rate)`,
-/// never by adding up small steps, so it is exact whenever the true value can be represented
-/// (96 000 frames at 90 BPM and 48 kHz is exactly beat 3) and is the same however the frame was
-/// reached.
-///
-/// `origin_frame` is the frame number at which the segment begins, in whatever numbering you
-/// use; use [`Frame::ZERO`] if you count from the start of a block.
+/// It starts at a given frame and beat and needs no [`TempoMap`](crate::TempoMap). The *frame*
+/// numbers are yours: start at [`Frame::ZERO`] to count from the start of a block.
 ///
 /// # Examples
+///
+/// At 90 beats per minute and 48 000 Hz, frame 96 000 is beat 3:
 ///
 /// ```
 /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
 /// use tutti_tempo::TempoSegment;
-/// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, Bpm::new(90.0).unwrap(), SampleRate::HZ_48000);
-/// // Exact, not 2.999999999999891: no accumulation.
+///
+/// let rate = SampleRate::HZ_48000;
+/// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, Bpm::new(90.0).unwrap(), rate);
 /// assert_eq!(seg.beat_at(Frame::new(96_000)), Beat::new(3.0));
 /// assert_eq!(seg.frame_of(Beat::new(3.0)), Some(Frame::new(96_000)));
 /// ```
+///
+/// # Precision
+///
+/// The beat is computed from the frame number in one step, never by adding up small steps. So the
+/// error does not grow, and a frame always gives the same beat however you reached it.
+///
+/// The result is exact whenever the true beat is a number an `f64` can hold.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TempoSegment {
-    /// The frame at which the segment begins.
+    /// The frame where the segment begins.
     pub origin_frame: Frame,
     /// The beat at [`origin_frame`](Self::origin_frame).
     pub origin_beat: Beat,
     /// The tempo of the segment.
     pub tempo: Bpm,
-    /// The sample rate its frames are counted at.
+    /// The number of frames in a second.
     pub sample_rate: SampleRate,
 }
 
 impl TempoSegment {
-    /// Creates a segment at `origin_beat` from `origin_frame`, at `tempo` and
-    /// `sample_rate`.
+    /// Creates a segment that starts at `origin_frame` and `origin_beat`.
     #[inline]
     #[must_use]
     pub const fn new(
@@ -97,8 +102,10 @@ impl TempoSegment {
         }
     }
 
-    /// Returns the beat at `frame`: `origin_beat + n * tempo / (60 * rate)` for the `n` frames
-    /// from the origin (negative before it).
+    /// Returns the beat at `frame`.
+    ///
+    /// It is `origin_beat + n * tempo / (60 * rate)`, where `n` is the number of frames from the
+    /// start. A frame before the start gives an earlier beat.
     ///
     /// # Examples
     ///
@@ -106,7 +113,8 @@ impl TempoSegment {
     /// use tutti_tempo::TempoSegment;
     /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
     ///
-    /// let seg = TempoSegment::new(Frame::new(1_000), Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// let tempo = Bpm::new(120.0).unwrap();
+    /// let seg = TempoSegment::new(Frame::new(1_000), Beat::ZERO, tempo, SampleRate::HZ_48000);
     /// assert_eq!(seg.beat_at(Frame::new(25_000)), Beat::new(1.0));
     /// ```
     #[inline]
@@ -121,12 +129,14 @@ impl TempoSegment {
             + BeatDuration::new((n * self.tempo.get()) / (60.0 * self.sample_rate.get()))
     }
 
-    /// Returns the first frame at or after `beat` ([`first_frame_at_or_after`]).
+    /// Returns the first frame at or after `beat`.
     ///
-    /// Returns `None` when the segment does not move ([`Bpm::to_frames_per_beat`] is `None`) or
-    /// when that frame would be before [`Frame::ZERO`]. A frame before
-    /// [`origin_frame`](Self::origin_frame) is returned as it is: the segment extends
-    /// backwards, and whether a beat behind the playhead counts is up to the caller.
+    /// The segment extends backwards, so the frame may be before
+    /// [`origin_frame`](Self::origin_frame). You decide whether such a beat still counts.
+    /// [`first_frame_at_or_after`] does the rounding.
+    ///
+    /// Returns `None` if that frame would be before [`Frame::ZERO`], or if the segment does not move
+    /// ([`Bpm::to_frames_per_beat`] is `None`).
     ///
     /// # Examples
     ///
@@ -134,9 +144,9 @@ impl TempoSegment {
     /// use tutti_tempo::TempoSegment;
     /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
     ///
-    /// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// let tempo = Bpm::new(120.0).unwrap();
+    /// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, tempo, SampleRate::HZ_48000);
     /// assert_eq!(seg.frame_of(Beat::new(2.0)), Some(Frame::new(48_000)));
-    /// // Before frame 0 there is no frame.
     /// assert_eq!(seg.frame_of(Beat::new(-1.0)), None);
     /// ```
     #[inline]
@@ -146,10 +156,9 @@ impl TempoSegment {
         u64::try_from(at).ok().map(Frame::new)
     }
 
-    /// Returns whether `beat` has been reached by `frame`: the beat's frame
-    /// ([`frame_of`](Self::frame_of)) is at or before `frame`.
+    /// Returns `true` if the frame of `beat` is at or before `frame`.
     ///
-    /// Returns `false` when the segment does not move.
+    /// Returns `false` if the segment does not move.
     ///
     /// # Examples
     ///
@@ -157,7 +166,8 @@ impl TempoSegment {
     /// use tutti_tempo::TempoSegment;
     /// use tutti_units::{Beat, Bpm, Frame, SampleRate};
     ///
-    /// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, Bpm::new(120.0).unwrap(), SampleRate::HZ_48000);
+    /// let tempo = Bpm::new(120.0).unwrap();
+    /// let seg = TempoSegment::new(Frame::ZERO, Beat::ZERO, tempo, SampleRate::HZ_48000);
     /// assert!(seg.reached_by(Frame::new(48_000), Beat::new(2.0)));
     /// assert!(!seg.reached_by(Frame::new(47_999), Beat::new(2.0)));
     /// ```

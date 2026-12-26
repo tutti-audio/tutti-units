@@ -4,29 +4,45 @@
 [![docs.rs](https://docs.rs/tutti-tempo/badge.svg)](https://docs.rs/tutti-tempo)
 [![license](https://img.shields.io/crates/l/tutti-tempo.svg)](#license)
 
-A tempo map: converts between beats, seconds and audio frames through tempo changes and ramps.
+Find where each beat of a song falls in time, even when the song speeds up or slows down.
 
-**Scope:** value types: a value's range and checks, conversions between quantities, the plain maths of a quantity and constants named with DSP terms. DSP and playback logic (applying a value to a signal, interpolation and stepping policies, loop playback, design margins) lives in the crate that runs it.
-
-A map is a list of tempo points: at each one the tempo changes at once or glides to the next point's tempo. Building a map allocates; asking it a question does not. The crate also has `TempoSegment`, which converts between frames and beats at one fixed tempo, and `first_frame_at_or_after`, which says which frame a given beat falls on. Built on [`tutti-units`](https://docs.rs/tutti-units), which the crate re-exports as `tutti_tempo::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version. `no_std` with `alloc`.
+- Change the *tempo*, the speed of the music in beats per minute, at once or gradually.
+- Turn a beat into seconds or into audio samples, and back.
+- Keep echoes and sequencers in time while the speed changes.
+- Safe to ask questions in a real-time audio callback: no allocation.
 
 ## Example
 
+```toml
+[dependencies]
+tutti-tempo = { git = "https://github.com/tutti-audio/tutti-units" }
+tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
+```
+
+The music plays at 120 beats per minute for four beats, then at 180. A *frame* is one time
+step of audio, and there are 48 000 in a second here:
+
 ```rust
 use tutti_tempo::{TempoMap, TempoPoint};
-use tutti_units::{Beat, Bpm, Frame, SampleRate};
+use tutti_units::{Beat, Bpm, Frame, SampleRate, Seconds};
 
-// 120 to 180 BPM over four beats, tempo linear in time, lasts 1.6 s.
 let map = TempoMap::new([
-    TempoPoint::ramp_time(Beat::ZERO, Bpm::new(120.0).unwrap()),
+    TempoPoint::step(Beat::ZERO, Bpm::new(120.0).unwrap()),
     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
 ])?;
-let rate = SampleRate::HZ_48000;
-assert_eq!(map.view(rate).frame_at_or_after(Beat::new(4.0)), Frame::new(76_800));
+assert_eq!(map.seconds_at(Beat::new(4.0)), Seconds::new(2.0));
+
+let mut view = map.view(SampleRate::HZ_48000);
+// 2 s at 120, then one beat of a third of a second.
+assert_eq!(view.frame_at_or_after(Beat::new(5.0)), Frame::new(112_000));
 # Ok::<(), tutti_tempo::TempoError>(())
 ```
 
-Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.
+The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-tempo/src/lib.rs)
+says which type to use for what. Build it with `cargo doc --open -p tutti-tempo`.
+
+The crate is `no_std` (with `alloc`). The optional `serde` feature saves and loads tempo maps.
+It needs Rust 1.100 or later.
 
 ## License
 

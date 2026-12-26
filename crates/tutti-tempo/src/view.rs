@@ -23,13 +23,15 @@ impl TempoMap {
     }
 }
 
-/// A [`TempoMap`] together with a sample rate, for answering questions in frames.
+/// A [`TempoMap`] at one sample rate, for answering questions in frames.
 ///
-/// A view remembers where the last answer was found, so a sequence of nearby questions (the
-/// usual case when rendering audio in order) is faster than the same questions asked of the map
-/// directly. The answers are identical either way. Making a view allocates nothing. A view
-/// borrows the map, so it cannot outlive it. Queries take `&mut self` because they update the
-/// remembered position. Frames are counted from beat 0 at the view's rate.
+/// The *sample rate* is the number of frames in a second. Frames are counted from beat 0.
+///
+/// A view remembers where it found the last answer. Audio code that asks about one frame after
+/// another is therefore faster than with the map itself, and gets the same answers. This is why
+/// the questions take `&mut self`.
+///
+/// Making a view allocates nothing. It borrows the map.
 ///
 /// # Examples
 ///
@@ -62,13 +64,13 @@ impl<'a> TempoView<'a> {
         }
     }
 
-    /// Returns the map this view reads.
+    /// Returns the map of this view.
     #[must_use]
     pub fn map(&self) -> &'a TempoMap {
         self.map
     }
 
-    /// Returns the sample rate frames are counted at.
+    /// Returns the sample rate of this view.
     #[must_use]
     pub fn sample_rate(&self) -> SampleRate {
         self.rate
@@ -81,7 +83,7 @@ impl<'a> TempoView<'a> {
         self.map.seconds_at_from(beat, &mut self.hint)
     }
 
-    /// Returns the beat `seconds` after beat 0, as [`TempoMap::beat_at_seconds`] does.
+    /// Returns the beat at `seconds`, as [`TempoMap::beat_at_seconds`] does.
     #[must_use]
     #[inline]
     pub fn beat_at_seconds(&mut self, seconds: Seconds) -> Beat {
@@ -95,29 +97,30 @@ impl<'a> TempoView<'a> {
         self.map.tempo_at_from(beat, &mut self.hint)
     }
 
-    /// Returns the rate of change of the tempo between two times, in BPM per second.
+    /// Returns how fast the tempo is changing between two times, in BPM per second.
     ///
-    /// The span is cut where the tempo point that contains `from` ends, so a sudden change of
-    /// tempo (a step) is never counted as a slope. The result is exact for
-    /// [`Transition::RampTime`](crate::Transition::RampTime); for
-    /// [`Transition::RampBeats`](crate::Transition::RampBeats) it is the average over the span.
-    /// It is zero for a step, an empty span or `to <= from`. Divide by the sample rate to get a
-    /// per-sample increment such as CLAP's `tempo_inc`.
+    /// A jump in tempo never counts as a slope: the span stops where the point containing `from`
+    /// ends. The result is exact for [`Transition::RampTime`](crate::Transition::RampTime), and an
+    /// average over the span for [`Transition::RampBeats`](crate::Transition::RampBeats). It is zero
+    /// for a step, an empty span or `to <= from`.
     ///
-    /// The result is a bare `f64` because no unit covers a tempo's rate of change.
+    /// Divide by the sample rate for an increase per sample, such as CLAP's `tempo_inc`. No unit type
+    /// covers this quantity, so it is a bare `f64`.
     ///
     /// # Examples
+    ///
+    /// A ramp from 120 to 180 over four beats lasts 1.6 s, so it gains 37.5 each second:
     ///
     /// ```
     /// use tutti_tempo::{TempoMap, TempoPoint};
     /// use tutti_units::{Beat, Bpm, SampleRate, Seconds};
     ///
-    /// // 120 to 180 BPM over four beats: 1.6 s, so 37.5 BPM per second.
     /// let map = TempoMap::new([
     ///     TempoPoint::ramp_time(Beat::ZERO, Bpm::new(120.0).unwrap()),
     ///     TempoPoint::step(Beat::new(4.0), Bpm::new(180.0).unwrap()),
     /// ])?;
-    /// let slope = map.view(SampleRate::HZ_48000).tempo_slope(Seconds::ZERO, Seconds::new(1.6));
+    /// let mut view = map.view(SampleRate::HZ_48000);
+    /// let slope = view.tempo_slope(Seconds::ZERO, Seconds::new(1.6));
     /// assert!((slope - 37.5).abs() < 1e-9);
     /// # Ok::<(), tutti_tempo::TempoError>(())
     /// ```
@@ -127,8 +130,9 @@ impl<'a> TempoView<'a> {
         self.map.tempo_slope_from(from, to, &mut self.hint)
     }
 
-    /// Returns the tempo at `frame`, exactly on the curve (not the average over a
-    /// [`TempoCell`]).
+    /// Returns the tempo at `frame`, exactly on the curve.
+    ///
+    /// A [`TempoCell`] has instead the average over its frames.
     #[must_use]
     #[inline]
     pub fn tempo_at_frame(&mut self, frame: Frame) -> Bpm {
@@ -157,12 +161,13 @@ impl<'a> TempoView<'a> {
 
     /// Returns the first frame at or after `beat`.
     ///
-    /// A beat within [`FRAME_TOLERANCE`](crate::FRAME_TOLERANCE) of a frame is on it (see
-    /// [`first_frame_at_or_after`](crate::first_frame_at_or_after)), and a beat before frame 0
-    /// gives frame 0. The tolerance is an absolute figure in frames, so it can only separate
-    /// frames while the frame count is below 2^32 (about 24.8 hours at 48 kHz, 6.2 hours at
-    /// 192 kHz); after that the result can be one frame off. [`FRAME_TOLERANCE`](crate::FRAME_TOLERANCE)
-    /// gives a second limit, on the beat.
+    /// A beat before frame 0 gives frame 0. A beat within
+    /// [`FRAME_TOLERANCE`](crate::FRAME_TOLERANCE) of a frame is on that frame.
+    ///
+    /// # Long sessions
+    ///
+    /// The tolerance can tell frames apart only while the frame number is below 2^32. That is about
+    /// 24.8 hours at 48 kHz, or 6.2 hours at 192 kHz. After that the result can be one frame off.
     ///
     /// # Examples
     ///
@@ -183,12 +188,12 @@ impl<'a> TempoView<'a> {
             .frame_at_or_after_from(beat, self.rate, &mut self.hint)
     }
 
-    /// Returns the number of frames from beat `from` to beat `to`, negative when `to` is before
-    /// `from`.
+    /// Returns the number of frames from beat `from` to beat `to`.
     ///
-    /// The result is the first whole frame at or after the span (see
-    /// [`first_frame_at_or_after`](crate::first_frame_at_or_after)). The tempo may change
-    /// anywhere in the span; it is integrated, not read at an end.
+    /// It is negative when `to` is before `from`, and rounds up as [`first_frame_at_or_after`] does.
+    /// The tempo may change anywhere between the two beats.
+    ///
+    /// [`first_frame_at_or_after`]: crate::first_frame_at_or_after
     ///
     /// # Examples
     ///
@@ -208,12 +213,13 @@ impl<'a> TempoView<'a> {
         FrameOffset::new(crate::first_frame_at_or_after(ahead))
     }
 
-    /// Returns the first frame at or after `frame` on which a tempo point of the map takes
-    /// effect (a step, or the start or end of a ramp), or `None` when there is none left.
+    /// Returns the first frame at or after `frame` where a point of the map takes effect.
     ///
-    /// The first point, at beat 0, is not a change. A renderer can cut a block here, because
-    /// from this frame on the tempo is that of the next point. A point that falls between two
-    /// frames takes effect on the next one.
+    /// A point is where the tempo jumps, or where a ramp starts or ends. The one at beat 0 does not
+    /// count. A point between two frames takes effect on the second. Returns `None` if there are no
+    /// more points.
+    ///
+    /// A renderer can cut its block at this frame.
     ///
     /// # Examples
     ///
@@ -236,24 +242,15 @@ impl<'a> TempoView<'a> {
         self.map.next_change_from(frame, self.rate, &mut self.hint)
     }
 
-    /// Returns the stretch of frames around `frame` that can be played at one constant tempo.
+    /// Returns the stretch of frames around `frame` to play at one tempo.
     ///
-    /// The cell ends at the next multiple of `grid` frames or at the next tempo point
-    /// ([`next_change`](Self::next_change)), whichever comes first, and starts at the previous
-    /// multiple or the point's frame, whichever is later. After a point the cells go back to
-    /// the same multiples of `grid`.
-    ///
-    /// Inside a step the cell's tempo is exactly the step's tempo. During a ramp it is the
-    /// average tempo over the cell (the straight line between the ramp's beats at the two ends
-    /// of the cell), which differs from the true curve by a small fraction of a frame that
-    /// shrinks with the square of `grid` (about 0.04 frames for a ramp from 60 to 240 BPM over
-    /// 8 beats at a grid of 128).
-    ///
-    /// The result depends only on the map, the rate, `frame` and `grid`, never on where your
-    /// blocks begin and end, so the same frame gives the same cell at any buffer size. To stop
-    /// sooner (a command on a frame), stop inside the cell and carry on with the same cell.
+    /// Use it to drive code that cannot follow a ramp. You choose `grid`, the longest a cell may be,
+    /// in frames. Cells end at every multiple of `grid` and at every point of the map
+    /// ([`next_change`](Self::next_change)).
     ///
     /// # Examples
+    ///
+    /// A tempo change at frame 96 000 cuts a cell short:
     ///
     /// ```
     /// use core::num::NonZeroU64;
@@ -266,11 +263,24 @@ impl<'a> TempoView<'a> {
     /// ])?;
     /// let mut view = map.view(SampleRate::HZ_48000);
     /// let cell = view.cell_at(Frame::new(95_000), NonZeroU64::new(7_000).unwrap());
-    /// // The grid would end the cell at 98 000; the tempo change at 96 000 comes first.
     /// assert_eq!((cell.start, cell.end), (Frame::new(91_000), Frame::new(96_000)));
     /// assert_eq!(cell.tempo, Bpm::new(120.0).unwrap());
     /// # Ok::<(), tutti_tempo::TempoError>(())
     /// ```
+    ///
+    /// # The tempo of a cell
+    ///
+    /// Where the tempo is steady, the cell has exactly that tempo. During a ramp it has the average
+    /// over its frames, so that the beat is right at both ends.
+    ///
+    /// Between the ends the beat is off by a small fraction of a frame, which shrinks with the square
+    /// of `grid`. A ramp from 60 to 240 over 8 beats is about 0.04 frames off at a grid of 128.
+    ///
+    /// # Blocks
+    ///
+    /// The cell depends only on the map, the rate, `frame` and `grid`. So a ramp gives the same
+    /// cells at any buffer size. To stop inside a cell, stop there and later carry on with the same
+    /// cell.
     #[must_use]
     pub fn cell_at(&mut self, frame: Frame, grid: NonZeroU64) -> TempoCell {
         let rate = self.rate;
