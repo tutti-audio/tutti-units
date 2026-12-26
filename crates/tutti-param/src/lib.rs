@@ -30,6 +30,8 @@
 //!   holds params of different units in one list.
 //! - [`ParamKey<D, U>`](ParamKey) names one parameter of the type `D`, with its unit `U` in the
 //!   type.
+//! - [`Controls`] lists the parameters of a struct by name, for code that does not know the struct.
+//!   `#[derive(Controls)]` writes it.
 //!
 //! The crate needs native 64-bit atomics (the cell is an atomic `f64`) and refuses to build for
 //! a target without them; the values alone are `tutti-units`'. It is `no_std` with `alloc`
@@ -81,6 +83,7 @@ compile_error!(
 
 extern crate alloc;
 
+mod controls;
 mod id;
 mod key;
 mod param;
@@ -91,13 +94,14 @@ mod value;
 // `ParamCell`'s conversions name `atomic_float`'s type, so the dependency is part of this
 // crate's API.
 pub use atomic_float;
+pub use controls::{Controls, NamedParam, ParamList};
 pub use id::ParamId;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
 pub use range::{OutOfRange, ParamRange, RangeError};
 pub use stepped::Stepped;
 pub use tutti_units;
-pub use tutti_units_derive::Stepped;
+pub use tutti_units_derive::{Controls, Stepped};
 pub use value::{ByStep, ByUnit, DeclaredUnit, Encoding, ParamValue};
 
 #[cfg(doctest)]

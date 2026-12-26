@@ -62,3 +62,11 @@ fn a_bool_and_an_integer_word_are_stepped() {
     assert_codec(&[0_u16, 40_000, u16::MAX]);
     assert_eq!(<u16 as Stepped>::COUNT, 65_536);
 }
+
+/// The derive names each step after its variant. A `bool` and an integer have no names.
+#[test]
+fn the_steps_of_an_enum_have_the_names_of_its_variants() {
+    assert_eq!(Wave::NAMES, ["Sine", "Saw", "Square"]);
+    assert_eq!(Rate::NAMES, ["Slow", "Fast", "Off"]);
+    assert!(bool::NAMES.is_empty() && u8::NAMES.is_empty());
+}

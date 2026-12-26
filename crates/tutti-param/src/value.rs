@@ -15,6 +15,12 @@ pub trait Encoding<T>: sealed::Sealed {
     /// Whether the value is an angle ([`ParamValue::CIRCULAR`]).
     const CIRCULAR: bool;
 
+    /// The number of steps, or `None` for a unit.
+    const STEP_COUNT: Option<u32>;
+
+    /// The names of the steps ([`Stepped::NAMES`]), empty for a unit.
+    const STEP_NAMES: &'static [&'static str];
+
     /// Returns the `f64` that stores `value`.
     fn to_cell(value: T) -> f64;
 
@@ -41,6 +47,8 @@ pub struct ByUnit;
 
 impl<U: Unit> Encoding<U> for ByUnit {
     const CIRCULAR: bool = U::CIRCULAR;
+    const STEP_COUNT: Option<u32> = None;
+    const STEP_NAMES: &'static [&'static str] = &[];
 
     fn to_cell(value: U) -> f64 {
         Quantity::get(value)
@@ -64,6 +72,11 @@ pub struct ByStep;
 
 impl<S: Stepped> Encoding<S> for ByStep {
     const CIRCULAR: bool = false;
+    const STEP_COUNT: Option<u32> = Some(S::COUNT);
+    const STEP_NAMES: &'static [&'static str] = {
+        assert!(S::NAMES.is_empty() || S::NAMES.len() == S::COUNT as usize);
+        S::NAMES
+    };
 
     fn to_cell(value: S) -> f64 {
         f64::from(value.to_step())
@@ -162,6 +175,8 @@ pub struct DeclaredUnit {
     value: fn(f64) -> Arc<dyn Any + Send + Sync>,
     accepts: fn(f64) -> bool,
     circular: bool,
+    step_count: Option<u32>,
+    step_names: &'static [&'static str],
     /// The unit's type, as a function so `new` stays `const`.
     type_id: fn() -> TypeId,
 }
@@ -174,6 +189,8 @@ impl DeclaredUnit {
             value: |cell| Arc::new(U::from_cell(cell)),
             accepts: |cell| U::checked_from_cell(cell).is_some(),
             circular: U::CIRCULAR,
+            step_count: <U::Encoding as Encoding<U>>::STEP_COUNT,
+            step_names: <U::Encoding as Encoding<U>>::STEP_NAMES,
             type_id: TypeId::of::<U>,
         }
     }
@@ -189,6 +206,19 @@ impl DeclaredUnit {
     #[must_use]
     pub fn accepts(self, cell: f64) -> bool {
         (self.accepts)(cell)
+    }
+
+    /// Returns the number of steps of a [`Stepped`] value, or `None` for a unit.
+    #[must_use]
+    pub const fn step_count(self) -> Option<u32> {
+        self.step_count
+    }
+
+    /// Returns the names of the steps, in order ([`Stepped::NAMES`]). Empty for a unit, and for
+    /// steps that are only numbered.
+    #[must_use]
+    pub const fn step_names(self) -> &'static [&'static str] {
+        self.step_names
     }
 
     /// Returns whether the unit is an angle ([`ParamValue::CIRCULAR`]).

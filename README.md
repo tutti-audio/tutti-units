@@ -49,11 +49,11 @@ In the stack, `tutti-units` depends only on `tutti-rt-metrics` from tutti-rt, be
 | Crate | What it is |
 |---|---|
 | [`tutti-units`](crates/tutti-units) | The unit types and their algebra. `no_std`, no allocation. |
-| [`tutti-param`](crates/tutti-param) | `Param<V>`: a value that one thread can change while another reads it without blocking, with the unit in its type; `Stepped` for switches and modes. `no_std` with `alloc`; needs 64-bit atomics. |
+| [`tutti-param`](crates/tutti-param) | `Param<V>`: a value that one thread can change while another reads it without blocking, with the unit in its type; `Stepped` for switches and modes; `Controls` for the parameters of a struct by name. `no_std` with `alloc`; needs 64-bit atomics. |
 | [`tutti-music`](crates/tutti-music) | Notes, note values, time signatures and bar numbers, chords, scales and keys, temperaments and key mappings, and SMPTE timecode. `no_std` with `alloc`. |
 | [`tutti-scala`](crates/tutti-scala) | Parses Scala scale files (`.scl`) and keyboard mappings (`.kbm`) into `tutti-music`'s temperaments and key mappings. `no_std` with `alloc`. |
 | [`tutti-tempo`](crates/tutti-tempo) | `TempoMap`, which converts between beats, seconds and audio frames through tempo changes and ramps. `no_std` with `alloc`. |
-| [`tutti-units-derive`](crates/tutti-units-derive) | `#[derive(Unit)]`, used through `tutti-units`, and `#[derive(Stepped)]`, used through `tutti-param`. |
+| [`tutti-units-derive`](crates/tutti-units-derive) | `#[derive(Unit)]`, used through `tutti-units`, and `#[derive(Stepped)]` and `#[derive(Controls)]`, used through `tutti-param`. |
 
 Add the crate you want; each of `tutti-param`, `tutti-music` and `tutti-tempo` uses only `tutti-units` (`tutti-tempo`'s doctests use `tutti-music` as a dev-dependency), `tutti-scala` uses `tutti-music` and `tutti-units`, and the derive crate comes with them. `tutti-param`, `tutti-music`, `tutti-scala` and `tutti-tempo` each re-export `tutti-units` as `<crate>::tutti_units`, so you can name the unit types without adding it; if you do add it, use the same version.
 For code that runs inside an audio callback (passing values to it, counting what it could not
