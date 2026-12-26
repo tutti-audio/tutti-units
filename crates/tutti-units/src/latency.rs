@@ -106,6 +106,8 @@ impl Latency {
     }
 
     /// Returns the latency as a number of frames.
+    ///
+    /// See the [type's example](Latency#examples).
     #[inline]
     #[must_use]
     pub const fn get(self) -> Samples {

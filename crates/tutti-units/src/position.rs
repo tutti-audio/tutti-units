@@ -223,6 +223,9 @@ impl core::ops::Div for SampleSpan {
 /// let start = ReadPosition::from_samples(Samples::new(100));
 /// let half_frame = ReadPosition::new(ReadPosition::COUNTS_PER_FRAME as u64 / 2);
 /// assert_eq!(start.saturating_add(half_frame, Samples::new(4)).frames(), Samples::new(102));
+///
+/// // The number inside counts `2^-32` frames, so half a frame is `2^31`.
+/// assert_eq!(half_frame.get(), 1 << 31);
 /// ```
 ///
 /// # Precision
@@ -257,6 +260,8 @@ impl ReadPosition {
     }
 
     /// Returns the position as a count of `2^-32` frames.
+    ///
+    /// See the [type's example](ReadPosition#examples).
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {

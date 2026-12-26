@@ -20,23 +20,25 @@ tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
 ```rust
 use tutti_units::{Cents, Db, SampleRate, Samples, Seconds, Semitones};
 
-// A level in decibels becomes a factor to multiply a signal by.
-let trim = Db::new(-6.0);
-assert!((trim.to_amplitude().get() - 0.501_187).abs() < 1e-5);
-// Two gain stages in a row add their decibels.
-assert_eq!(trim + trim, Db::new(-12.0));
+fn main() {
+    // A level in decibels becomes a factor to multiply a signal by.
+    let trim = Db::new(-6.0);
+    assert!((trim.to_amplitude().get() - 0.501_187).abs() < 1e-5);
+    // Two gain stages in a row add their decibels.
+    assert_eq!(trim + trim, Db::new(-12.0));
 
-// A time becomes a number of frames. The method name says how it rounds.
-let rate = SampleRate::HZ_48000;
-let block = Seconds::new(0.010_51); // 504.48 frames
-assert_eq!(block.to_samples_floor(rate), Samples::new(504));
-assert_eq!(block.to_samples_ceil(rate), Samples::new(505));
+    // A time becomes a number of frames. The method name says how it rounds.
+    let rate = SampleRate::HZ_48000;
+    let block = Seconds::new(0.010_51); // 504.48 frames
+    assert_eq!(block.to_samples_floor(rate), Samples::new(504));
+    assert_eq!(block.to_samples_ceil(rate), Samples::new(505));
 
-// A sample rate cannot be zero.
-assert_eq!(SampleRate::new(0.0), None);
+    // A sample rate cannot be zero.
+    assert_eq!(SampleRate::new(0.0), None);
 
-// Pitch intervals convert by name too.
-assert_eq!(Cents::new(1200.0).to_semitones(), Semitones::new(12.0));
+    // Pitch intervals convert by name too.
+    assert_eq!(Cents::new(1200.0).to_semitones(), Semitones::new(12.0));
+}
 ```
 
 The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-units/src/lib.rs) says which type to use for what. Build it with `cargo doc --open -p tutti-units`.

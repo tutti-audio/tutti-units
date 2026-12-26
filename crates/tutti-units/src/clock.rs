@@ -19,6 +19,7 @@ use crate::Unit;
 /// use tutti_units::{Frame, Samples};
 ///
 /// let start = Frame::new(48_000);
+/// assert_eq!(start.get(), 48_000);
 /// let later = start + Samples::new(512);
 /// assert_eq!(later.checked_samples_since(start), Some(Samples::new(512)));
 /// assert_eq!(start.checked_samples_since(later), None); // it is in the past
@@ -75,6 +76,8 @@ impl Frame {
     }
 
     /// Returns the frame number.
+    ///
+    /// See the [type's example](Frame#examples).
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {
@@ -225,6 +228,7 @@ impl AddAssign<Samples> for Frame {
 ///
 /// let back = Frame::new(100).checked_offset_since(Frame::new(250)).unwrap();
 /// assert_eq!(back, FrameOffset::new(-150));
+/// assert_eq!(back.get(), -150);
 /// assert_eq!(Frame::new(250).checked_add_offset(back), Some(Frame::new(100)));
 /// assert_eq!(back + Samples::new(200), FrameOffset::new(50));
 /// assert_eq!(Frame::try_from(FrameOffset::new(7)), Ok(Frame::new(7)));
@@ -258,6 +262,8 @@ impl FrameOffset {
     }
 
     /// Returns the number of frames.
+    ///
+    /// See the [type's example](FrameOffset#examples).
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {
