@@ -33,6 +33,8 @@ pub struct ParamCell(Arc<AtomicF64>);
 
 impl ParamCell {
     /// Returns the number, loaded with the given memory ordering.
+    ///
+    /// [`ParamCell`](Self#examples) shows writing and reading a cell.
     #[inline]
     pub fn load(&self, order: Ordering) -> f64 {
         self.0.load(order)
@@ -47,12 +49,28 @@ impl ParamCell {
     /// Returns a new cell with the current value, shared with nobody.
     ///
     /// [`Param::make_unique`] does the same for a `Param`. Allocates.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use core::sync::atomic::Ordering;
+    /// use tutti_param::Param;
+    /// use tutti_units::Hz;
+    ///
+    /// let live = Param::new(Hz::new(440.0)).to_cell();
+    /// let copy = live.to_unshared();
+    /// live.store(880.0, Ordering::Release);
+    /// assert_eq!(copy.load(Ordering::Acquire), 440.0);
+    /// assert!(!copy.ptr_eq(&live));
+    /// ```
     #[must_use]
     pub fn to_unshared(&self) -> Self {
         Self(Arc::new(AtomicF64::new(self.0.load(Ordering::Acquire))))
     }
 
     /// Returns `true` if both are the same cell.
+    ///
+    /// [`to_unshared`](Self::to_unshared) shows it.
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
@@ -131,7 +149,7 @@ pub struct Param<V: ParamValue> {
 }
 
 impl<V: ParamValue> Param<V> {
-    /// Creates a parameter with the value `v`. Allocates.
+    /// Creates a parameter with the value `v`, as on [`Param`](Self#examples). Allocates.
     #[inline]
     pub fn new(v: V) -> Self {
         Self {
@@ -143,7 +161,7 @@ impl<V: ParamValue> Param<V> {
     /// Returns the current value.
     ///
     /// It loads with `Acquire` ordering, which pairs with the `Release` of
-    /// [`store`](Self::store). It never clones or allocates.
+    /// [`store`](Self::store). It never clones or allocates. [`Param`](Self#examples) shows both.
     #[inline]
     pub fn load(&self) -> V {
         V::from_cell(self.inner.load(Ordering::Acquire))
@@ -151,9 +169,23 @@ impl<V: ParamValue> Param<V> {
 
     /// Returns the stored number exactly as it was written.
     ///
-    /// [`load`](Self::load) converts the number to a `V`, which limits it for a unit with a range.
-    /// Use `load_raw` to see what was there before, for example to skip a number that is not finite.
-    /// It loads with `Acquire` ordering and never allocates.
+    /// [`load`](Self::load) turns the number into a `V`, which limits it for a unit with a range. It
+    /// loads with `Acquire` ordering and never allocates.
+    ///
+    /// # Examples
+    ///
+    /// A pan runs from -1 (left) to 1 (right). A number written from outside may not:
+    ///
+    /// ```
+    /// use core::sync::atomic::Ordering;
+    /// use tutti_param::Param;
+    /// use tutti_units::Pan;
+    ///
+    /// let pan = Param::new(Pan::MAX);
+    /// pan.to_cell().store(9.0, Ordering::Release);
+    /// assert_eq!(pan.load(), Pan::MAX); // limited to the range
+    /// assert_eq!(pan.load_raw(), 9.0); // as written
+    /// ```
     #[inline]
     #[must_use]
     pub fn load_raw(&self) -> f64 {
@@ -169,6 +201,18 @@ impl<V: ParamValue> Param<V> {
     }
 
     /// Returns `true` if both share one value.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_param::Param;
+    /// use tutti_units::Hz;
+    ///
+    /// let a = Param::new(Hz::new(440.0));
+    /// assert!(a.ptr_eq(&a.clone()));
+    /// // Equal values, but two of them.
+    /// assert!(!a.ptr_eq(&Param::new(Hz::new(440.0))));
+    /// ```
     #[inline]
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
@@ -202,6 +246,7 @@ impl<V: ParamValue> Param<V> {
     /// Returns the shared value as a [`ParamCell`], which has no unit type.
     ///
     /// This changes a reference count, so do not call it in the audio callback.
+    /// [`ParamCell`](ParamCell#examples) shows it.
     #[inline]
     #[must_use]
     pub fn to_cell(&self) -> ParamCell {

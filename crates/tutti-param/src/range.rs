@@ -146,6 +146,18 @@ impl ParamRange {
     /// - [`RangeError::NotFinite`] if an end is NaN or infinite, or the distance between the ends
     ///   overflows.
     /// - [`RangeError::Inverted`] if the first end is above the last.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_param::{ParamRange, RangeError};
+    ///
+    /// assert!(ParamRange::new(20.0..=20_000.0).is_ok());
+    /// assert_eq!(
+    ///     ParamRange::new(1.0..=0.0),
+    ///     Err(RangeError::Inverted { start: 1.0, end: 0.0 }),
+    /// );
+    /// ```
     pub const fn new(range: RangeInclusive<f64>) -> Result<Self, RangeError> {
         let (start, end) = (*range.start(), *range.end());
         if !(start.is_finite() && end.is_finite()) || !(end - start).is_finite() {
@@ -170,6 +182,20 @@ impl ParamRange {
     /// - [`RangeError::NoRoomForSteps`] if the ends are equal.
     /// - [`RangeError::InexactSteps`] if dividing the distance by `steps` and multiplying it back does
     ///   not give the same number. A whole number of steps over a whole number of units is exact.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use core::num::NonZeroU32;
+    /// use tutti_param::{ParamRange, RangeError};
+    ///
+    /// let three = NonZeroU32::new(3).unwrap();
+    /// let switch = ParamRange::new(0.0..=3.0).unwrap().with_steps(three).unwrap();
+    /// assert_eq!(switch.steps(), Some(three));
+    ///
+    /// let one_value = ParamRange::new(5.0..=5.0).unwrap().with_steps(three);
+    /// assert_eq!(one_value, Err(RangeError::NoRoomForSteps { value: 5.0 }));
+    /// ```
     pub const fn with_steps(self, steps: NonZeroU32) -> Result<Self, RangeError> {
         let span = self.end - self.start;
         if span == 0.0 {
@@ -209,7 +235,18 @@ impl ParamRange {
         self.steps
     }
 
-    /// Returns `true` if `plain` is between the ends or equal to one. NaN is not.
+    /// Returns `true` if `plain` is between the ends or equal to one.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_param::ParamRange;
+    ///
+    /// let level = ParamRange::new(-12.0..=0.0).unwrap();
+    /// assert!(level.contains(-12.0));
+    /// assert!(!level.contains(0.1));
+    /// assert!(!level.contains(f64::NAN));
+    /// ```
     #[must_use]
     pub fn contains(&self, plain: f64) -> bool {
         plain >= self.start && plain <= self.end
@@ -225,6 +262,7 @@ impl ParamRange {
     /// # Errors
     ///
     /// Returns [`OutOfRange`] if `plain` is NaN or outside the range.
+    /// [`ParamRange`](Self#examples) shows a value inside and one outside.
     pub fn normalize(&self, plain: f64) -> Result<Normalized, OutOfRange> {
         if self.contains(plain) {
             Ok(self.position(plain))
@@ -235,8 +273,21 @@ impl ParamRange {
 
     /// Like [`normalize`](Self::normalize), but moves an outside value to the nearer end.
     ///
-    /// NaN gives 0. Use it for a value you cannot refuse, such as one a plugin reports about itself.
-    /// [`contains`](Self::contains) tells you whether it was in the range.
+    /// Use it for a value you cannot refuse, such as one a plugin reports about itself.
+    ///
+    /// # Examples
+    ///
+    /// The two side by side:
+    ///
+    /// ```
+    /// use tutti_param::{OutOfRange, ParamRange};
+    /// use tutti_units::Normalized;
+    ///
+    /// let level = ParamRange::new(-12.0..=0.0).unwrap();
+    /// assert_eq!(level.normalize(6.0), Err(OutOfRange(6.0)));
+    /// assert_eq!(level.normalize_clamped(6.0), Normalized::new(1.0).unwrap());
+    /// assert_eq!(level.normalize_clamped(f64::NAN), Normalized::new(0.0).unwrap());
+    /// ```
     #[must_use]
     pub fn normalize_clamped(&self, plain: f64) -> Normalized {
         if plain.is_nan() {
@@ -266,6 +317,7 @@ impl ParamRange {
     ///
     /// A stepped range gives the nearest step, rounding halves away from zero. A range whose ends are
     /// equal gives that value. The result is always in the range.
+    /// [`ParamRange`](Self#examples) shows it.
     #[must_use]
     pub fn unnormalize(&self, normalized: Normalized) -> f64 {
         let n = normalized.get();

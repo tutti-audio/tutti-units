@@ -45,6 +45,8 @@ impl<D: ?Sized, U> ParamKey<D, U> {
     }
 
     /// Returns the key of member `index` of a group, such as one band of an equalizer.
+    ///
+    /// [`ParamKey`](Self#examples) shows it.
     #[must_use]
     pub const fn at(self, index: u8) -> Self {
         Self {

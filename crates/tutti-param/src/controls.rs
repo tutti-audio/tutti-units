@@ -170,6 +170,28 @@ impl ParamList {
     /// Adds the parameters of a field, with `name` in front of their own names.
     ///
     /// `name` should not contain a dot, since a dot separates the parts of a path.
+    ///
+    /// # Examples
+    ///
+    /// A hand-written [`Controls`], for a struct the derive cannot describe:
+    ///
+    /// ```
+    /// use tutti_param::{Controls, Param, ParamList};
+    /// use tutti_units::Db;
+    ///
+    /// struct Mixer {
+    ///     main: Param<Db>,
+    /// }
+    ///
+    /// impl Controls for Mixer {
+    ///     fn list(&self, list: &mut ParamList) {
+    ///         list.field("master", &self.main);
+    ///     }
+    /// }
+    ///
+    /// let mixer = Mixer { main: Param::new(Db::UNITY) };
+    /// assert_eq!(mixer.params()[0].name(), "master");
+    /// ```
     pub fn field<C: Controls + ?Sized>(&mut self, name: &str, controls: &C) {
         let len = self.path.len();
         if len > 0 {
