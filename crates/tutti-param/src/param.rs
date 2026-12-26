@@ -11,8 +11,8 @@ use crate::ParamValue;
 /// Use it to keep parameters of different units in one list. The number is a unit's value, or a
 /// [`Stepped`](crate::Stepped) value's step. Cloning a `ParamCell` shares the number. It converts
 /// to and from an `Arc<AtomicF64>`
-/// ([`AtomicF64`](atomic_float::AtomicF64), from the `atomic_float` crate, which this crate
-/// re-exports as [`atomic_float`](crate::atomic_float)).
+/// ([`AtomicF64`], from the `atomic_float` crate, which this crate
+/// re-exports as [`atomic_float`]).
 ///
 /// # Examples
 ///

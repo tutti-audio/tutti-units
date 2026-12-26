@@ -51,7 +51,7 @@ use crate::{OutOfRange, RangeChecked, SampleRate, Samples, Seconds};
 ///
 /// A latency is at most [`Latency::MAX`], `2^32 - 1` frames: about 27 hours at 44.1 kHz and 1.5
 /// hours at 768 kHz. [`new`](Latency::new) returns `None` above it, `TryFrom<Samples>` returns an
-/// [`OutOfRange`](crate::OutOfRange), and a larger value does not deserialize.
+/// [`OutOfRange`], and a larger value does not deserialize.
 ///
 /// The limit lets a graph of fewer than `2^32` effects add the latencies along a path in a `u64`
 /// without overflow.
