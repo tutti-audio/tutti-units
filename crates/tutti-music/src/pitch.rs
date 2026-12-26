@@ -62,21 +62,34 @@ impl PitchClass {
         Self::B,
     ];
 
-    /// Returns the number of semitones above C, from 0 to 11.
+    /// Returns the number of *semitones* (piano keys) above C, from 0 to 11.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::PitchClass;
+    ///
+    /// assert_eq!(PitchClass::C.semitones_above_c(), 0);
+    /// assert_eq!(PitchClass::A.semitones_above_c(), 9);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn semitones_above_c(self) -> u8 {
         self as u8
     }
 
-    /// Returns the class `semitones` above C, wrapping around every 12.
+    /// Returns the name `semitones` above C, counting round again every 12.
+    ///
+    /// The example on [`PitchClass`](Self#examples) shows 14 giving D.
     #[inline]
     #[must_use]
     pub const fn from_semitones_above_c(semitones: u8) -> Self {
         Self::ALL[(semitones % 12) as usize]
     }
 
-    /// Returns the sharp spelling: `C`, `C#`, `D` and so on.
+    /// Returns the name with sharps: `C`, `C#`, `D` and so on.
+    ///
+    /// [`PitchClass`](Self#examples) shows it beside [`flat_name`](Self::flat_name).
     #[inline]
     #[must_use]
     pub const fn sharp_name(self) -> &'static str {
@@ -96,8 +109,9 @@ impl PitchClass {
         }
     }
 
-    /// Returns the flat spelling: `C`, `Db`, `D` and so on. These are the same twelve pitches,
-    /// spelled differently.
+    /// Returns the name with flats: `C`, `Db`, `D` and so on.
+    ///
+    /// These are the same pitches, spelled another way.
     #[inline]
     #[must_use]
     pub const fn flat_name(self) -> &'static str {
@@ -117,7 +131,16 @@ impl PitchClass {
         }
     }
 
-    /// Returns whether this class is spelled with an accidental.
+    /// Returns `true` for a name written with a sharp or flat: a black key on a piano.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::PitchClass;
+    ///
+    /// assert!(PitchClass::CSharp.is_accidental());
+    /// assert!(!PitchClass::C.is_accidental());
+    /// ```
     #[inline]
     #[must_use]
     pub const fn is_accidental(self) -> bool {
@@ -193,9 +216,17 @@ impl Note {
         octave: 4,
     };
 
-    /// Creates a note from its class and octave.
+    /// Creates a note from its name and octave.
     ///
-    /// Any `i8` octave is accepted, including ones with no MIDI note number.
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{Note, PitchClass};
+    ///
+    /// assert_eq!(Note::new(PitchClass::C, 4), Note::C4);
+    /// // A lower octave is a lower note, whatever the name.
+    /// assert!(Note::new(PitchClass::B, 3) < Note::C4);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn new(class: PitchClass, octave: i8) -> Self {
@@ -272,11 +303,25 @@ impl Note {
         ))
     }
 
-    /// Returns the note a whole number of semitones away, or `None` if `by` is NaN or the
-    /// result's octave does not fit an `i8` (see
-    /// [`from_semitones_above_c0`](Self::from_semitones_above_c0)). A fraction of a semitone is
-    /// truncated, because a note has no pitch between two notes; use
-    /// [`frequency`](Self::frequency) and detune from there for that.
+    /// Returns the note `by` semitones away.
+    ///
+    /// A fraction of a semitone is cut off toward zero, since no note lies between two piano keys. To
+    /// go there, take the [`frequency`](Self::frequency) and change it.
+    ///
+    /// Returns `None` if `by` is NaN, or if the new octave does not fit an `i8`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{Note, PitchClass};
+    /// use tutti_units::Semitones;
+    ///
+    /// // Twelve semitones are an octave.
+    /// let a5 = Note::A4.transpose(Semitones::new(12.0));
+    /// assert_eq!(a5, Some(Note::new(PitchClass::A, 5)));
+    /// assert_eq!(Note::A4.transpose(Semitones::new(-0.9)), Some(Note::A4));
+    /// assert_eq!(Note::A4.transpose(Semitones::new(f64::NAN)), None);
+    /// ```
     #[inline]
     #[must_use]
     pub fn transpose(self, by: Semitones) -> Option<Self> {
@@ -332,7 +377,9 @@ impl Note {
         Some((note, Semitones::new(steps.get() - nearest).to_cents()))
     }
 
-    /// Returns the flat spelling with octave: `A4`, `Db5`.
+    /// Returns the note written with flats, such as `A4` or `Db5`.
+    ///
+    /// [`Note`](Self#examples) shows it.
     #[must_use]
     pub fn flat_label(self) -> String {
         format!("{}{}", self.class.flat_name(), self.octave)

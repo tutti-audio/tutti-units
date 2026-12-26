@@ -1,28 +1,15 @@
 use tutti_units::{Seconds, TimecodeFrames};
 
-/// A SMPTE frame rate: the speed of the frames and how the labels count them.
+/// How many picture frames a second of film or video has, and how they are numbered.
 ///
-/// Every rate that VST3 or VST2 lists with a frames-per-second figure has a variant; the two
-/// film rates (16 mm and 35 mm), which have no figure, do not. The variant names follow the
-/// VST3 and VST2 names.
-///
-/// # Two rates are 29.97, and the difference is counting, not speed
-///
-/// [`Fps2997Df`](Self::Fps2997Df) and [`Fps2997Ndf`](Self::Fps2997Ndf) run at the identical
-/// rate: [`ratio`](Self::ratio) returns the same fraction for both. They differ in whether the
-/// *labels* skip: drop-frame omits two frame numbers a minute (except every tenth) so the
-/// timecode stays aligned with the clock on the wall, while non-drop counts every frame and
-/// drifts about 3.6 seconds an hour. Treating one as the other keeps playing at the right speed
-/// and reports the wrong position.
-///
-/// # Two readings of a drop rate
-///
-/// [`Fps30Df`](Self::Fps30Df) is the two-labels-a-minute rule at an exact 30 frames a second
-/// (VST3 "30 drop"); it differs from `Fps2997Df` only in the speed of its frames.
-/// [`Fps2498`](Self::Fps2498) is 25000/1001 (about 24.975) frames a second; VST2 labels it
-/// "24.976".
+/// A *frame* here is one picture, not a sample of sound. Every rate that VST2 or VST3 gives a
+/// figure for has a variant, named as they name it. The 16 mm and 35 mm film rates have no figure
+/// and no variant.
 ///
 /// # Examples
+///
+/// [`Fps2997Df`](Self::Fps2997Df) and [`Fps2997Ndf`](Self::Fps2997Ndf) run at the same speed. They
+/// differ only in how frames are numbered:
 ///
 /// ```
 /// use tutti_music::SmpteFrameRate;
@@ -31,6 +18,16 @@ use tutti_units::{Seconds, TimecodeFrames};
 /// assert!(!SmpteFrameRate::Fps2997Ndf.is_drop_frame());
 /// assert_eq!(SmpteFrameRate::Fps2997Df.ratio(), SmpteFrameRate::Fps2997Ndf.ratio());
 /// ```
+///
+/// # Drop-frame
+///
+/// At 29.97 frames a second, numbering 30 to a second runs slow against a clock, by about 3.6
+/// seconds an hour. *Drop-frame* skips two numbers a minute, except every tenth minute, to stay in
+/// step. No picture is lost. Reading one kind as the other plays at the right speed and reports
+/// the wrong position.
+///
+/// [`Fps30Df`](Self::Fps30Df), VST3's "30 drop", skips the same numbers at exactly 30 frames a
+/// second.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SmpteFrameRate {
@@ -42,13 +39,13 @@ pub enum SmpteFrameRate {
     Fps25,
     /// About 24.975 frames a second: 25000/1001. VST2 labels it 24.976.
     Fps2498,
-    /// 29.97 frames a second (30000/1001) with drop-frame labels (NTSC video).
+    /// 29.97 frames a second (30000/1001) with drop-frame numbers (NTSC video).
     Fps2997Df,
-    /// 29.97 frames a second (30000/1001) with every frame labelled.
+    /// 29.97 frames a second (30000/1001) with every frame numbered.
     Fps2997Ndf,
     /// 30 frames a second (audio and music).
     Fps30,
-    /// 30 frames a second with the drop-frame label rule.
+    /// 30 frames a second with drop-frame numbers.
     Fps30Df,
     /// 50 frames a second.
     Fps50,
@@ -59,7 +56,7 @@ pub enum SmpteFrameRate {
 }
 
 impl SmpteFrameRate {
-    /// Every rate, in discriminant order.
+    /// Every rate, in the order of the variants.
     pub const ALL: [Self; 11] = [
         Self::Fps24,
         Self::Fps2398,
@@ -74,10 +71,10 @@ impl SmpteFrameRate {
         Self::Fps60,
     ];
 
-    /// Returns the rate as an exact fraction of frames over seconds, `(num, den)`: `24/1`,
-    /// `24000/1001`, `30000/1001` for both 29.97 rates, and so on. The 1001 rates cannot be
-    /// written exactly as a binary float, so use this fraction for arithmetic over a long span
-    /// of time.
+    /// Returns the exact number of frames in a number of seconds, as `(frames, seconds)`.
+    ///
+    /// Rates such as 30000/1001 cannot be written exactly as an `f64`, so use this fraction over long
+    /// spans of time.
     ///
     /// # Examples
     ///
@@ -102,11 +99,10 @@ impl SmpteFrameRate {
         }
     }
 
-    /// Returns the frames elapsed at `seconds` at this rate: `seconds * num / den` over the
-    /// exact [`ratio`](Self::ratio), not rounded, so the fraction of a frame is kept. Round it
-    /// as you need: [`SmpteTimecode::from_seconds`] rounds to the nearest frame
-    /// ([`TimecodeFrames::round`]); [`TimecodeFrames::floor`] rounds down and the fraction can
-    /// be kept as subframes.
+    /// Returns the frames passed after `seconds`, fraction included.
+    ///
+    /// [`SmpteTimecode::from_seconds`] rounds to the nearest frame. To round down and keep the
+    /// fraction as subframes, use [`TimecodeFrames::floor`].
     ///
     /// # Examples
     ///
@@ -114,8 +110,8 @@ impl SmpteFrameRate {
     /// use tutti_music::SmpteFrameRate;
     /// use tutti_units::Seconds;
     ///
-    /// let frames = SmpteFrameRate::Fps25.to_frames(Seconds::new(2.0));
-    /// assert_eq!(frames.get(), 50.0);
+    /// assert_eq!(SmpteFrameRate::Fps25.to_frames(Seconds::new(2.0)).get(), 50.0);
+    /// assert_eq!(SmpteFrameRate::Fps25.to_frames(Seconds::new(0.5)).get(), 12.5);
     /// ```
     #[must_use]
     pub fn to_frames(self, seconds: Seconds) -> TimecodeFrames {
@@ -123,9 +119,10 @@ impl SmpteFrameRate {
         TimecodeFrames::new(seconds.get() * num as f64 / den as f64)
     }
 
-    /// Returns the number of frames in a day, `24:00:00:00` itself excluded: where the hours
-    /// field wraps around ([`SmpteTimecode::from_frame_count`]). A drop-frame day is 144
-    /// ten-minute spans of 17 982 frames, so it is shorter than 24 hours at 30 labels a second.
+    /// Returns the number of frames in 24 hours of timecode.
+    ///
+    /// The hours start again after this many ([`SmpteTimecode::from_frame_count`]). A drop-frame day
+    /// has fewer, since numbers are skipped: 144 ten-minute spans of 17 982 frames.
     ///
     /// # Examples
     ///
@@ -144,10 +141,10 @@ impl SmpteFrameRate {
         }
     }
 
-    /// Returns the frame number within the day of the frame `frames` frames after `00:00:00:00`
-    /// on a 24-hour clock, before it for a negative count. The result wraps around, so it is
-    /// always below [`frames_per_day`](Self::frames_per_day) (the wrap at 24 hours is defined
-    /// by SMPTE ST 12-1).
+    /// Returns where the frame `frames` after midnight falls within its day.
+    ///
+    /// A negative count goes back into the day before. The clock wraps around at 24 hours, as SMPTE
+    /// ST 12-1 defines.
     ///
     /// # Examples
     ///
@@ -169,28 +166,41 @@ impl SmpteFrameRate {
         }
     }
 
-    /// Returns how long one frame lasts: `den / num` of the exact [`ratio`](Self::ratio).
-    /// [`to_frames`](Self::to_frames) is its inverse.
+    /// Returns how long one frame lasts.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::SmpteFrameRate;
+    /// use tutti_units::Seconds;
+    ///
+    /// assert_eq!(SmpteFrameRate::Fps25.frame_period(), Seconds::new(0.04));
+    /// ```
     #[must_use]
     pub fn frame_period(self) -> Seconds {
         let (num, den) = self.ratio();
         Seconds::new(den as f64 / num as f64)
     }
 
-    /// Returns the number of frame labels in a second: the count at which the `FF` field wraps
-    /// around, the rate rounded up (30 for the 29.97 rates, 60 for 59.94).
+    /// Returns how many frame numbers a second has: the rate rounded up.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::SmpteFrameRate;
+    ///
+    /// assert_eq!(SmpteFrameRate::Fps2997Df.labels_per_second(), 30);
+    /// assert_eq!(SmpteFrameRate::Fps5994.labels_per_second(), 60);
+    /// ```
     #[must_use]
     pub const fn labels_per_second(self) -> u64 {
         let (num, den) = self.ratio();
         num.div_ceil(den)
     }
 
-    /// Returns whether frame numbers are skipped to keep the timecode in step with the clock on
-    /// the wall.
+    /// Returns `true` for [`Fps2997Df`](Self::Fps2997Df) and [`Fps30Df`](Self::Fps30Df).
     ///
-    /// True for [`Fps2997Df`](Self::Fps2997Df) and [`Fps30Df`](Self::Fps30Df). Code that
-    /// ignores this gives timecode that is correct frame by frame and wrong by seconds after an
-    /// hour.
+    /// [`SmpteFrameRate`](Self#drop-frame) explains what they skip.
     #[must_use]
     pub const fn is_drop_frame(self) -> bool {
         matches!(self, Self::Fps2997Df | Self::Fps30Df)
@@ -198,9 +208,9 @@ impl SmpteFrameRate {
 }
 
 impl core::fmt::Display for SmpteFrameRate {
-    /// Writes the rate as frames a second, with `DF` for a drop-frame count and `NDF` for the
-    /// non-drop 29.97: `24`, `23.976`, `29.97 DF`, `30 DF`. [`Fps2498`](Self::Fps2498) is
-    /// written `24.976`, as VST2 labels it.
+    /// Writes the rate, such as `24`, `29.97 DF`, `29.97 NDF` or `30 DF`.
+    ///
+    /// [`Fps2498`](Self::Fps2498) is written `24.976`, as VST2 labels it.
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
             Self::Fps24 => "24",
@@ -222,20 +232,20 @@ impl core::fmt::Display for SmpteFrameRate {
 // the other nine drop two.
 const DROP_FRAMES_PER_TEN_MINUTES: u64 = 17_982;
 
-/// A SMPTE timecode `HH:MM:SS:FF` at a [`SmpteFrameRate`].
+/// A moment as hours, minutes, seconds and frames, such as `01:02:03:04`.
 ///
-/// The fields are labels, not a duration: with a drop-frame rate some labels never occur, so
-/// arithmetic on the fields directly is wrong. Convert with [`to_seconds`](Self::to_seconds)
-/// or [`frame_count`](Self::frame_count) before doing arithmetic.
+/// The four numbers are labels for a frame, not a length of time. With drop-frame some labels
+/// never occur. So convert with [`frame_count`](Self::frame_count) or
+/// [`to_seconds`](Self::to_seconds) before doing arithmetic.
 ///
 /// # Examples
+///
+/// Frame 1800 at 29.97 drop-frame is one minute in, and its label skips `00` and `01`:
 ///
 /// ```
 /// use tutti_music::{SmpteFrameRate, SmpteTimecode};
 /// use tutti_units::Seconds;
 ///
-/// // Drop-frame skips the labels 00 and 01 of a minute not divisible by ten, so
-/// // frame 1800 (60.06 s at 29.97 fps) is labelled 00:01:00:02, not 00:01:00:00.
 /// let rate = SmpteFrameRate::Fps2997Df;
 /// let one_minute = SmpteTimecode::from_seconds(Seconds::new(60.06), rate).unwrap();
 /// assert_eq!(one_minute.to_string(), "00:01:00:02");
@@ -267,9 +277,9 @@ struct SmpteTimecodeRaw {
     frame_rate: SmpteFrameRate,
 }
 
-/// Returned when a timecode built from its labels has a frame number that is not below the
-/// rate's labels per second, or another field out of range. Reading one with serde returns it
-/// too.
+/// The error for a timecode with a number out of range for its rate.
+///
+/// Building one from a tuple and reading one with serde return it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 #[error("a timecode frame label is out of range for its frame rate")]
 pub struct TryFromSmpteTimecodeError;
@@ -287,6 +297,23 @@ pub struct TryFromSmpteTimecodeError;
 impl TryFrom<(u8, u8, u8, u8, SmpteFrameRate)> for SmpteTimecode {
     type Error = TryFromSmpteTimecodeError;
 
+    /// Creates a timecode from `(hours, minutes, seconds, frames, rate)`.
+    ///
+    /// It is [`SmpteTimecode::new`] with an error instead of `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TryFromSmpteTimecodeError`] if a number is out of range.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{SmpteFrameRate, SmpteTimecode, TryFromSmpteTimecodeError};
+    ///
+    /// let rate = SmpteFrameRate::Fps25;
+    /// assert!(SmpteTimecode::try_from((1, 2, 3, 24, rate)).is_ok());
+    /// assert_eq!(SmpteTimecode::try_from((1, 0, 0, 25, rate)), Err(TryFromSmpteTimecodeError));
+    /// ```
     fn try_from(
         (hours, minutes, seconds, frames, rate): (u8, u8, u8, u8, SmpteFrameRate),
     ) -> Result<Self, Self::Error> {
@@ -344,22 +371,24 @@ impl SmpteTimecode {
         }
     }
 
-    /// Returns the timecode `hours:minutes:seconds:frames` at `frame_rate`, or `None` unless
-    /// `hours` is below 24, `minutes` and `seconds` are below 60 and `frames` is below
-    /// [`labels_per_second`](SmpteFrameRate::labels_per_second). (MIDI Time Code carries hours
-    /// in five bits; a clock uses 24 of the 32 values.)
+    /// Creates a timecode from its four numbers and a rate.
     ///
-    /// The labels that a drop-frame minute leaves out (`;00` and `;01`) are accepted, and
-    /// [`frame_count`](Self::frame_count) reads each as the next label that does occur.
+    /// Returns `None` unless `hours` is below 24, `minutes` and `seconds` are below 60, and `frames` is
+    /// below [`labels_per_second`](SmpteFrameRate::labels_per_second). (MIDI Time Code has room for 32
+    /// hours; a clock uses 24.)
+    ///
+    /// The numbers that drop-frame skips are accepted, and [`frame_count`](Self::frame_count) reads
+    /// each as the next one that occurs.
     ///
     /// # Examples
+    ///
+    /// At 25 frames a second the frame number stops at 24:
     ///
     /// ```
     /// use tutti_music::{SmpteFrameRate, SmpteTimecode};
     ///
     /// let rate = SmpteFrameRate::Fps25;
     /// assert!(SmpteTimecode::new(1, 0, 0, 24, rate).is_some());
-    /// // At 25 frames a second the frame number stops at 24.
     /// assert!(SmpteTimecode::new(1, 0, 0, 25, rate).is_none());
     /// ```
     #[must_use]
@@ -405,14 +434,13 @@ impl SmpteTimecode {
         self.seconds
     }
 
-    /// Returns the frame number within the second, below the frame rate's
-    /// [`labels_per_second`](SmpteFrameRate::labels_per_second).
+    /// Returns the frame number within the second.
     #[must_use]
     pub const fn frames(self) -> u8 {
         self.frames
     }
 
-    /// Returns the frame rate the timecode is counted at.
+    /// Returns the frame rate.
     #[must_use]
     pub const fn frame_rate(self) -> SmpteFrameRate {
         self.frame_rate
@@ -420,7 +448,7 @@ impl SmpteTimecode {
 }
 
 impl core::fmt::Display for SmpteTimecode {
-    /// Writes the usual `HH:MM:SS:FF` form: colon-separated and padded with zeros.
+    /// Writes `HH:MM:SS:FF`, padded with zeros.
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
@@ -431,20 +459,22 @@ impl core::fmt::Display for SmpteTimecode {
 }
 
 impl SmpteTimecode {
-    /// Returns the time elapsed since `00:00:00:00`.
+    /// Returns the time passed since `00:00:00:00`.
     ///
-    /// It counts through [`frame_count`](Self::frame_count), so drop-frame labels are turned
-    /// into the frames that actually elapsed. Non-drop 29.97 labels are counted at face value,
-    /// at 30000/1001 frames a second.
+    /// It counts frames as [`frame_count`](Self::frame_count) does. So non-drop 29.97 labels run a
+    /// little long against a clock.
     ///
     /// # Examples
+    ///
+    /// The same label is a different time at 25 and at non-drop 29.97 frames a second:
     ///
     /// ```
     /// use tutti_music::{SmpteFrameRate, SmpteTimecode};
     /// use tutti_units::Seconds;
     ///
-    /// let one_hour = SmpteTimecode::new(1, 0, 0, 0, SmpteFrameRate::Fps25).unwrap();
-    /// assert_eq!(one_hour.to_seconds(), Seconds::new(3600.0));
+    /// let one_hour = |rate| SmpteTimecode::new(1, 0, 0, 0, rate).unwrap().to_seconds();
+    /// assert_eq!(one_hour(SmpteFrameRate::Fps25), Seconds::new(3600.0));
+    /// assert_eq!(one_hour(SmpteFrameRate::Fps2997Ndf), Seconds::new(3603.6));
     /// ```
     #[must_use]
     pub fn to_seconds(self) -> Seconds {
@@ -452,21 +482,21 @@ impl SmpteTimecode {
         Seconds::new(self.frame_count() as f64 * den as f64 / num as f64)
     }
 
-    /// Returns the number of frames elapsed since `00:00:00:00`.
+    /// Returns the number of frames since `00:00:00:00`.
     ///
-    /// With a drop-frame rate this leaves out the labels `;00` and `;01` that every minute not
-    /// divisible by ten omits (SMPTE 12M). A label that cannot occur in drop-frame is counted
-    /// as the next label that does.
+    /// With drop-frame it leaves out the numbers `00` and `01` of every minute not divisible by ten
+    /// (SMPTE 12M).
     ///
     /// # Examples
+    ///
+    /// A skipped label counts as the next one that occurs:
     ///
     /// ```
     /// use tutti_music::{SmpteFrameRate, SmpteTimecode};
     ///
     /// let rate = SmpteFrameRate::Fps2997Df;
-    /// // The label 00:01:00:00 never occurs; it is counted as 00:01:00:02, frame 1800.
     /// let label = SmpteTimecode::new(0, 1, 0, 0, rate).unwrap();
-    /// assert_eq!(label.frame_count(), 1800);
+    /// assert_eq!(label.frame_count(), 1800); // as 00:01:00:02
     /// ```
     pub fn frame_count(self) -> u64 {
         let per_sec = self.frame_rate.labels_per_second();
@@ -487,13 +517,12 @@ impl SmpteTimecode {
         }
     }
 
-    /// Returns the label of the frame nearest `seconds` at `frame_rate`. It rounds rather than
-    /// rounding down, so a time a hair short of a frame boundary reads as that frame.
+    /// Returns the label of the frame nearest `seconds`.
     ///
-    /// Returns `None` for a time no label names: before zero, NaN or infinite, or past the
-    /// last label of the day, whose hours field ends at 23 (a time that rounds up to the 24th
-    /// hour included). Non-drop 29.97 counts its labels at face value, 30 a second, so its
-    /// labels run on to 86 486.4 s.
+    /// It rounds to the nearest frame, so a time a hair before a boundary reads as that frame.
+    ///
+    /// Returns `None` for a time before zero, NaN or infinite, or past the last label of the day.
+    /// Non-drop 29.97 counts 30 labels a second, so its labels run on to 86 486.4 s.
     ///
     /// # Examples
     ///
@@ -516,8 +545,14 @@ impl SmpteTimecode {
         (label.frame_count() == count).then_some(label)
     }
 
-    /// Returns the label of frame number `count` since `00:00:00:00` at `frame_rate`: the
-    /// inverse of [`frame_count`](Self::frame_count). Hours wrap around at 24.
+    /// Returns the label of frame number `count`.
+    ///
+    /// It is the inverse of [`frame_count`](Self::frame_count). Hours start again after 23.
+    ///
+    /// # Panics
+    ///
+    /// In a build with overflow checks, panics if `count` is near `u64::MAX` and the rate is
+    /// drop-frame.
     ///
     /// # Examples
     ///
@@ -526,6 +561,8 @@ impl SmpteTimecode {
     ///
     /// let label = SmpteTimecode::from_frame_count(1800, SmpteFrameRate::Fps2997Df);
     /// assert_eq!(label.to_string(), "00:01:00:02");
+    /// let next_day = SmpteTimecode::from_frame_count(2_160_000, SmpteFrameRate::Fps25);
+    /// assert_eq!(next_day.to_string(), "00:00:00:00");
     /// ```
     #[must_use]
     pub fn from_frame_count(count: u64, frame_rate: SmpteFrameRate) -> Self {
@@ -557,10 +594,10 @@ const SECONDS_BITS: u32 = 6;
 const FRAMES_BITS: u32 = 8;
 
 impl SmpteTimecode {
-    /// Packs the timecode into a `u32`: hours in bits 0 to 4, minutes in 5 to 10, seconds in 11
-    /// to 16, frames in 17 to 24 and the frame rate in the bits above that.
-    /// [`from_bits`](Self::from_bits) is the inverse. Useful for storing a timecode in a single
-    /// atomic.
+    /// Packs the timecode into a `u32`, for example to keep it in one atomic.
+    ///
+    /// From the low bit: hours in bits 0 to 4, minutes in 5 to 10, seconds in 11 to 16, frames in 17
+    /// to 24, and the rate above.
     ///
     /// # Examples
     ///
@@ -580,9 +617,17 @@ impl SmpteTimecode {
         self.hours as u32 | minutes | seconds | frames | rate
     }
 
-    /// Returns the timecode that `bits` holds, or `None` for a word that
-    /// [`to_bits`](Self::to_bits) never gives: a field out of range, a frame number past the
-    /// rate's, or an unknown frame rate.
+    /// Unpacks what [`to_bits`](Self::to_bits) made.
+    ///
+    /// Returns `None` for a word it never makes: a number out of range or an unknown rate.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::SmpteTimecode;
+    ///
+    /// assert_eq!(SmpteTimecode::from_bits(u32::MAX), None);
+    /// ```
     #[must_use]
     pub const fn from_bits(bits: u32) -> Option<Self> {
         const fn field(bits: u32, shift: u32, width: u32) -> u8 {

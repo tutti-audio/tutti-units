@@ -68,14 +68,28 @@ impl PitchClassSet {
         self.0 & Self::bit(class) != 0
     }
 
-    /// Adds `class` to the set. Returns whether it was not in the set before.
+    /// Adds `class`. Returns `true` if it was not in the set.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{PitchClass, PitchClassSet};
+    ///
+    /// let mut set = PitchClassSet::EMPTY;
+    /// assert!(set.is_empty());
+    /// assert!(set.insert(PitchClass::C));
+    /// assert!(!set.insert(PitchClass::C)); // already there
+    /// assert_eq!(set.len(), 1);
+    /// assert!(set.remove(PitchClass::C));
+    /// assert!(!set.remove(PitchClass::C));
+    /// ```
     pub fn insert(&mut self, class: PitchClass) -> bool {
         let absent = !self.contains(class);
         self.0 |= Self::bit(class);
         absent
     }
 
-    /// Removes `class` from the set. Returns whether it was in the set.
+    /// Removes `class`. Returns `true` if it was in the set; [`insert`](Self::insert) shows both.
     pub fn remove(&mut self, class: PitchClass) -> bool {
         let present = self.contains(class);
         self.0 &= !Self::bit(class);
@@ -102,15 +116,18 @@ impl PitchClassSet {
         PitchClassSetIter(self.0)
     }
 
-    /// Returns this set, taken as relative to a root, as an absolute set above `root`: every
-    /// class moves up by the root's semitones above C, wrapping around at the octave.
+    /// Places a relative set on `root`, giving the absolute set.
+    ///
+    /// Each note moves up by the root's semitones above C, counting round at the octave.
+    /// [`PitchClassSet`](Self#examples) places a chord on G.
     #[must_use]
     pub const fn above(self, root: PitchClass) -> Self {
         Self::masked(self.rotated(root.semitones_above_c()))
     }
 
-    /// Returns this absolute set as offsets from `root`: the inverse of
-    /// [`above`](Self::above), so `set.above(root).relative_to(root) == set`.
+    /// Returns an absolute set counted from `root` instead of C.
+    ///
+    /// It is the inverse of [`above`](Self::above), and is shown with it.
     #[must_use]
     pub const fn relative_to(self, root: PitchClass) -> Self {
         Self::masked(self.rotated((12 - root.semitones_above_c()) % 12))

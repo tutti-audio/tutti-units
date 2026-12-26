@@ -1,21 +1,28 @@
-//! Notes, chords, scales, time signatures, bar numbers and SMPTE timecode, each as its own Rust
-//! type.
+//! Notes, chords, scales, tunings, bar numbers and video timecode, each as its own type.
 //!
-//! This crate holds music-theory value types and the conversions between them, and nothing
-//! else: no DSP or playback logic.
+//! Use it wherever a program talks about music the way a musician does: a score editor, a
+//! sequencer, a tuner. It plays no sound. It works out what a note's frequency is, or which bar a
+//! moment of a song is in.
 //!
-//! Positions are measured in quarter-note beats ([`tutti_units::Beat`]). To turn beats into
-//! seconds or frames, use `tutti-tempo`.
+//! # Quick start
+//!
+//! A *note* is one pitch, such as the A above middle C, which tuners use as their reference:
 //!
 //! ```
-//! use tutti_music::{BarNumber, BeatsPerBar, MeterChange, MeterMap, Note, PitchClass, TimeSignature};
-//! use tutti_units::Beat;
+//! use tutti_music::{Note, PitchClass};
 //!
-//! // A note is a pitch class in an octave, and knows its frequency.
 //! let a4 = Note::new(PitchClass::A, 4);
 //! assert!((a4.frequency().get() - 440.0).abs() < 1e-9);
+//! ```
 //!
-//! // 4/4 for two bars, then 7/8: beat 9.0 is the third beat of eighths in bar 3.
+//! Songs are counted in *beats*, the pulse you tap your foot to, grouped into *bars*. The *time
+//! signature* says how many beats make a bar. Here two bars of four are followed by bars of
+//! seven:
+//!
+//! ```
+//! use tutti_music::{BarNumber, BeatsPerBar, MeterChange, MeterMap, TimeSignature};
+//! use tutti_units::Beat;
+//!
 //! let four_four = TimeSignature::from_numbers(4, 4).unwrap();
 //! let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
 //! let meter = MeterMap::new([
@@ -23,22 +30,63 @@
 //!     MeterChange::new(Beat::new(8.0), seven_eight),
 //! ])
 //! .unwrap();
+//!
 //! let position = meter.bar_at(Beat::new(9.0));
 //! assert_eq!(position.bar, BarNumber::new(3));
 //! assert_eq!(position.beat_in_bar, BeatsPerBar::new(3).unwrap());
 //! ```
 //!
-//! A chord is a root and the pitch classes above it:
+//! # Which type should you use?
+//!
+//! For pitches:
+//!
+//! - [`Note`]: a pitch with its octave, such as C#4.
+//! - [`PitchClass`]: a note name without the octave, such as C#.
+//!
+//! For groups of pitches:
+//!
+//! - [`Chord`]: notes that sound together.
+//! - [`Scale`]: the notes a melody draws on.
+//! - [`Key`]: the home note of a piece, and whether it is major or minor.
+//! - [`PitchClassSet`]: any set of note names.
+//!
+//! For other tunings than a piano's:
+//!
+//! - [`Temperament`]: how far each step of a scale is from the first.
+//! - [`KeyMapping`]: which key of a keyboard plays which step.
+//!
+//! For rhythm and position in a piece:
+//!
+//! - [`NoteDuration`]: the length of a written note, such as a dotted eighth.
+//! - [`TimeSignature`]: one way of grouping beats into bars, for a whole piece.
+//! - [`MeterMap`]: a piece that changes its time signature.
+//! - [`BarNumber`] and [`BarCount`]: a bar, and a distance in bars.
+//!
+//! For film and video:
+//!
+//! - [`SmpteTimecode`]: a time written as hours, minutes, seconds and picture frames.
+//! - [`SmpteFrameRate`]: how many picture frames there are in a second.
+//!
+//! # Beats and time
+//!
+//! A position in this crate is a [`Beat`](tutti_units::Beat) counted in quarter notes, whatever
+//! the time signature. To turn beats into seconds or audio frames you need the tempo, the speed of
+//! the music: use `tutti-tempo`. Its crate page shows the two together.
+//!
+//! # Chords and timecode
+//!
+//! A chord is a root note and the steps above it, counted in *semitones*, the step from one piano
+//! key to the next:
 //!
 //! ```
 //! use tutti_music::{Chord, PitchClass};
 //!
 //! let d_minor = Chord::minor(PitchClass::D);
-//! assert_eq!(d_minor.intervals.get(), 0x89);
+//! assert_eq!(d_minor.intervals.get(), 0x89); // 0, 3 and 7 semitones up
 //! assert!(d_minor.tones().contains(PitchClass::F));
 //! ```
 //!
-//! A timecode counts frames at a rate, drop-frame labels included:
+//! A timecode labels a moment by its picture frame. Half a second is frame 15 of 30:
 //!
 //! ```
 //! use tutti_music::{SmpteFrameRate, SmpteTimecode};
@@ -48,45 +96,17 @@
 //! assert_eq!(at.to_string(), "01:01:01:15");
 //! ```
 //!
-//! To place those bars in time, build a tempo map with `tutti-tempo`: its crate docs show a
-//! beat of this crate's meter at a frame of a tempo map.
+//! # Unit types
 //!
-//! # What is in it
+//! Beats, hertz and cents are types from `tutti-units`, re-exported here as [`tutti_units`]. If
+//! you also add it to your `Cargo.toml`, use the same version.
 //!
-//! - **Notes**: [`Note`] and [`PitchClass`], twelve-tone equal temperament in scientific pitch
-//!   notation (middle C is C4), ordered by pitch. A MIDI note number is not part of them
-//!   ([`KeyMapping`] takes one).
-//! - **Harmony**: [`PitchClassSet`], a set of the twelve pitch classes, and the [`Chord`],
-//!   [`Scale`] and [`Key`] (with its [`Mode`]) built on it. A root is a [`PitchClass`], not a
-//!   [`Note`]: no octave is stored.
-//! - **Tuning**: [`Temperament`], the degrees of a scale in cents up to its period: equal steps,
-//!   5-limit just intonation, Pythagorean, or any list of cents or ratios; and [`KeyMapping`],
-//!   which MIDI key plays which degree and at what reference frequency.
-//! - **Durations**: [`NoteDuration`], a note value with a plain, dotted or triplet
-//!   [`NoteModifier`], converted to beats.
-//! - **Meter**: [`TimeSignature`] and the [`MeterMap`] of changes of signature, each turning a
-//!   position in beats into a bar and a beat within it, with [`BarNumber`] and [`BarCount`] for
-//!   the bars. A beat is always a quarter note: in 7/8 a bar is 3.5 beats long and the notated
-//!   beat is an eighth, 0.5 beats.
-//! - **Timecode**: [`SmpteFrameRate`], the eleven common video and audio rates, and the
-//!   [`SmpteTimecode`] position it counts, drop-frame labels included.
+//! # Crate features
 //!
-//! Everything is re-exported at the crate root. The crate holds no audio and no clock, so a
-//! score editor or a sequencer that never renders can use it alone. It is `no_std` with `alloc`
-//! and has no `unsafe` code.
+//! - `serde` (off by default): `Serialize` and `Deserialize` for the values of this crate, such as
+//!   [`Note`], [`MeterMap`] and [`KeyMapping`].
 //!
-//! The unit types in this crate's signatures come from `tutti-units`, which this crate
-//! re-exports as [`tutti_units`], so you can name them without adding it to your own
-//! `Cargo.toml`. Use the same version if you do add it.
-//!
-//! ## Features
-//!
-//! Off by default (`default = []`).
-//!
-//! - `serde`: `Serialize`/`Deserialize` on the document- and wire-carried types:
-//!   `Note`, `NoteDuration`, the meter vocabulary, the timecode types and the harmony
-//!   types (`PitchClassSet`, `Chord`, `Scale`, `Key`, `Mode`), `Temperament`, `KeyMapping`, and
-//!   `tutti-units`' `serde` with them.
+//! The crate is `no_std`, needs `alloc` and has no `unsafe` code.
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), no_std)]
 #![deny(missing_docs)]

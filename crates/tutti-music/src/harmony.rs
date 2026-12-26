@@ -63,20 +63,33 @@ impl Chord {
         }
     }
 
-    /// Returns this chord with a different bass note: a slash chord such as C/E.
+    /// Returns this chord with another bass note, as in the slash chord on [`Chord`](Self#examples).
     #[must_use]
     pub const fn over(mut self, bass: PitchClass) -> Self {
         self.bass = bass;
         self
     }
 
-    /// Returns the major triad on `root`: the root, major third and fifth.
+    /// Returns the major chord on `root`: the root, 4 and 7 semitones up.
+    ///
+    /// # Examples
+    ///
+    /// Major and minor differ in the middle note:
+    ///
+    /// ```
+    /// use tutti_music::{Chord, PitchClass};
+    ///
+    /// assert!(Chord::major(PitchClass::C).tones().contains(PitchClass::E));
+    /// assert!(Chord::minor(PitchClass::C).tones().contains(PitchClass::DSharp)); // E flat
+    /// ```
     #[must_use]
     pub const fn major(root: PitchClass) -> Self {
         Self::new(root, Self::MAJOR)
     }
 
-    /// Returns the minor triad on `root`: the root, minor third and fifth.
+    /// Returns the minor chord on `root`: the root, 3 and 7 semitones up.
+    ///
+    /// [`major`](Self::major) shows the two side by side.
     #[must_use]
     pub const fn minor(root: PitchClass) -> Self {
         Self::new(root, Self::MINOR)
@@ -142,8 +155,7 @@ impl Scale {
         Self { tonic, intervals }
     }
 
-    /// Returns the pitch classes of the scale, counted from C instead of from the tonic:
-    /// [`intervals`](Self::intervals) placed above the tonic.
+    /// Returns the notes of the scale, counted from C, as on [`Scale`](Self#examples).
     #[must_use]
     pub const fn tones(self) -> PitchClassSet {
         self.intervals.above(self.tonic)

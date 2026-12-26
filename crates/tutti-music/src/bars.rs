@@ -1,15 +1,14 @@
 use core::fmt;
 use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
-/// A bar's number in the piece, counted from 1: bar 1 is the first bar.
+/// The number of a bar in a piece, counted from 1.
 ///
-/// Bar 0 and below are legal and describe a pre-roll (a count-in at negative beats). Plugin
-/// APIs such as CLAP number bars from 0; use [`index`](Self::index) and
-/// [`from_index`](Self::from_index) to convert.
+/// A *bar* is a group of beats, and bar 1 is the first. Bar 0 and below come before the piece
+/// starts, as in a count-in. Two bar numbers cannot be added, but subtracting them gives a
+/// [`BarCount`].
 ///
-/// A bar number is a position, not a count, so two cannot be added (as with `Beat`), but
-/// subtracting one from another gives a [`BarCount`]. Every operator stops at the ends of an
-/// `i64` instead of overflowing. The default is [`FIRST`](Self::FIRST).
+/// Arithmetic stops at the ends of an `i64` instead of overflowing. The default is
+/// [`FIRST`](Self::FIRST).
 ///
 /// # Examples
 ///
@@ -17,7 +16,7 @@ use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 /// use tutti_music::{BarCount, BarNumber};
 ///
 /// assert_eq!(BarNumber::new(7) - BarNumber::new(2), BarCount::new(5));
-/// // Bar 1 is the first bar; its 0-based index, which CLAP's `bar_number` wants, is 0.
+/// // Some plugin formats, such as CLAP, count bars from 0.
 /// assert_eq!(BarNumber::FIRST.index(), 0);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -33,9 +32,9 @@ impl Default for BarNumber {
     }
 }
 
-/// A number of bars: the displacement between two [`BarNumber`]s.
+/// A number of bars: the distance between two [`BarNumber`]s.
 ///
-/// Every operator stops at the ends of an `i64` instead of overflowing.
+/// Arithmetic stops at the ends of an `i64` instead of overflowing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
@@ -45,24 +44,24 @@ impl BarNumber {
     /// The first bar of the piece.
     pub const FIRST: Self = Self(1);
 
-    /// Creates a bar number from a number counted from 1. For a number counted from 0, use
-    /// [`from_index`](Self::from_index).
+    /// Creates a bar number, counted from 1.
+    ///
+    /// For a number counted from 0, use [`from_index`](Self::from_index), which
+    /// [`index`](Self::index) shows.
     #[inline]
     #[must_use]
     pub const fn new(n: i64) -> Self {
         Self(n)
     }
 
-    /// Returns the bar number as displayed, counted from 1. It is signed, so a pre-roll bar
-    /// before bar 1 can be written.
+    /// Returns the bar number as a musician reads it, counted from 1.
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {
         self.0
     }
 
-    /// Returns how many whole bars precede this one, counting bar 1 as 0: the number counted
-    /// from 0.
+    /// Returns the bar number counted from 0: bar 1 gives 0.
     ///
     /// # Examples
     ///
@@ -78,8 +77,9 @@ impl BarNumber {
         self.0.saturating_sub(1)
     }
 
-    /// Creates a bar number from a number counted from 0, the inverse of
-    /// [`index`](Self::index).
+    /// Creates a bar number from one counted from 0.
+    ///
+    /// It is the inverse of [`index`](Self::index).
     #[inline]
     #[must_use]
     pub const fn from_index(index: i64) -> Self {
@@ -89,6 +89,14 @@ impl BarNumber {
 
 impl BarCount {
     /// Creates a count of bars. A negative count goes backwards.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_music::{BarCount, BarNumber};
+    ///
+    /// assert_eq!(BarNumber::new(5) + BarCount::new(-2), BarNumber::new(3));
+    /// ```
     #[inline]
     #[must_use]
     pub const fn new(n: i64) -> Self {

@@ -5,10 +5,10 @@ use {
     tutti_units::Beat,
 };
 
-/// The number of notated beats in a bar: the top number of a time signature, from 1 to 64.
+/// The number of notated beats in a bar, from 1 to 64.
 ///
-/// It is also the position of a beat within a bar, counted from 1
-/// ([`BarPosition::beat_in_bar`]). [`new`](Self::new) returns `None` outside 1 to 64.
+/// It is the top number of a time signature such as 3/4. It also counts a beat's place in a bar,
+/// from 1 ([`BarPosition::beat_in_bar`]).
 ///
 /// # Examples
 ///
@@ -53,10 +53,9 @@ impl core::fmt::Display for BeatsPerBar {
     }
 }
 
-/// The bottom number of a time signature: the note that counts as one beat (4 for a quarter
-/// note, 8 for an eighth).
+/// The bottom number of a time signature: which note is one beat.
 ///
-/// It must be a power of two from 1 to 64; [`new`](Self::new) returns `None` otherwise.
+/// 4 means a quarter note and 8 an eighth. It must be a power of two from 1 to 64.
 ///
 /// # Examples
 ///
@@ -65,7 +64,6 @@ impl core::fmt::Display for BeatsPerBar {
 ///
 /// assert_eq!(NoteValue::new(8), Some(NoteValue::EIGHTH));
 /// assert_eq!(NoteValue::new(5), None);
-/// assert_eq!(NoteValue::EIGHTH.to_smf_exponent(), 3);
 /// ```
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Unit)]
@@ -79,39 +77,50 @@ pub struct NoteValue(u32);
 const MAX_NOTE_VALUE: u32 = 64;
 
 impl NoteValue {
-    /// The smallest denominator a signature may name: 1, a whole note.
+    /// The smallest bottom number, 1, a whole note.
     pub const MIN: Self = Self::WHOLE;
-    /// The largest denominator a signature may name: 64, a sixty-fourth note.
+    /// The largest bottom number, 64, a sixty-fourth note.
     pub const MAX: Self = Self(MAX_NOTE_VALUE);
 
-    /// A whole note — `x/1`.
+    /// A whole note, as in `x/1`.
     pub const WHOLE: Self = Self(1);
-    /// A half note — `x/2`.
+    /// A half note, as in `x/2`.
     pub const HALF: Self = Self(2);
-    /// A quarter note — `x/4`. The unit [`Beat`] is measured in.
+    /// A quarter note, as in `x/4`. [`Beat`] counts in these.
     pub const QUARTER: Self = Self(4);
-    /// An eighth note — `x/8`.
+    /// An eighth note, as in `x/8`.
     pub const EIGHTH: Self = Self(8);
-    /// A sixteenth note — `x/16`.
+    /// A sixteenth note, as in `x/16`.
     pub const SIXTEENTH: Self = Self(16);
 
-    /// Returns this note value as the exponent a Standard MIDI File stores: `3` means an eighth
-    /// note (2^3 = 8), not `8`.
+    /// Returns the power of two that a Standard MIDI File stores for this note.
+    ///
+    /// # Examples
+    ///
+    /// An eighth note is stored as 3, not as 8:
+    ///
+    /// ```
+    /// use tutti_music::NoteValue;
+    ///
+    /// assert_eq!(NoteValue::EIGHTH.to_smf_exponent(), 3); // 2 to the 3 is 8
+    /// assert_eq!(NoteValue::from_smf_exponent(3), Some(NoteValue::EIGHTH));
+    /// ```
     #[inline]
     #[must_use]
     pub const fn to_smf_exponent(self) -> u8 {
         self.0.trailing_zeros() as u8
     }
 
-    /// Returns the note value for a Standard MIDI File denominator exponent (`3` is an eighth),
-    /// or `None` if the exponent is above `6` (a sixty-fourth).
+    /// Returns the note value for a MIDI file's exponent.
+    ///
+    /// Returns `None` above 6, a sixty-fourth note.
     ///
     /// # Examples
     ///
     /// ```
     /// use tutti_music::NoteValue;
     ///
-    /// assert_eq!(NoteValue::from_smf_exponent(3), Some(NoteValue::EIGHTH));
+    /// assert_eq!(NoteValue::from_smf_exponent(6), Some(NoteValue::MAX));
     /// assert_eq!(NoteValue::from_smf_exponent(7), None);
     /// ```
     #[inline]
@@ -126,6 +135,7 @@ impl NoteValue {
 }
 
 impl Default for NoteValue {
+    /// Returns [`QUARTER`](Self::QUARTER).
     fn default() -> Self {
         Self::QUARTER
     }
@@ -160,34 +170,35 @@ macro_rules! signature_conversions {
 
 signature_conversions!(u16, i32);
 
-/// How a note value is lengthened or shortened: not at all, by a dot, or as a triplet.
+/// A mark that makes a written note longer or shorter.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum NoteModifier {
-    /// The note value as written.
+    /// No mark.
     #[default]
     Plain,
-    /// A dot: one and a half times the note value (3/2).
+    /// A dot: one and a half times as long.
     Dotted,
-    /// Three in the time of two: two thirds of the note value (2/3).
+    /// A triplet: three notes in the time of two, so each is two thirds as long.
     Triplet,
 }
 
-/// The duration of a written note: a [`NoteValue`] (whole to sixty-fourth) with a
-/// [`NoteModifier`], such as a dotted eighth. A tempo-synced delay names its delay time this way.
+/// The length of a written note, such as a dotted eighth.
 ///
-/// Every combination is a duration a score can write, so none is refused. A quarter note is
-/// one beat ([`QUARTER`](Self::QUARTER)); the length in beats of any other is
-/// [`to_beat_duration`](Self::to_beat_duration).
+/// It is a [`NoteValue`] with a [`NoteModifier`]. A delay that follows the tempo names its time
+/// this way. A quarter note is one beat.
 ///
 /// # Examples
 ///
+/// A dotted eighth lasts three quarters of a beat, and prints as `1/8.`:
+///
 /// ```
 /// use tutti_music::{NoteDuration, NoteValue};
-/// use tutti_units::{BeatDuration, Unit};
+/// use tutti_units::BeatDuration;
 ///
 /// let dotted_eighth = NoteDuration::new(NoteValue::EIGHTH).dotted();
 /// assert_eq!(dotted_eighth.to_beat_duration(), BeatDuration::new(0.75));
+/// assert_eq!(dotted_eighth.to_string(), "1/8.");
 /// ```
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -221,7 +232,7 @@ impl NoteDuration {
     /// A quarter note, one beat.
     pub const QUARTER: Self = Self::new(NoteValue::QUARTER);
 
-    /// Creates the duration of the note `value` as written ([`NoteModifier::Plain`]).
+    /// Creates the duration of the note `value` with no mark.
     ///
     /// # Examples
     ///
@@ -241,8 +252,22 @@ impl NoteDuration {
         }
     }
 
-    /// Returns this duration dotted: one and a half times as long. A note has one modifier, so
-    /// this replaces a [`triplet`](Self::triplet).
+    /// Returns this duration with a dot, one and a half times as long.
+    ///
+    /// A note has one mark, so this replaces a [`triplet`](Self::triplet).
+    ///
+    /// # Examples
+    ///
+    /// The mark is replaced, not added:
+    ///
+    /// ```
+    /// use tutti_music::{NoteDuration, NoteModifier};
+    /// use tutti_units::BeatDuration;
+    ///
+    /// let dotted = NoteDuration::QUARTER.triplet().dotted();
+    /// assert_eq!(dotted.modifier(), NoteModifier::Dotted);
+    /// assert_eq!(dotted.to_beat_duration(), BeatDuration::new(1.5));
+    /// ```
     #[inline]
     #[must_use]
     pub const fn dotted(mut self) -> Self {
@@ -250,8 +275,21 @@ impl NoteDuration {
         self
     }
 
-    /// Returns this duration as a triplet: two thirds as long. A note has one modifier, so this
-    /// replaces a [`dotted`](Self::dotted).
+    /// Returns this duration as a triplet, two thirds as long.
+    ///
+    /// It replaces a [`dotted`](Self::dotted) mark.
+    ///
+    /// # Examples
+    ///
+    /// Three quarter-note triplets fill two beats:
+    ///
+    /// ```
+    /// use tutti_music::NoteDuration;
+    ///
+    /// let triplet = NoteDuration::QUARTER.triplet();
+    /// assert_eq!(triplet.to_beat_duration().get() * 3.0, 2.0);
+    /// assert_eq!(triplet.to_string(), "1/4T");
+    /// ```
     #[inline]
     #[must_use]
     pub const fn triplet(mut self) -> Self {
@@ -259,33 +297,36 @@ impl NoteDuration {
         self
     }
 
-    /// Returns the note value as written.
+    /// Returns the note value.
     #[inline]
     #[must_use]
     pub const fn value(self) -> NoteValue {
         self.value
     }
 
-    /// Returns how the note value is modified.
+    /// Returns the mark.
     #[inline]
     #[must_use]
     pub const fn modifier(self) -> NoteModifier {
         self.modifier
     }
 
-    /// Returns this duration in beats, a quarter note being one: `4 / value`, times 3/2 for a
-    /// dot and 2/3 for a triplet. A whole note is 4 beats and a plain sixty-fourth 1/16.
+    /// Returns the length in beats, counting a quarter note as 1.
     ///
-    /// The result is the correctly rounded fraction: a quarter-note triplet is exactly
-    /// `2.0 / 3.0`.
+    /// It is `4 / value`, times 3/2 for a dot and 2/3 for a triplet. The result is the correctly
+    /// rounded fraction.
     ///
     /// # Examples
+    ///
+    /// A whole note is 4 beats, and a quarter-note triplet is exactly two thirds of one:
     ///
     /// ```
     /// use tutti_music::{NoteDuration, NoteValue};
     /// use tutti_units::BeatDuration;
     ///
-    /// let triplet = NoteDuration::new(NoteValue::QUARTER).triplet();
+    /// let whole = NoteDuration::new(NoteValue::WHOLE);
+    /// assert_eq!(whole.to_beat_duration(), BeatDuration::new(4.0));
+    /// let triplet = NoteDuration::QUARTER.triplet();
     /// assert_eq!(triplet.to_beat_duration(), BeatDuration::new(2.0 / 3.0));
     /// ```
     #[inline]

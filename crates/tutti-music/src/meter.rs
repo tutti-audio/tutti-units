@@ -3,18 +3,17 @@ use alloc::vec;
 use alloc::vec::Vec;
 use tutti_units::{Beat, BeatDuration};
 
-/// A time signature such as 4/4 or 7/8: how many beats are in a bar and which note value is one
-/// beat.
+/// How beats are grouped into bars, such as 4/4 or 7/8.
 ///
-/// Positions in this crate are measured in quarter notes ([`Beat`]), whatever the signature.
-/// The signature says how those quarter notes group into bars and what the *notated* beat is:
-/// in 7/8 a bar is 3.5 quarter notes long and one notated beat is an eighth, 0.5 quarter notes.
-/// Keeping positions in quarter notes is what keeps tempo and meter independent of each other.
+/// The top number is how many beats a bar has. The bottom number is which note gets one beat: 4
+/// for a quarter note, 8 for an eighth.
 ///
-/// A `TimeSignature` answers the bar questions for one signature over the whole piece, with
-/// bar 1 at beat 0. A [`MeterMap`] answers the same questions across changes of signature.
+/// A `TimeSignature` answers questions about bars for a piece that keeps one signature, with bar 1
+/// at beat 0. When the signature changes, use a [`MeterMap`].
 ///
 /// # Examples
+///
+/// In 7/8 a bar is seven eighth notes, which is three and a half quarter notes:
 ///
 /// ```
 /// use tutti_music::{BarNumber, TimeSignature};
@@ -24,6 +23,12 @@ use tutti_units::{Beat, BeatDuration};
 /// assert_eq!(sig.bar_length(), BeatDuration::new(3.5));
 /// assert_eq!(sig.bar_at(Beat::new(4.0)).bar, BarNumber::new(2));
 /// ```
+///
+/// # Beats are quarter notes
+///
+/// Positions are a [`Beat`] in quarter notes whatever the signature, so tempo and time signature
+/// stay independent. The *notated* beat is the one in the signature: an eighth in 7/8, half a
+/// quarter note.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TimeSignature {
@@ -32,8 +37,9 @@ pub struct TimeSignature {
 }
 
 impl TimeSignature {
-    /// Creates a signature from its top and bottom numbers, or returns `None` if either is
-    /// illegal: `beats_per_bar` must be from 1 to 64 and `note_value` a power of two from 1
+    /// Creates a signature from its top and bottom numbers.
+    ///
+    /// Returns `None` unless `beats_per_bar` is from 1 to 64 and `note_value` is a power of two from 1
     /// to 64.
     ///
     /// # Examples
@@ -159,15 +165,30 @@ impl BarPosition {
         self.beat_in_bar.get() == 1 && self.fraction == BeatDuration::ZERO
     }
 
-    /// Returns the position where the notated beat this position is in starts.
+    /// Returns the position where the current notated beat starts.
+    ///
+    /// # Examples
+    ///
+    /// In 4/4, position 9.5 is half way through the beat that starts at 9:
+    ///
+    /// ```
+    /// use tutti_music::TimeSignature;
+    /// use tutti_units::{Beat, BeatDuration};
+    ///
+    /// let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(9.5));
+    /// assert_eq!(pos.beat_onset(), Beat::new(9.0));
+    /// assert_eq!(pos.fraction, BeatDuration::new(0.5));
+    /// assert_eq!(pos.beat_length(), BeatDuration::new(1.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn beat_onset(&self) -> Beat {
         self.bar_start + self.signature.beat_length() * (self.beat_in_bar.get() - 1) as f64
     }
 
-    /// Returns the length of a notated beat under the signature in force here, in quarter
-    /// notes.
+    /// Returns the length of a notated beat here, in quarter notes.
+    ///
+    /// [`beat_onset`](Self::beat_onset) shows it.
     #[inline]
     #[must_use]
     pub fn beat_length(&self) -> BeatDuration {
@@ -339,9 +360,9 @@ pub struct MeterChange {
 }
 
 impl MeterChange {
-    /// Pairs a signature with the position at which it takes effect.
+    /// Creates a change to `signature` at `beat`, as used on [`MeterMap`](MeterMap#examples).
     ///
-    /// The beat is checked when the change goes into [`MeterMap::new`], not here.
+    /// The beat is checked by [`MeterMap::new`], not here.
     #[inline]
     #[must_use]
     pub const fn new(beat: Beat, signature: TimeSignature) -> Self {

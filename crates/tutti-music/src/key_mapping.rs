@@ -1,4 +1,4 @@
-//! [`KeyMapping`]: which key plays which degree of a [`Temperament`], and at what frequency.
+//! Which key of a keyboard plays which step of a tuning, and at what frequency.
 
 use crate::{Note, Temperament};
 use alloc::vec::Vec;
@@ -10,7 +10,7 @@ const LAST_KEY: u8 = 127;
 /// [`Note::A4_HZ`] as the reference of the default mapping.
 const A440: PositiveHz = PositiveHz::new(Note::A4_HZ.get()).unwrap();
 
-/// Why a [`KeyMapping`] was refused.
+/// The reason a [`KeyMapping`] was refused.
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum KeyMappingError {
@@ -20,7 +20,7 @@ pub enum KeyMappingError {
         /// The number given.
         key: u8,
     },
-    /// The first key of the tuned range is above the last.
+    /// The first tuned key is above the last.
     #[error("the first tuned key {first} is above the last {last}")]
     Range {
         /// The first key.
@@ -28,25 +28,24 @@ pub enum KeyMappingError {
         /// The last key.
         last: u8,
     },
-    /// The reference frequency is too far from 440 Hz for its interval from it to be an `f64`.
+    /// The reference frequency is so far from 440 Hz that the interval is not an `f64`.
     #[error("the reference frequency {} Hz has no interval from 440 Hz", .reference.get())]
     Reference {
         /// The frequency given.
         reference: PositiveHz,
     },
-    /// A pattern repeats every zero keys. A mapping of one degree a key is
-    /// [`KeyMapping::linear`].
+    /// A pattern of zero keys. For one step on each key, use [`KeyMapping::linear`].
     #[error("a key pattern needs at least one key")]
     EmptyPattern,
-    /// A pattern lists more degrees than it has keys.
+    /// A pattern lists more steps than it has keys.
     #[error("{count} degrees do not fit a pattern of {size} keys")]
     TooManyDegrees {
-        /// How many keys the pattern has.
+        /// The number of keys in the pattern.
         size: u32,
-        /// How many degrees were given.
+        /// The number of steps given.
         count: usize,
     },
-    /// The reference key plays no degree, so the reference frequency tunes nothing.
+    /// The reference key plays no step, so the reference frequency tunes nothing.
     #[error("the reference key {key} is unmapped")]
     ReferenceUnmapped {
         /// The reference key.
@@ -67,45 +66,32 @@ struct Pattern {
     formal_octave: i32,
 }
 
-/// Which degree of a [`Temperament`] each MIDI key plays, and the frequency of one of them: what
-/// a Scala keyboard mapping (`.kbm`) says.
+/// Which step of a [`Temperament`] each key of a keyboard plays.
 ///
-/// The **middle key** plays the first entry of the mapping. The **reference key** sounds at the
-/// **reference frequency**, and every other key at its interval from it. Keys outside the tuned
-/// range, and keys a pattern leaves unmapped, have no pitch.
+/// A MIDI keyboard numbers its keys from 0 to 127, and middle C is 60. A mapping also gives one
+/// key its frequency. It holds what a Scala keyboard mapping file (`.kbm`) says.
 ///
-/// A [`linear`](Self::linear) mapping gives each key the next degree. A mapping
-/// [`with_pattern`](Self::with_pattern) repeats a list of degrees every so many keys, each
-/// repeat higher by the pitch of the formal-octave degree.
+/// Two keys and a frequency set it up:
 ///
-/// # Pitch
+/// - the *middle key*, which plays the first entry of the mapping;
+/// - the *reference key*, which sounds at the *reference frequency*. Every other key sounds at its
+///   interval from that.
 ///
-/// [`pitch`](Self::pitch) is in semitones above MIDI note 0, with A4 (note 69) at 440 Hz
-/// equal to 69: the pitch a MIDI Tuning Standard frequency word names.
+/// A [`linear`](Self::linear) mapping gives each key the next step. One made
+/// [`with_pattern`](Self::with_pattern) repeats a list of steps every few keys.
 ///
 /// # Examples
 ///
+/// The default puts step 0 on middle C and A4 (key 69) at 440 Hz. With twelve equal steps each key
+/// is its own number of semitones:
+///
 /// ```
 /// use tutti_music::{KeyMapping, Temperament};
-/// use tutti_units::{Cents, PositiveHz, Semitones};
+/// use tutti_units::{Cents, Semitones};
 ///
 /// let equal = Temperament::equal(12, Cents::new(1200.0)).unwrap();
-/// // Middle C plays degree 0, A4 at 440 Hz: the default.
 /// let a440 = KeyMapping::default();
 /// assert_eq!(a440.pitch(&equal, 69), Some(Semitones::new(69.0)));
-///
-/// // The same scale on A4 = 432 Hz.
-/// let a432 = KeyMapping::linear(60, 69, PositiveHz::new(432.0).unwrap()).unwrap();
-/// let pitch = a432.pitch(&equal, 69).unwrap();
-/// assert!((pitch.get() - 68.682).abs() < 1e-3);
-///
-/// // Seven white keys of each octave play a seven-note scale; the black keys are silent.
-/// let white = [Some(0), None, Some(1), None, Some(2), Some(3), None,
-///              Some(4), None, Some(5), None, Some(6)];
-/// let seven = Temperament::equal(7, Cents::new(1200.0)).unwrap();
-/// let mapping = KeyMapping::default().with_pattern(12, white, 7).unwrap();
-/// assert_eq!(mapping.pitch(&seven, 61), None);
-/// assert!(mapping.pitch(&seven, 62).is_some());
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -120,7 +106,7 @@ pub struct KeyMapping {
 }
 
 impl Default for KeyMapping {
-    /// The linear mapping with degree 0 on middle C (note 60) and A4 (note 69) at 440 Hz.
+    /// Returns the linear mapping with step 0 on middle C (note 60) and A4 (note 69) at 440 Hz.
     fn default() -> Self {
         Self {
             first: 0,
@@ -148,13 +134,30 @@ fn from_a440(reference: PositiveHz) -> Option<Semitones> {
 }
 
 impl KeyMapping {
-    /// Returns the mapping that gives each key the next degree, degree 0 on `middle`, with
-    /// `reference_key` sounding at `reference` and all 128 keys tuned.
+    /// Creates a mapping that gives each key the next step, with step 0 on `middle`.
+    ///
+    /// `reference_key` sounds at `reference`, and all 128 keys are tuned.
     ///
     /// # Errors
     ///
-    /// [`KeyMappingError::Key`] for a key above 127, [`KeyMappingError::Reference`] for a
-    /// frequency with no interval from 440 Hz.
+    /// - [`KeyMappingError::Key`] if a key is above 127.
+    /// - [`KeyMappingError::Reference`] if `reference` has no interval from 440 Hz that is an `f64`.
+    ///
+    /// # Examples
+    ///
+    /// Tuning A4 to 432 Hz lowers it by about a third of a semitone. Key 128 does not exist:
+    ///
+    /// ```
+    /// use tutti_music::{KeyMapping, KeyMappingError, Temperament};
+    /// use tutti_units::{Cents, PositiveHz};
+    ///
+    /// let equal = Temperament::equal(12, Cents::new(1200.0)).unwrap();
+    /// let hz = PositiveHz::new(432.0).unwrap();
+    /// let a432 = KeyMapping::linear(60, 69, hz).unwrap();
+    /// assert!((a432.pitch(&equal, 69).unwrap().get() - 68.682).abs() < 1e-3);
+    ///
+    /// assert_eq!(KeyMapping::linear(128, 69, hz), Err(KeyMappingError::Key { key: 128 }));
+    /// ```
     pub fn linear(
         middle: u8,
         reference_key: u8,
@@ -171,19 +174,46 @@ impl KeyMapping {
         })
     }
 
-    /// Returns this mapping with a pattern of `size` keys in place of one degree a key.
+    /// Returns this mapping with a pattern of `size` keys that repeats.
     ///
-    /// `degrees` gives the degree of each key from the middle key up, `None` for an unmapped
-    /// key; keys past the end of the list, up to `size`, are unmapped. A degree can be any
-    /// number, outside the temperament's period too, and more than one key can play it. The
-    /// pattern repeats every `size` keys, below the middle key too, and each repeat is higher by
-    /// the pitch of degree `formal_octave` above degree 0.
+    /// `degrees` gives the step of each key from the middle key up. `None` leaves a key silent, and
+    /// so do keys past the end of the list. A step may be any number, and several keys may play it.
+    ///
+    /// The pattern repeats every `size` keys, also below the middle key. Each repeat is higher by the
+    /// pitch of step `formal_octave`, the step that counts as an octave.
     ///
     /// # Errors
     ///
-    /// [`KeyMappingError::EmptyPattern`] for a size of 0,
-    /// [`KeyMappingError::TooManyDegrees`] for a list longer than `size`, and
-    /// [`KeyMappingError::ReferenceUnmapped`] where the reference key plays no degree.
+    /// - [`KeyMappingError::EmptyPattern`] if `size` is 0.
+    /// - [`KeyMappingError::TooManyDegrees`] if the list is longer than `size`.
+    /// - [`KeyMappingError::ReferenceUnmapped`] if the reference key plays no step.
+    ///
+    /// # Examples
+    ///
+    /// A seven-step scale on the white keys leaves the black keys silent:
+    ///
+    /// ```
+    /// use tutti_music::{KeyMapping, Temperament};
+    /// use tutti_units::Cents;
+    ///
+    /// let white = [Some(0), None, Some(1), None, Some(2), Some(3), None,
+    ///              Some(4), None, Some(5), None, Some(6)];
+    /// let seven = Temperament::equal(7, Cents::new(1200.0)).unwrap();
+    /// let mapping = KeyMapping::default().with_pattern(12, white, 7).unwrap();
+    /// assert_eq!(mapping.pitch(&seven, 61), None);
+    /// assert!(mapping.pitch(&seven, 62).is_some());
+    /// ```
+    ///
+    /// The reference key, A, must be among those that play:
+    ///
+    /// ```
+    /// use tutti_music::{KeyMapping, KeyMappingError};
+    ///
+    /// assert_eq!(
+    ///     KeyMapping::default().with_pattern(12, [Some(0)], 7),
+    ///     Err(KeyMappingError::ReferenceUnmapped { key: 69 }),
+    /// );
+    /// ```
     pub fn with_pattern(
         mut self,
         size: u32,
@@ -211,13 +241,31 @@ impl KeyMapping {
         Ok(self)
     }
 
-    /// Returns this mapping tuning only the keys `first` to `last`, both included. The middle
-    /// and reference keys can lie outside them.
+    /// Returns this mapping with only the keys `first` to `last` tuned, both included.
+    ///
+    /// The middle and reference keys may lie outside them.
     ///
     /// # Errors
     ///
-    /// [`KeyMappingError::Key`] for a key above 127, [`KeyMappingError::Range`] where `first`
-    /// is above `last`.
+    /// - [`KeyMappingError::Key`] if a key is above 127.
+    /// - [`KeyMappingError::Range`] if `first` is above `last`.
+    ///
+    /// # Examples
+    ///
+    /// Tuning only the 88 keys of a piano, 21 to 108:
+    ///
+    /// ```
+    /// use tutti_music::{KeyMapping, KeyMappingError, Temperament};
+    ///
+    /// let piano = KeyMapping::default().with_range(21, 108).unwrap();
+    /// assert!(piano.pitch(&Temperament::just(), 20).is_none());
+    /// assert!(piano.pitch(&Temperament::just(), 21).is_some());
+    ///
+    /// assert_eq!(
+    ///     KeyMapping::default().with_range(108, 21),
+    ///     Err(KeyMappingError::Range { first: 108, last: 21 }),
+    /// );
+    /// ```
     pub fn with_range(mut self, first: u8, last: u8) -> Result<Self, KeyMappingError> {
         (self.first, self.last) = (checked(first)?, checked(last)?);
         if first > last {
@@ -226,12 +274,27 @@ impl KeyMapping {
         Ok(self)
     }
 
-    /// Returns the pitch `key` plays in `temperament`, in semitones above MIDI note 0 (see
-    /// [the pitch](Self#pitch)), or `None` for a key outside the tuned range, an unmapped key
-    /// and a number above 127.
+    /// Returns the pitch `key` plays in `temperament`, in semitones.
     ///
-    /// The result can lie far outside the keyboard, and is not finite where the pitch is too
-    /// large for an `f64`.
+    /// The count starts at MIDI note 0, so A4 (note 69) at 440 Hz is 69. The MIDI Tuning Standard
+    /// names pitches the same way.
+    ///
+    /// Returns `None` for a key outside the tuned range, a silent key, or a number above 127. The
+    /// result can lie far off the keyboard, and is not finite if it is too large for an `f64`.
+    ///
+    /// # Examples
+    ///
+    /// In just intonation, the E above middle C (key 64) is flatter than on a piano:
+    ///
+    /// ```
+    /// use tutti_music::{KeyMapping, Temperament};
+    ///
+    /// let mapping = KeyMapping::linear(60, 60, tutti_units::PositiveHz::new(440.0).unwrap()).unwrap();
+    /// let just = Temperament::just();
+    /// let third = mapping.pitch(&just, 64).unwrap().get() - mapping.pitch(&just, 60).unwrap().get();
+    /// assert!((third - 3.863_14).abs() < 1e-4);
+    /// assert_eq!(mapping.pitch(&just, 200), None);
+    /// ```
     #[must_use]
     pub fn pitch(&self, temperament: &Temperament, key: u8) -> Option<Semitones> {
         if key > LAST_KEY || key < self.first || key > self.last {
