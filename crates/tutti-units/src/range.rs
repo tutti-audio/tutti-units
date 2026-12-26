@@ -2,13 +2,11 @@
 
 use core::fmt;
 
-/// A type that holds only the values in some range, such as [`SampleRate`](crate::SampleRate)
-/// (greater than zero) or [`Pan`](crate::Pan) (-1 to 1).
+/// A type that only holds values in a range, such as [`Pan`](crate::Pan) (-1 to 1).
 ///
-/// Types written with `#[derive(Unit)]` and `range(..)` implement it. Their `new` returns
-/// `None` for a value outside the range, and `TryFrom` returns an [`OutOfRange`]. The trait
-/// gives the name of the type and a description of its range, which [`OutOfRange`] uses in its
-/// message.
+/// The `new` of such a type returns `None` for a value outside the range, and its `TryFrom` returns
+/// an [`OutOfRange`]. Types written with `#[derive(Unit)]` and `range(..)` implement this trait. It
+/// gives the name and the range that the error message prints.
 ///
 /// # Examples
 ///
@@ -32,12 +30,16 @@ pub trait RangeChecked: Copy {
     const RANGE: &'static str;
 }
 
-/// The error returned when a value is outside the range of the [`RangeChecked`] type `T`, for
-/// example by `Pan::try_from(2.0)`. It holds the rejected value.
+/// The error for a value outside the range of the type `T`. It holds the rejected value.
 ///
-/// Its message names the type and the range (`Voices: 9 is not within 1..=8`), and its `Debug`
-/// output names the type and the value (`OutOfRange<Voices>(9)`). It is `Copy`, `PartialEq`, `Eq`
-/// and `Hash` exactly when `T::Raw` is, so an integer gives an `Eq` error and an `f64` does not.
+/// `T` is a [`RangeChecked`] type, and `Pan::try_from(2.0)` is one way to get this error. The
+/// message names the type and the range, such as `Voices: 9 is not within 1..=8`.
+///
+/// `Debug` prints the type and the value, `OutOfRange<Voices>(9)`. The error is `Copy`,
+/// `PartialEq`, `Eq` and `Hash` exactly when the value is, so an integer gives an `Eq` error and an
+/// `f64` does not.
+///
+/// # Examples
 ///
 /// ```
 /// use tutti_units::{OutOfRange, Pan};

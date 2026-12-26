@@ -2,22 +2,15 @@
 
 use crate::{SampleRate, Samples, Seconds, Unit};
 
-/// A length in frames that may include a fraction, such as a delay time that falls between two
-/// samples.
+/// A length in frames that may include a fraction, such as a delay that falls between samples.
 ///
-/// It is never negative: [`new`](SampleSpan::new) returns `None` for NaN, an infinity and a
-/// negative value, and so does `TryFrom<f64>`; [`clamped`](SampleSpan::clamped) limits the value
-/// instead. Use [`Samples`] for a whole number of frames, and [`ReadPosition`] for a place in a
-/// buffer.
-///
-/// # Arithmetic
-///
-/// `SampleSpan` can be compared, added (the sum stops at `f64::MAX`) and divided by another
-/// span, giving an `f64`. It has no `-`, negation, `*` or `/` by a number, because each could
-/// leave the range. Use [`checked_sub`](SampleSpan::checked_sub),
-/// [`saturating_sub`](SampleSpan::saturating_sub) and [`scaled`](SampleSpan::scaled) instead.
+/// Create one with [`SampleSpan::new`], which returns `None` for a negative value, NaN and
+/// infinity, or with [`from_seconds`](SampleSpan::from_seconds). Use [`Samples`] for a whole number
+/// of frames and [`ReadPosition`] for a place in a buffer.
 ///
 /// # Examples
+///
+/// A quarter of a second at 48 kHz:
 ///
 /// ```
 /// use tutti_units::{SampleRate, SampleSpan, Seconds};
@@ -28,6 +21,15 @@ use crate::{SampleRate, Samples, Seconds, Unit};
 /// assert_eq!(delay + delay, SampleSpan::new(24_000.0).unwrap());
 /// assert_eq!(SampleSpan::new(-1.0), None);
 /// ```
+///
+/// # Arithmetic
+///
+/// `SampleSpan` can be compared, added (the sum stops at `f64::MAX`) and divided by another span,
+/// giving an `f64`.
+///
+/// It has no `-`, negation, `*` or `/` by a number, because each could leave the range. Use
+/// [`checked_sub`](SampleSpan::checked_sub), [`saturating_sub`](SampleSpan::saturating_sub) and
+/// [`scaled`](SampleSpan::scaled). [`clamped`](SampleSpan::clamped) moves a value into the range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -36,16 +38,28 @@ pub struct SampleSpan(f64);
 
 impl SampleSpan {
     /// Returns the span of `frames` frames. The value is exact up to 2^53 frames.
+    ///
+    /// # Examples
+    ///
+    /// A whole number of frames as a span:
+    ///
+    /// ```
+    /// use tutti_units::{SampleSpan, Samples};
+    ///
+    /// assert_eq!(SampleSpan::from_samples(Samples::new(64)).get(), 64.0);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn from_samples(frames: Samples) -> SampleSpan {
         SampleSpan(frames.get() as f64)
     }
 
-    /// Returns the number of frames that last `time` at `rate`, with the fraction kept. It is
-    /// the inverse of [`to_seconds`](Self::to_seconds).
+    /// Returns the number of frames that last `time` at `rate`, keeping the fraction.
     ///
     /// Returns `None` if `time` is negative or NaN, or the result is too large.
+    /// [`to_seconds`](Self::to_seconds) is the inverse.
+    ///
+    /// See the [type's example](SampleSpan#examples).
     #[inline]
     #[must_use]
     pub fn from_seconds(time: Seconds, rate: SampleRate) -> Option<SampleSpan> {
@@ -53,6 +67,17 @@ impl SampleSpan {
     }
 
     /// Returns the time this span lasts at `rate`.
+    ///
+    /// # Examples
+    ///
+    /// 12 000 frames at 48 kHz are a quarter of a second:
+    ///
+    /// ```
+    /// use tutti_units::{SampleRate, SampleSpan, Seconds};
+    ///
+    /// let span = SampleSpan::new(12_000.0).unwrap();
+    /// assert_eq!(span.to_seconds(SampleRate::HZ_48000), Seconds::new(0.25));
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_seconds(self, rate: SampleRate) -> Seconds {
@@ -60,6 +85,8 @@ impl SampleSpan {
     }
 
     /// Returns the span rounded down to a whole number of frames, stopping at `usize::MAX`.
+    ///
+    /// See the [example of `fract`](Self::fract), which shows it beside `to_samples_ceil`.
     #[inline]
     #[must_use]
     pub fn to_samples_floor(self) -> Samples {
@@ -68,14 +95,26 @@ impl SampleSpan {
 
     /// Returns the span rounded up to a whole number of frames, which is the size of a buffer
     /// that holds it. The result stops at `usize::MAX`.
+    ///
+    /// See the [example of `fract`](Self::fract).
     #[inline]
     #[must_use]
     pub fn to_samples_ceil(self) -> Samples {
         Samples::new(libm::ceil(self.0) as usize)
     }
 
-    /// Returns the fractional part of the span, in `[0, 1)`: the distance from
-    /// [`to_samples_floor`](Self::to_samples_floor) to the span.
+    /// Returns the fraction of a frame past the last whole one, in `[0, 1)`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{SampleSpan, Samples};
+    ///
+    /// let span = SampleSpan::new(2.5).unwrap();
+    /// assert_eq!(span.fract(), 0.5);
+    /// assert_eq!(span.to_samples_floor(), Samples::new(2));
+    /// assert_eq!(span.to_samples_ceil(), Samples::new(3));
+    /// ```
     #[inline]
     #[must_use]
     pub fn fract(self) -> f64 {
@@ -83,6 +122,20 @@ impl SampleSpan {
     }
 
     /// Returns `self - rhs`, or `None` if `rhs` is longer.
+    ///
+    /// # Examples
+    ///
+    /// The two subtractions differ when the second span is longer:
+    ///
+    /// ```
+    /// use tutti_units::SampleSpan;
+    ///
+    /// let short = SampleSpan::new(1.5).unwrap();
+    /// let long = SampleSpan::new(4.0).unwrap();
+    /// assert_eq!(long.checked_sub(short), SampleSpan::new(2.5));
+    /// assert_eq!(short.checked_sub(long), None);
+    /// assert_eq!(short.saturating_sub(long).get(), 0.0);
+    /// ```
     #[inline]
     #[must_use]
     pub fn checked_sub(self, rhs: SampleSpan) -> Option<SampleSpan> {
@@ -90,6 +143,8 @@ impl SampleSpan {
     }
 
     /// Returns `self - rhs`, or a span of zero if `rhs` is longer.
+    ///
+    /// See the [example of `checked_sub`](Self::checked_sub), which shows both.
     #[inline]
     #[must_use]
     pub fn saturating_sub(self, rhs: SampleSpan) -> SampleSpan {
@@ -98,6 +153,18 @@ impl SampleSpan {
 
     /// Returns the span multiplied by `factor`, or `None` if `factor` is negative or NaN or the
     /// result is too large.
+    ///
+    /// # Examples
+    ///
+    /// A span cannot be scaled below zero:
+    ///
+    /// ```
+    /// use tutti_units::SampleSpan;
+    ///
+    /// let span = SampleSpan::new(100.0).unwrap();
+    /// assert_eq!(span.scaled(1.5), SampleSpan::new(150.0));
+    /// assert_eq!(span.scaled(-1.0), None);
+    /// ```
     #[inline]
     #[must_use]
     pub fn scaled(self, factor: f64) -> Option<SampleSpan> {
@@ -139,19 +206,16 @@ impl core::ops::Div for SampleSpan {
     }
 }
 
-/// A position in frames stored as a 64-bit fixed-point number, with 32 bits of whole frames and
-/// 32 bits of fraction.
+/// A position in a buffer, in frames with a fraction, that stays exact over a long read.
 ///
-/// Unlike an `f32` or `f64`, its precision is the same everywhere in its range of `2^32` frames
-/// (about 6.2 hours at 192 kHz), so a delay line or resampler that reads at a steadily moving
-/// position does not drift: an `f32` at 10 s and 192 kHz has steps of 1/8 frame. Every operation
-/// stops at [`MAX`](ReadPosition::MAX) instead of wrapping.
-///
-/// Use [`from_seconds`](ReadPosition::from_seconds), [`from_span`](ReadPosition::from_span) or
-/// [`from_samples`](ReadPosition::from_samples) to create one from a time or a length, and
-/// [`frames`](ReadPosition::frames) and [`span`](ReadPosition::span) to read it back.
+/// A delay line or resampler reads at a position that moves steadily. Create one with
+/// [`from_samples`](ReadPosition::from_samples), [`from_seconds`](ReadPosition::from_seconds) or
+/// [`from_span`](ReadPosition::from_span), and read it with [`frames`](ReadPosition::frames) or
+/// [`span`](ReadPosition::span).
 ///
 /// # Examples
+///
+/// Four steps of half a frame move two frames:
 ///
 /// ```
 /// use tutti_units::{ReadPosition, Samples};
@@ -160,6 +224,14 @@ impl core::ops::Div for SampleSpan {
 /// let half_frame = ReadPosition::new(ReadPosition::COUNTS_PER_FRAME as u64 / 2);
 /// assert_eq!(start.saturating_add(half_frame, Samples::new(4)).frames(), Samples::new(102));
 /// ```
+///
+/// # Precision
+///
+/// The value is 64-bit fixed point: 32 bits of whole frames and 32 of fraction. It is equally
+/// precise across its range of `2^32` frames (about 6.2 hours at 192 kHz).
+///
+/// An `f32` at 10 s and 192 kHz has steps of 1/8 frame. Every operation stops at
+/// [`MAX`](ReadPosition::MAX) instead of wrapping.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
@@ -176,6 +248,8 @@ impl ReadPosition {
     pub const MAX: ReadPosition = ReadPosition(u64::MAX);
 
     /// Creates a position of `count / 2^32` frames.
+    ///
+    /// See the [type's example](ReadPosition#examples).
     #[inline]
     #[must_use]
     pub const fn new(count: u64) -> ReadPosition {
@@ -190,6 +264,17 @@ impl ReadPosition {
     }
 
     /// Returns the position of `frames` whole frames, stopping at [`MAX`](Self::MAX).
+    ///
+    /// # Examples
+    ///
+    /// A whole number of frames, and one past the range:
+    ///
+    /// ```
+    /// use tutti_units::{ReadPosition, Samples};
+    ///
+    /// assert_eq!(ReadPosition::from_samples(Samples::new(3)).frames(), Samples::new(3));
+    /// assert_eq!(ReadPosition::from_samples(Samples::new(usize::MAX)), ReadPosition::MAX);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn from_samples(frames: Samples) -> ReadPosition {
@@ -205,6 +290,18 @@ impl ReadPosition {
     ///
     /// NaN and a negative time give [`ZERO`](Self::ZERO), and a time past the range gives
     /// [`MAX`](Self::MAX).
+    ///
+    /// # Examples
+    ///
+    /// One millisecond at 48 kHz is frame 48, and a negative time is the start:
+    ///
+    /// ```
+    /// use tutti_units::{ReadPosition, SampleRate, Samples, Seconds};
+    ///
+    /// let rate = SampleRate::HZ_48000;
+    /// assert_eq!(ReadPosition::from_seconds(Seconds::new(0.001), rate).frames(), Samples::new(48));
+    /// assert_eq!(ReadPosition::from_seconds(Seconds::new(-1.0), rate), ReadPosition::ZERO);
+    /// ```
     #[inline]
     #[must_use]
     pub fn from_seconds(time: Seconds, rate: SampleRate) -> ReadPosition {
@@ -215,6 +312,17 @@ impl ReadPosition {
     /// Returns the position of `span` frames, rounded to the nearest `2^-32` frame and stopping
     /// at [`MAX`](Self::MAX). It is [`from_seconds`](Self::from_seconds) for a span that is
     /// already in frames.
+    ///
+    /// # Examples
+    ///
+    /// Two and a half frames, read back:
+    ///
+    /// ```
+    /// use tutti_units::{ReadPosition, SampleSpan};
+    ///
+    /// let span = SampleSpan::new(2.5).unwrap();
+    /// assert_eq!(ReadPosition::from_span(span).span(), span);
+    /// ```
     #[inline]
     #[must_use]
     pub fn from_span(span: SampleSpan) -> ReadPosition {
@@ -225,6 +333,8 @@ impl ReadPosition {
     ///
     /// A position has 64 bits and an `f64` has 53, so a position beyond `2^21` frames is
     /// rounded.
+    ///
+    /// See the [example of `from_span`](Self::from_span).
     #[inline]
     #[must_use]
     pub fn span(self) -> SampleSpan {
@@ -232,6 +342,8 @@ impl ReadPosition {
     }
 
     /// Returns the number of whole frames, rounding down.
+    ///
+    /// See the [example of `from_samples`](Self::from_samples).
     #[inline]
     #[must_use]
     pub const fn frames(self) -> Samples {
@@ -286,6 +398,18 @@ impl ReadPosition {
 
     /// Returns the position `frames` frames earlier, or [`ZERO`](Self::ZERO) if that is before
     /// the start.
+    ///
+    /// # Examples
+    ///
+    /// Going back past the start stops there:
+    ///
+    /// ```
+    /// use tutti_units::{ReadPosition, Samples};
+    ///
+    /// let position = ReadPosition::from_samples(Samples::new(10));
+    /// assert_eq!(position.saturating_sub(Samples::new(4)).frames(), Samples::new(6));
+    /// assert_eq!(position.saturating_sub(Samples::new(11)), ReadPosition::ZERO);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn saturating_sub(self, frames: Samples) -> ReadPosition {
@@ -294,6 +418,8 @@ impl ReadPosition {
 
     /// Returns the position after `n` steps of `step`, computed in integers so that it equals
     /// `n` single additions, with no drift. The result stops at [`MAX`](Self::MAX).
+    ///
+    /// See the [type's example](ReadPosition#examples).
     #[inline]
     #[must_use]
     pub const fn saturating_add(self, step: ReadPosition, n: Samples) -> ReadPosition {

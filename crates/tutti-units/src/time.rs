@@ -6,21 +6,33 @@ use crate::{FrameOffset, Hz, SampleRate, Samples, Unit};
 
 /// A length of time, or a point in time, in seconds.
 ///
-/// It is stored as an `f64`, so it keeps better than nanosecond precision for up to an hour
-/// (an `f32` would be 0.24 ms apart at one hour). Convert to a number of frames with
-/// [`to_samples`](Seconds::to_samples), [`to_samples_floor`](Seconds::to_samples_floor) or
-/// [`to_samples_ceil`](Seconds::to_samples_ceil), which differ in how they round.
+/// Create one with [`Seconds::new`], or with `Seconds::finite` for a number from a user or a file,
+/// which refuses NaN and infinity.
 ///
 /// # Examples
+///
+/// Times add, and become a number of frames at a sample rate:
 ///
 /// ```
 /// use tutti_units::{SampleRate, Samples, Seconds};
 ///
+/// assert_eq!(Seconds::new(0.5) + Seconds::new(0.25), Seconds::new(0.75));
+///
 /// let delay = Seconds::new(0.010_51); // 504.48 frames at 48 kHz
 /// assert_eq!(delay.to_samples(SampleRate::HZ_48000), Samples::new(504));
 /// assert_eq!(delay.to_samples_ceil(SampleRate::HZ_48000), Samples::new(505));
-/// assert_eq!(Seconds::new(0.5) + Seconds::new(0.25), Seconds::new(0.75));
 /// ```
+///
+/// # Rounding to frames
+///
+/// [`to_samples`](Seconds::to_samples) rounds to the nearest frame,
+/// [`to_samples_floor`](Seconds::to_samples_floor) down and
+/// [`to_samples_ceil`](Seconds::to_samples_ceil) up.
+///
+/// # Precision
+///
+/// The value is an `f64`, so it stays better than a nanosecond precise for up to an hour. An `f32`
+/// would be 0.24 ms coarse at one hour.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -28,10 +40,19 @@ use crate::{FrameOffset, Hz, SampleRate, Samples, Unit};
 pub struct Seconds(f64);
 
 impl Seconds {
-    /// Returns the frequency of a wave whose cycle lasts this long, `1 / t`, or `None` if the
-    /// time is zero, negative or not finite, or the frequency overflows.
+    /// Returns the frequency of a wave whose cycle lasts this long, `1 / t`.
     ///
+    /// Returns `None` if the time is zero, negative or not finite, or if the frequency overflows.
     /// [`Hz::period`] is the inverse.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{Hz, Seconds};
+    ///
+    /// assert_eq!(Seconds::new(0.002).frequency(), Some(Hz::new(500.0)));
+    /// assert_eq!(Seconds::new(0.0).frequency(), None);
+    /// ```
     #[inline]
     #[must_use]
     pub fn frequency(self) -> Option<Hz> {
@@ -120,29 +141,35 @@ impl Seconds {
     }
 }
 
-/// A number of SMPTE timecode frames, which may include a fraction.
+/// A count of video frames as used by SMPTE timecode, which may include a fraction.
 ///
-/// A timecode frame is a video frame (24, 25, 30 or another number per second), not an audio
-/// frame: for that, see [`Frame`]. The number counts the frames that have elapsed,
-/// not the label shown on a timecode display; drop-frame timecode skips some labels. Use
-/// [`round`](TimecodeFrames::round) and [`floor`](TimecodeFrames::floor) to get a whole count.
+/// *SMPTE timecode* is the `hours:minutes:seconds:frames` clock of film and video. Its frames are
+/// pictures (24, 25, 30 or another number per second), not audio frames: for those, see [`Frame`].
 ///
-/// # Arithmetic
-///
-/// `TimecodeFrames` can be compared, added, subtracted, negated and scaled by an `f64`. It has
-/// no `*` or `/` with another `TimecodeFrames` and no `%`: a label wraps by its own fields
-/// (seconds, minutes, hours), not by a remainder of the count.
+/// Create one with [`from_count`](TimecodeFrames::from_count), or with `TimecodeFrames::new` for a
+/// fraction. The number counts frames elapsed, not the label on a timecode display, which skips
+/// some numbers in *drop-frame* timecode.
 ///
 /// # Examples
+///
+/// [`floor`](TimecodeFrames::floor) stops at zero, and [`split`](TimecodeFrames::split) keeps a
+/// count before zero:
 ///
 /// ```
 /// use tutti_units::TimecodeFrames;
 ///
 /// let position = TimecodeFrames::new(-1.5);
-/// assert_eq!(position.floor(), 0); // a count before zero has no whole frames
+/// assert_eq!(position.floor(), 0);
 /// assert_eq!(position.split(), Some((-2, TimecodeFrames::new(0.5))));
 /// assert_eq!(TimecodeFrames::from_count(25).round(), 25);
 /// ```
+///
+/// # Arithmetic
+///
+/// `TimecodeFrames` can be compared, added, subtracted, negated and scaled by an `f64`.
+///
+/// It has no `*` or `/` with another `TimecodeFrames` and no `%`. A timecode label wraps by its own
+/// fields of seconds, minutes and hours, not by a remainder of the count.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -154,6 +181,8 @@ const EXACT_FRAMES: f64 = (1u64 << 53) as f64;
 
 impl TimecodeFrames {
     /// Creates a `TimecodeFrames` from a whole number of frames, exact up to 2^53.
+    ///
+    /// See the [type's example](TimecodeFrames#examples).
     #[inline]
     #[must_use]
     pub const fn from_count(count: u64) -> Self {
@@ -161,6 +190,16 @@ impl TimecodeFrames {
     }
 
     /// Returns the absolute value.
+    ///
+    /// # Examples
+    ///
+    /// The count without its sign:
+    ///
+    /// ```
+    /// use tutti_units::TimecodeFrames;
+    ///
+    /// assert_eq!(TimecodeFrames::new(-2.5).abs(), TimecodeFrames::new(2.5));
+    /// ```
     #[inline]
     #[must_use]
     pub fn abs(self) -> Self {
@@ -170,6 +209,18 @@ impl TimecodeFrames {
     /// Returns the number of frames rounded to the nearest whole number, halves away from zero.
     ///
     /// A NaN or negative count gives 0, and a count past `u64::MAX` gives `u64::MAX`.
+    ///
+    /// # Examples
+    ///
+    /// `round` goes to the nearest whole frame and `floor` down. Both stop at zero:
+    ///
+    /// ```
+    /// use tutti_units::TimecodeFrames;
+    ///
+    /// let position = TimecodeFrames::new(29.5);
+    /// assert_eq!((position.round(), position.floor()), (30, 29));
+    /// assert_eq!(TimecodeFrames::new(-3.0).round(), 0);
+    /// ```
     #[inline]
     #[must_use]
     pub fn round(self) -> u64 {
@@ -179,6 +230,8 @@ impl TimecodeFrames {
     /// Returns the number of whole frames, rounded down.
     ///
     /// A NaN or negative count gives 0, and a count past `u64::MAX` gives `u64::MAX`.
+    ///
+    /// See the [example of `round`](Self::round).
     #[inline]
     #[must_use]
     pub fn floor(self) -> u64 {
@@ -190,6 +243,17 @@ impl TimecodeFrames {
     ///
     /// Unlike [`floor`](Self::floor) it keeps a count before zero. It returns `None` for NaN,
     /// an infinity, and a count of 2^53 or more, whose whole part is no longer exact.
+    ///
+    /// # Examples
+    ///
+    /// A count before zero keeps its sign in the whole part:
+    ///
+    /// ```
+    /// use tutti_units::TimecodeFrames;
+    ///
+    /// assert_eq!(TimecodeFrames::new(-1.5).split(), Some((-2, TimecodeFrames::new(0.5))));
+    /// assert_eq!(TimecodeFrames::new(f64::NAN).split(), None);
+    /// ```
     #[inline]
     #[must_use]
     pub fn split(self) -> Option<(i64, TimecodeFrames)> {

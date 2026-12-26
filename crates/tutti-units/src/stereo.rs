@@ -6,17 +6,10 @@ use crate::Unit;
 #[cfg(doc)]
 use crate::{Azimuth, Bipolar};
 
-/// The position of a sound between the left and right speakers, from -1.0 (hard left) through
-/// 0.0 (centre) to 1.0 (hard right).
+/// Where a sound sits between the speakers, from -1.0 (left) to 1.0 (right), with 0.0 the centre.
 ///
-/// [`new`](Pan::new) returns `None` outside that range; [`clamped`](Pan::clamped) limits the
-/// value instead.
-///
-/// # Arithmetic
-///
-/// `Pan` can be compared, but it has no `+` or `*`: half of a pan position is not a pan
-/// position, and two of them do not sum. To interpolate, blend the `f64` values
-/// (`a * (1 - t) + b * t`) and call `new`.
+/// Create one with [`Pan::new`], which returns `None` outside that range.
+/// [`clamped`](Pan::clamped) moves a value into it instead. The default is the centre.
 ///
 /// # Examples
 ///
@@ -27,6 +20,12 @@ use crate::{Azimuth, Bipolar};
 /// assert_eq!(Pan::new(1.5), None);
 /// assert_eq!(Pan::clamped(1.5), Pan::RIGHT);
 /// ```
+///
+/// # Arithmetic
+///
+/// `Pan` can be compared. It has no `+` or `*`: half of a position is not a position, and two of
+/// them do not sum. To move smoothly between two, blend the `f64` values, `a * (1 - t) + b * t`,
+/// and call `new`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -39,12 +38,24 @@ impl Pan {
     pub const RIGHT: Pan = Pan::MAX;
 }
 
-/// The width of a stereo image, from 0.0 (mono) through 1.0 (unchanged) up to 12.0.
+/// How wide a stereo sound is, from 0.0 (mono) through 1.0 (unchanged) up to 12.0.
 ///
-/// A width scales the difference between the left and right channels (the side signal) relative
-/// to what they share (the mid signal), and so reshapes the image instead of making the signal
-/// louder: it is not an [`Amplitude`]. [`new`](StereoWidth::new) returns `None` outside the range;
-/// [`clamped`](StereoWidth::clamped) limits the value instead, and gives 1.0 for NaN.
+/// Create one with [`StereoWidth::new`], which returns `None` outside the range.
+/// [`clamped`](StereoWidth::clamped) moves a value into it, and gives 1.0 for NaN.
+///
+/// A width scales the difference between the left and right channels, the *side* signal, against
+/// what they share, the *mid* signal. It reshapes the sound without turning it up, so it is not an
+/// [`Amplitude`].
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::StereoWidth;
+///
+/// assert_eq!(StereoWidth::default().get(), 1.0);
+/// assert_eq!(StereoWidth::MONO.get(), 0.0);
+/// assert_eq!(StereoWidth::new(20.0), None);
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -56,19 +67,30 @@ impl StereoWidth {
     pub const MONO: StereoWidth = StereoWidth::MIN;
 }
 
-/// The balance between an unprocessed signal and a processed one: 0.0 is all dry (the input) and
-/// 1.0 is all wet (the effect's output); in between is the linear blend
-/// `dry * (1 - mix) + wet * mix`.
+/// The balance between a signal and its effect: 0.0 is all *dry* (input), 1.0 all *wet* (effect).
 ///
-/// [`new`](Mix::new) returns `None` outside `0.0..=1.0`; [`clamped`](Mix::clamped) limits the
-/// value instead and gives 1.0 ([`WET`](Mix::WET), the default) for NaN. A `Mix` can also be a
-/// position on a 0 to 1 scale of an effect's own settings, such as a reverb's size.
+/// In between, the output is `dry * (1 - mix) + wet * mix`. Create one with [`Mix::new`], which
+/// returns `None` outside `0.0..=1.0`. The default is all wet.
+///
+/// A `Mix` can also be a position on a 0 to 1 scale of an effect's own settings, such as the size
+/// of a reverb.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Mix;
+///
+/// assert_eq!(Mix::default(), Mix::WET);
+/// assert_eq!(Mix::new(1.5), None);
+/// assert_eq!(Mix::clamped(1.5), Mix::WET);
+/// ```
 ///
 /// # Arithmetic
 ///
-/// `Mix` can be compared, but it has no `+`, `*` or negation: half of a blend is not a blend,
-/// and `mix * 0.5` would read as dimming the wet signal when it actually moves the crossfade
-/// point.
+/// `Mix` can be compared. It has no `+`, `*` or negation: `mix * 0.5` would read as turning the
+/// effect down when it actually moves the crossfade point.
+///
+/// [`clamped`](Mix::clamped) moves a value into the range and gives [`WET`](Mix::WET) for NaN.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]

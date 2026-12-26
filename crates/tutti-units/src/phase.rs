@@ -4,22 +4,15 @@
 use crate::Azimuth;
 use crate::{Hz, SampleRate, Unit};
 
-/// The position within one cycle of a repeating waveform, in turns rather than radians: 0.0 is
-/// the start of the cycle and 0.5 the halfway point.
+/// How far through one cycle a repeating wave is, from 0.0 up to but not including 1.0.
 ///
-/// A `Phase` is always in `[0.0, 1.0)`: [`Phase::new`] refuses a number outside it, NaN and the
-/// infinities included, and every operator keeps the value inside. [`Phase::wrapped`] brings
-/// any finite number into range. Convert to radians with [`to_radians`](Phase::to_radians).
-///
-/// # Arithmetic
-///
-/// `Phase` can be compared. It has no `+`, `*`, `%` or `clamp`: adding two positions has no
-/// origin, `%` and `clamp` do not wrap a phase correctly (a phase just past the end of a cycle
-/// belongs at the start of the next one, not at 0.999), and `Phase + PhaseIncrement` would not
-/// wrap. Use [`wrapping_add`](Phase::wrapping_add) to advance a phase and
-/// [`wrapped`](Phase::wrapped) to bring a number into range.
+/// It is measured in turns, not radians: 0.5 is halfway. Create one with [`Phase::new`], which
+/// returns `None` outside `[0.0, 1.0)`, or with [`Phase::wrapped`], which brings any finite number
+/// into it.
 ///
 /// # Examples
+///
+/// A phase that passes the end of a cycle starts again:
 ///
 /// ```
 /// use tutti_units::{Phase, PhaseIncrement};
@@ -29,6 +22,14 @@ use crate::{Hz, SampleRate, Unit};
 /// let advanced = Phase::new(0.75).unwrap().wrapping_add(PhaseIncrement::new(0.5));
 /// assert_eq!(advanced, Phase::new(0.25));
 /// ```
+///
+/// # Arithmetic
+///
+/// `Phase` can be compared. It has no `+`, `*`, `%` or `clamp`. A phase just past the end of a
+/// cycle belongs at the start of the next, not pinned at 0.999.
+///
+/// Use [`wrapping_add`](Phase::wrapping_add) to advance a phase and [`wrapped`](Phase::wrapped) to
+/// bring a number into range. [`to_radians`](Phase::to_radians) gives the angle.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -83,8 +84,11 @@ impl Phase {
         }
     }
 
-    /// Returns the phase `d` later, wrapped into `[0.0, 1.0)`, or `None` if the sum is not
-    /// finite (a NaN or infinite `d`). `d` may be negative.
+    /// Returns the phase `d` later, wrapped into `[0.0, 1.0)`. `d` may be negative.
+    ///
+    /// Returns `None` if the sum is not finite (a NaN or infinite `d`).
+    ///
+    /// See the [type's example](Phase#examples).
     #[inline]
     #[must_use]
     pub fn wrapping_add(self, d: PhaseIncrement) -> Option<Phase> {
@@ -93,7 +97,15 @@ impl Phase {
 
     /// Returns the sine of this phase as an angle, `sin(2 * pi * phase)`.
     ///
-    /// The result is the same on every platform, and `Phase::new(0.25)` has a sine of exactly 1.0.
+    /// The result is the same on every platform, and a quarter turn gives exactly 1.0.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::Phase;
+    ///
+    /// assert_eq!(Phase::new(0.25).unwrap().sin(), 1.0);
+    /// ```
     #[inline]
     #[must_use]
     pub fn sin(self) -> f64 {
@@ -104,6 +116,16 @@ impl Phase {
     ///
     /// For the sine of a phase use [`sin`](Self::sin), which is more exact than
     /// [`Radians::sin`] of the result.
+    ///
+    /// # Examples
+    ///
+    /// Half a cycle is pi radians:
+    ///
+    /// ```
+    /// use tutti_units::{Phase, Radians};
+    ///
+    /// assert_eq!(Phase::new(0.5).unwrap().to_radians(), Radians::new(core::f64::consts::PI));
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_radians(self) -> Radians {
@@ -111,12 +133,24 @@ impl Phase {
     }
 }
 
-/// The amount a [`Phase`] advances each frame, in turns.
+/// How far a wave moves through its cycle in one frame, in turns.
 ///
-/// It may be negative, which runs an oscillator backwards.
-/// [`from_frequency`](PhaseIncrement::from_frequency) computes it from a frequency. Advance a
-/// phase with [`Phase::wrapping_add`]; `Phase + PhaseIncrement` is not implemented, because it
-/// would not wrap.
+/// A negative value runs an oscillator backwards. Create one with
+/// [`from_frequency`](PhaseIncrement::from_frequency) from a frequency and a sample rate.
+///
+/// # Examples
+///
+/// 12 kHz at 48 kHz moves a quarter of a cycle each frame:
+///
+/// ```
+/// use tutti_units::{Hz, PhaseIncrement, SampleRate};
+///
+/// let step = PhaseIncrement::from_frequency(Hz::new(12_000.0), SampleRate::HZ_48000);
+/// assert_eq!(step, PhaseIncrement::new(0.25));
+/// ```
+///
+/// Advance a phase with [`Phase::wrapping_add`]. `Phase + PhaseIncrement` does not compile,
+/// because it would not wrap.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -127,24 +161,23 @@ pub struct PhaseIncrement(f64);
 // phase is the bug. `wrapping_add` is the wrapping form.
 
 impl PhaseIncrement {
-    /// Returns the increment per frame of an oscillator at `frequency` when the sample rate is
-    /// `sample_rate`: `frequency / sample_rate`.
+    /// Returns the increment per frame of an oscillator at `frequency`: `frequency / sample_rate`.
     ///
-    /// ```
-    /// use tutti_units::{Hz, PhaseIncrement, SampleRate};
-    /// let step = PhaseIncrement::from_frequency(Hz::new(12_000.0), SampleRate::HZ_48000);
-    /// assert_eq!(step, PhaseIncrement::new(0.25));
-    /// ```
+    /// See the [type's example](PhaseIncrement#examples).
     #[inline]
     pub fn from_frequency(frequency: Hz, sample_rate: SampleRate) -> PhaseIncrement {
         PhaseIncrement::new(frequency.get() / sample_rate.get())
     }
 
-    /// The increment of an oscillator at the Nyquist frequency, half the sample rate: half a
-    /// cycle a frame, the fastest a sampled oscillator can run without aliasing.
+    /// Half a cycle per frame, the fastest an oscillator can run without aliasing.
     ///
-    /// An oscillator that must stay at or below Nyquist limits its increment with the derived
-    /// [`clamp`](Self::clamp), after it has replaced a frequency that is not finite:
+    /// This is the *Nyquist frequency*, half the sample rate. Above it, a tone folds back to a
+    /// different, lower one (*aliasing*).
+    ///
+    /// # Examples
+    ///
+    /// To stop an oscillator at Nyquist, first replace a frequency that is not finite, then limit the
+    /// increment with [`clamp`](Self::clamp):
     ///
     /// ```
     /// use tutti_units::{Hz, PhaseIncrement, SampleRate};
@@ -162,20 +195,38 @@ impl PhaseIncrement {
     pub const NYQUIST: PhaseIncrement = PhaseIncrement(0.5);
 }
 
-/// The position of an oscillator within its cycle, stored as a 64-bit fixed-point fraction of a
-/// cycle (units of `2^-64` cycles; 0 is the start and `2^63` the halfway point).
+/// The position of a running oscillator within its cycle, kept exactly in 64-bit fixed point.
 ///
-/// A phase that is advanced every frame is kept in fixed point rather than in a float, because a
-/// float rounds each addition and so its rate depends on where in the cycle it is: an `f32`
-/// phase at 0.01 Hz and 192 kHz runs about 15% fast. A `RunningPhase` adds exactly, with a
-/// wrapping integer addition, so after `n` additions it is `n * step` modulo one cycle, and
-/// wrapping at the end of a cycle costs nothing.
+/// Use a [`Phase`] to say where an oscillator starts, then [`RunningPhase::at`] to run from it.
+/// Each step is a [`PhaseStep`].
 ///
-/// Use a [`Phase`] to describe where an oscillator should start, and [`RunningPhase::at`] to
-/// begin running from it.
+/// # Examples
 ///
-/// `RunningPhase` is not serialized: it is the state of a render in progress, which can be
-/// rebuilt from the [`Phase`] that a document holds.
+/// Four steps of a quarter cycle come back to the start:
+///
+/// ```
+/// use tutti_units::{PhaseIncrement, PhaseStep, RunningPhase};
+///
+/// let step = PhaseStep::from(PhaseIncrement::new(0.25));
+/// let mut phase = RunningPhase::ZERO;
+/// for _ in 0..4 {
+///     phase = phase.wrapping_add(step);
+/// }
+/// assert_eq!(phase, RunningPhase::ZERO);
+/// ```
+///
+/// # Why fixed point
+///
+/// A float rounds each addition, so an oscillator's rate depends on where in the cycle it is. An
+/// `f32` phase at 0.01 Hz and 192 kHz runs about 15% fast.
+///
+/// This type adds exactly: after `n` steps it holds `n * step` modulo one cycle. The count is in
+/// units of `2^-64` cycles, so `2^63` is halfway, and wrapping costs nothing.
+///
+/// # Saving
+///
+/// `RunningPhase` is not serialized. It is the state of a render in progress, which can be rebuilt
+/// from the [`Phase`] that a document holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct RunningPhase(u64);
 
@@ -185,6 +236,17 @@ impl RunningPhase {
 
     /// Returns the running phase that starts at `phase`. NaN and the infinities give
     /// [`ZERO`](Self::ZERO).
+    ///
+    /// # Examples
+    ///
+    /// Starting a quarter of the way through a cycle:
+    ///
+    /// ```
+    /// use tutti_units::{Phase, RunningPhase};
+    ///
+    /// let phase = RunningPhase::at(Phase::new(0.25).unwrap());
+    /// assert_eq!(phase.get(), 1 << 62);
+    /// ```
     #[inline]
     #[must_use]
     pub fn at(phase: Phase) -> RunningPhase {
@@ -192,6 +254,8 @@ impl RunningPhase {
     }
 
     /// Returns the phase as a count of `2^-64` cycles.
+    ///
+    /// See the [example of `at`](Self::at).
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {
@@ -199,6 +263,8 @@ impl RunningPhase {
     }
 
     /// Returns the phase advanced by `step`, wrapping at one cycle.
+    ///
+    /// See the [type's example](RunningPhase#examples).
     #[inline]
     #[must_use]
     pub const fn wrapping_add(self, step: PhaseStep) -> RunningPhase {
@@ -206,14 +272,27 @@ impl RunningPhase {
     }
 }
 
-/// The amount a [`RunningPhase`] advances each frame, as a count of `2^-64` cycles.
+/// How far a [`RunningPhase`] moves in one frame, as a count of `2^-64` cycles.
 ///
-/// A negative [`PhaseIncrement`] converts to the matching step, so a phase can run backwards.
-/// Create one with `PhaseStep::from(increment)` once, then reuse it with
-/// [`RunningPhase::wrapping_add`] every frame.
+/// Create one once with `PhaseStep::from(increment)` from a [`PhaseIncrement`], then reuse it every
+/// frame. A negative increment gives the matching step, so a phase can run backwards.
 ///
-/// `PhaseStep` is not serialized: it is derived from a [`PhaseIncrement`] and a sample rate,
-/// which a document holds instead.
+/// # Examples
+///
+/// ```
+/// use tutti_units::{PhaseIncrement, PhaseStep};
+///
+/// assert_eq!(PhaseStep::from(PhaseIncrement::new(0.5)).get(), 1 << 63);
+/// assert_eq!(
+///     PhaseStep::from(PhaseIncrement::new(-0.25)),
+///     PhaseStep::from(PhaseIncrement::new(0.75)),
+/// );
+/// ```
+///
+/// # Saving
+///
+/// `PhaseStep` is not serialized. It is derived from an increment and a sample rate, which a
+/// document holds instead.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PhaseStep(u64);
 
@@ -222,6 +301,8 @@ impl PhaseStep {
     pub const ZERO: PhaseStep = PhaseStep(0);
 
     /// Creates a step of `count` times `2^-64` cycles.
+    ///
+    /// See the [type's example](PhaseStep#examples).
     #[inline]
     #[must_use]
     pub const fn new(count: u64) -> PhaseStep {
@@ -229,6 +310,8 @@ impl PhaseStep {
     }
 
     /// Returns the step as a count of `2^-64` cycles, modulo one cycle.
+    ///
+    /// See the [type's example](PhaseStep#examples).
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {
@@ -263,17 +346,26 @@ impl From<PhaseIncrement> for PhaseStep {
     }
 }
 
-/// An angle in radians. A full circle is [`Radians::TAU`].
+/// An angle in radians, where a full circle is [`Radians::TAU`] (`2 * pi`).
 ///
-/// [`Phase`] measures angles in turns, and [`Azimuth`] in degrees; they are different types so
-/// that one cannot be used for another by mistake.
+/// Create one with [`Radians::new`]. [`Phase`] measures turns and [`Azimuth`] degrees; they are
+/// separate types so that one is not used for another.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Phase, Radians};
+///
+/// assert_eq!(Phase::new(0.5).unwrap().to_radians(), Radians::new(core::f64::consts::PI));
+/// assert_eq!(Radians::TAU.to_phase(), Some(Phase::START));
+/// ```
 ///
 /// # Arithmetic
 ///
-/// `Radians` can be added, subtracted, negated and scaled by an `f64`. It cannot be compared
-/// with `<` and has no `clamp`, because angles are on a circle: 6.2 radians is not greater than
-/// 0.1 radians when they are a tenth of a turn apart. Compare the results of
-/// [`wrapped_signed`](Radians::wrapped_signed) instead.
+/// `Radians` can be added, subtracted, negated and scaled by an `f64`.
+///
+/// It cannot be compared with `<` and has no `clamp`, because angles lie on a circle. Compare the
+/// results of [`wrapped_signed`](Radians::wrapped_signed) instead.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -290,6 +382,16 @@ impl Radians {
     pub const TAU: Radians = Radians(core::f64::consts::TAU);
 
     /// Returns the sine of this angle.
+    ///
+    /// # Examples
+    ///
+    /// A quarter turn is the top of the wave:
+    ///
+    /// ```
+    /// use tutti_units::Radians;
+    ///
+    /// assert_eq!(Radians::new(core::f64::consts::FRAC_PI_2).sin(), 1.0);
+    /// ```
     #[inline]
     #[must_use]
     pub fn sin(self) -> f64 {
@@ -297,6 +399,16 @@ impl Radians {
     }
 
     /// Returns the cosine of this angle.
+    ///
+    /// # Examples
+    ///
+    /// The cosine starts at the top:
+    ///
+    /// ```
+    /// use tutti_units::Radians;
+    ///
+    /// assert_eq!(Radians::new(0.0).cos(), 1.0);
+    /// ```
     #[inline]
     #[must_use]
     pub fn cos(self) -> f64 {
@@ -305,6 +417,17 @@ impl Radians {
 
     /// Returns this angle as a [`Phase`], wrapped into `[0.0, 1.0)`, or `None` if the angle is
     /// NaN or infinite.
+    ///
+    /// # Examples
+    ///
+    /// A turn and a half is half a cycle, and NaN has none:
+    ///
+    /// ```
+    /// use tutti_units::{Phase, Radians};
+    ///
+    /// assert_eq!(Radians::new(3.0 * core::f64::consts::PI).to_phase(), Phase::new(0.5));
+    /// assert_eq!(Radians::new(f64::NAN).to_phase(), None);
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_phase(self) -> Option<Phase> {

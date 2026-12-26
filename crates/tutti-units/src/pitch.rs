@@ -2,10 +2,14 @@
 
 use crate::{Hz, Unit};
 
-/// An interval between two pitches, in semitones: 12 semitones is one octave. A positive value
-/// is higher in pitch.
+/// A distance between two pitches in semitones, the steps of a piano keyboard: 12 make an octave.
+///
+/// A positive interval is higher. Create one with [`Semitones::new`], which may hold a fraction,
+/// or with `Semitones::finite` for a number from a user.
 ///
 /// # Examples
+///
+/// An octave up doubles the frequency:
 ///
 /// ```
 /// use tutti_units::{Cents, Semitones};
@@ -27,6 +31,16 @@ impl Semitones {
     pub const OCTAVE: Semitones = Semitones(12.0);
 
     /// Returns this interval in cents (100 cents per semitone).
+    ///
+    /// # Examples
+    ///
+    /// A semitone is 100 cents:
+    ///
+    /// ```
+    /// use tutti_units::{Cents, Semitones};
+    ///
+    /// assert_eq!(Semitones::new(1.0).to_cents(), Cents::new(100.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_cents(self) -> Cents {
@@ -50,14 +64,34 @@ impl Semitones {
     /// For example 12 semitones gives 2.0. The result is an `f64` and not a
     /// [`FrequencyRatio`], because a large interval overflows to infinity, which a
     /// `FrequencyRatio` cannot hold.
+    ///
+    /// # Examples
+    ///
+    /// An octave up doubles the frequency, and an octave down halves it:
+    ///
+    /// ```
+    /// use tutti_units::Semitones;
+    ///
+    /// assert_eq!(Semitones::new(12.0).to_pitch_ratio(), 2.0);
+    /// assert_eq!(Semitones::new(-12.0).to_pitch_ratio(), 0.5);
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_pitch_ratio(self) -> f64 {
         libm::exp2(self.0 / 12.0)
     }
 
-    /// Returns the interval in semitones that corresponds to a frequency ratio,
-    /// `12 * log2(ratio)`. It is the inverse of [`to_pitch_ratio`](Self::to_pitch_ratio).
+    /// Returns the interval in semitones between two frequencies of this ratio, `12 * log2(ratio)`.
+    ///
+    /// It is the inverse of [`to_pitch_ratio`](Self::to_pitch_ratio).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{FrequencyRatio, Semitones};
+    ///
+    /// assert_eq!(Semitones::from_pitch_ratio(FrequencyRatio::OCTAVE), Semitones::OCTAVE);
+    /// ```
     #[inline]
     #[must_use]
     pub fn from_pitch_ratio(ratio: FrequencyRatio) -> Semitones {
@@ -65,14 +99,25 @@ impl Semitones {
     }
 }
 
-/// An interval between two pitches, in cents: 100 cents is one semitone, and 1200 cents one
-/// octave.
+/// A distance between two pitches in cents, hundredths of a semitone: 1200 make an octave.
+///
+/// Cents are the usual unit for fine tuning. Create one with [`Cents::new`], or with
+/// `Cents::finite` for a number from a user.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Cents, Semitones};
+///
+/// assert_eq!(Cents::new(100.0), Cents::SEMITONE);
+/// assert_eq!(Cents::new(1200.0).to_semitones(), Semitones::new(12.0));
+/// assert_eq!(Cents::new(1200.0).to_pitch_ratio(), 2.0);
+/// ```
 ///
 /// # Arithmetic
 ///
-/// `Cents` can be scaled by an `f64`, so `cents / 100.0` is `Cents` and not semitones, which is
-/// 100 times too large to be a number of semitones. Use [`to_semitones`](Cents::to_semitones)
-/// to convert.
+/// `Cents` can be scaled by an `f64`, so `cents / 100.0` is still `Cents`, not a number of
+/// semitones. Use [`to_semitones`](Cents::to_semitones) to convert.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -110,6 +155,16 @@ impl Cents {
     /// Returns the ratio between the frequencies of the two pitches, `2^(cents / 1200)`.
     ///
     /// For example 1200 cents gives 2.0.
+    ///
+    /// # Examples
+    ///
+    /// 1200 cents is one octave:
+    ///
+    /// ```
+    /// use tutti_units::Cents;
+    ///
+    /// assert_eq!(Cents::new(1200.0).to_pitch_ratio(), 2.0);
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_pitch_ratio(self) -> f64 {
@@ -120,6 +175,17 @@ impl Cents {
     /// `1200 * log2(ratio)`. It is the inverse of [`to_pitch_ratio`](Self::to_pitch_ratio).
     ///
     /// This never fails, because a [`FrequencyRatio`] is always greater than zero.
+    ///
+    /// # Examples
+    ///
+    /// From two frequencies to the cents between them:
+    ///
+    /// ```
+    /// use tutti_units::{Cents, Hz};
+    ///
+    /// let ratio = Hz::new(880.0).ratio_to(Hz::new(440.0)).unwrap();
+    /// assert_eq!(Cents::from_pitch_ratio(ratio), Cents::new(1200.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn from_pitch_ratio(ratio: FrequencyRatio) -> Cents {
@@ -127,10 +193,10 @@ impl Cents {
     }
 }
 
-/// An interval between two pitches, or the width of a band, in octaves: one octave is a doubling
-/// of the frequency. A positive interval is higher in pitch.
+/// A distance between two pitches in octaves: each octave up doubles the frequency.
 ///
-/// `new` is total; [`finite`](Octaves::finite) is for a number that enters from outside.
+/// It also measures the width of a frequency band. A positive interval is higher. Create one with
+/// [`Octaves::new`], or with `Octaves::finite` for a number from a user.
 ///
 /// # Examples
 ///
@@ -150,6 +216,8 @@ pub struct Octaves(f64);
 
 impl Octaves {
     /// Returns this interval in semitones (12 per octave).
+    ///
+    /// See the [type's example](Octaves#examples).
     #[inline]
     #[must_use]
     pub fn to_semitones(self) -> Semitones {
@@ -157,6 +225,8 @@ impl Octaves {
     }
 
     /// Returns this interval in cents (1200 per octave).
+    ///
+    /// See the [type's example](Octaves#examples).
     #[inline]
     #[must_use]
     pub fn to_cents(self) -> Cents {
@@ -167,6 +237,8 @@ impl Octaves {
     ///
     /// The result is an `f64` and not a [`FrequencyRatio`], because a large interval overflows
     /// to infinity, which a `FrequencyRatio` cannot hold.
+    ///
+    /// See the [type's example](Octaves#examples).
     #[inline]
     #[must_use]
     pub fn to_pitch_ratio(self) -> f64 {
@@ -175,6 +247,16 @@ impl Octaves {
 
     /// Returns the interval in octaves that corresponds to a frequency ratio, `log2(ratio)`. It
     /// is the inverse of [`to_pitch_ratio`](Self::to_pitch_ratio).
+    ///
+    /// # Examples
+    ///
+    /// Twice the frequency is one octave:
+    ///
+    /// ```
+    /// use tutti_units::{FrequencyRatio, Octaves};
+    ///
+    /// assert_eq!(Octaves::from_pitch_ratio(FrequencyRatio::OCTAVE), Octaves::new(1.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn from_pitch_ratio(ratio: FrequencyRatio) -> Octaves {
@@ -182,20 +264,17 @@ impl Octaves {
     }
 }
 
-/// The ratio between two frequencies, such as the frequency of a harmonic or an FM operator
-/// relative to a base frequency: 2.0 is an octave above.
+/// How many times one frequency goes into another: 2.0 is an octave above.
 ///
-/// It is finite and greater than zero; [`new`](FrequencyRatio::new) returns `None` otherwise,
-/// and so does `TryFrom<f64>`. A ratio that is not a whole number gives an inharmonic partial.
-/// Multiplying an [`Hz`] by a `FrequencyRatio` gives an `Hz`. [`Unit::from_raw`]
-/// limits a number to the range instead.
+/// It places a harmonic or an FM operator relative to a base frequency. A ratio that is not a
+/// whole number gives a partial that is out of tune with the base (*inharmonic*).
 ///
-/// # Arithmetic
-///
-/// `FrequencyRatio` can be compared, but it has no `*` or `+` with another ratio, because the
-/// result could overflow or underflow the range: multiply through [`Hz`] instead, `f * a * b`.
+/// Create one with [`FrequencyRatio::new`], which returns `None` unless the value is finite and
+/// above zero, or take it from [`Hz::ratio_to`].
 ///
 /// # Examples
+///
+/// Multiplying a frequency by a ratio gives a frequency:
 ///
 /// ```
 /// use tutti_units::{FrequencyRatio, Hz};
@@ -204,6 +283,14 @@ impl Octaves {
 /// assert_eq!(Hz::new(440.0) * FrequencyRatio::OCTAVE, Hz::new(880.0));
 /// assert_eq!(FrequencyRatio::new(0.0), None);
 /// ```
+///
+/// # Arithmetic
+///
+/// `FrequencyRatio` can be compared. It has no `*` or `+` with another ratio, because the result
+/// could leave the range: multiply through [`Hz`] instead, `f * a * b`.
+///
+/// `TryFrom<f64>` refuses what `new` refuses, and [`Unit::from_raw`] moves a number into the range
+/// instead.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]

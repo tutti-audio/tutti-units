@@ -6,21 +6,11 @@ use crate::{Amplitude, Mix};
 
 /// How hard a note was struck or released, from 0.0 (softest) to 1.0 (hardest).
 ///
+/// Create one with [`Velocity::new`], which returns `None` outside `0.0..=1.0`, NaN and infinity
+/// included. The same type serves note-on and note-off.
+///
 /// A MIDI 1.0 velocity of 0 to 127 maps to this range, and a MIDI 2.0 velocity has 16 bits of
-/// resolution. The same type serves note-on and note-off velocity. `Velocity` is not a gain: it
-/// is not meant to be multiplied onto a signal, because how loud a note sounds at a given
-/// velocity is up to the instrument. It is not an [`Amplitude`], a [`Mix`] or a [`Bipolar`]
-/// either.
-///
-/// A `Velocity` is always within `0.0..=1.0`. [`new`](Velocity::new) returns `None` for a value
-/// outside it, NaN and the infinities included, and so does `TryFrom<f64>`;
-/// [`clamped`](Velocity::clamped) limits the value instead (NaN gives 0.0), and so does
-/// [`Unit::from_raw`].
-///
-/// # Arithmetic
-///
-/// `Velocity` can be compared. It has no `*` or `+`: use [`scaled`](Velocity::scaled) to make a
-/// whole take softer or harder; it limits the result to the range.
+/// resolution.
 ///
 /// # Examples
 ///
@@ -31,6 +21,19 @@ use crate::{Amplitude, Mix};
 /// assert_eq!(Velocity::new(1.5), None);
 /// assert!(Velocity::SILENT < Velocity::MAX);
 /// ```
+///
+/// # Not a volume
+///
+/// How loud a note sounds at a given velocity is up to the instrument, so a `Velocity` is not
+/// meant to be multiplied onto a signal. It is not an [`Amplitude`], a [`Mix`] or a [`Bipolar`].
+///
+/// [`clamped`](Velocity::clamped) moves a value into the range (NaN gives 0.0), and so does
+/// [`Unit::from_raw`]. `TryFrom<f64>` refuses what `new` refuses.
+///
+/// # Arithmetic
+///
+/// `Velocity` can be compared. It has no `*` or `+`: use [`scaled`](Velocity::scaled) to make a
+/// whole performance softer or harder.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -43,9 +46,11 @@ pub struct Velocity(f64);
 // NOT `Additive`: two velocities do not sum into a third.
 
 impl Velocity {
-    /// The softest velocity, 0.0. A note-on with this velocity is a note-off by MIDI convention.
+    /// The softest velocity, 0.0.
+    ///
+    /// In MIDI 1.0, a note-on with a velocity of 0 means note-off.
     pub const SILENT: Velocity = Velocity::MIN;
-    /// The middle velocity, 0.5, which MIDI 2.0 encodes as `0x8000`.
+    /// The middle velocity, 0.5, which MIDI 2.0 writes as `0x8000`.
     pub const CENTER: Velocity = Velocity(0.5);
 
     /// Returns this velocity multiplied by `factor`, limited to `0.0..=1.0`: a product past
@@ -67,17 +72,11 @@ impl Velocity {
     }
 }
 
-/// An amount between -1.0 and 1.0, such as the depth of a modulation or a pitch bend.
+/// An amount from -1.0 to 1.0, such as the depth of a modulation or a pitch bend.
 ///
-/// A negative amount inverts the effect: an LFO at depth -1.0 is the same shape upside down.
-/// [`new`](Bipolar::new) returns `None` for NaN, an infinity or a value outside the range, and
-/// so does `TryFrom<f64>`; [`clamped`](Bipolar::clamped) limits the value instead, and so does
-/// [`Unit::from_raw`].
-///
-/// # Arithmetic
-///
-/// `Bipolar` can be negated and compared. It has no `+` or `*`, because the result could leave
-/// the range: do the arithmetic on the `f64` and call `new` or `clamped`.
+/// A negative amount inverts the effect: a low-frequency oscillator at depth -1.0 has the same
+/// shape upside down. Create one with [`Bipolar::new`], which returns `None` outside the range,
+/// NaN and infinity included.
 ///
 /// # Examples
 ///
@@ -89,6 +88,16 @@ impl Velocity {
 /// assert_eq!(-Bipolar::MAX, Bipolar::MIN);
 /// assert_eq!(Bipolar::clamped(1.5), Bipolar::MAX);
 /// ```
+///
+/// # Other ways to create one
+///
+/// [`clamped`](Bipolar::clamped) moves a value into the range, and so does [`Unit::from_raw`].
+/// `TryFrom<f64>` refuses what `new` refuses.
+///
+/// # Arithmetic
+///
+/// `Bipolar` can be negated and compared. It has no `+` or `*`, because the result could leave the
+/// range: do the arithmetic on the `f64` and call `new` or `clamped`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -100,13 +109,10 @@ pub struct Bipolar(f64);
 // `clamped`, where saturating is meant).
 impl Bipolar {}
 
-/// A value between 0.0 and 1.0 inclusive, for example a parameter's position between its
-/// minimum and its maximum, or a MIDI controller value scaled to that range.
+/// A value from 0.0 to 1.0, such as where a knob stands between its two ends.
 ///
-/// [`new`](Normalized::new) returns `None` for a value outside the range or NaN, and so does
-/// deserializing; [`clamped`](Normalized::clamped) limits the value instead (NaN becomes 0.0).
-/// `Normalized` has no arithmetic and no `From<f64>`, so that a number cannot become one
-/// without being checked.
+/// It also serves for a MIDI controller value scaled to this range. Create one with
+/// [`Normalized::new`], which returns `None` outside the range or for NaN.
 ///
 /// # Examples
 ///
@@ -118,6 +124,12 @@ impl Bipolar {}
 /// assert_eq!(Normalized::clamped(40.0), Normalized::new(1.0).unwrap());
 /// assert_eq!(Normalized::clamped(f64::NAN), Normalized::new(0.0).unwrap());
 /// ```
+///
+/// # Checking
+///
+/// [`clamped`](Normalized::clamped) moves a value into the range instead (NaN becomes 0.0).
+/// Deserializing refuses what `new` refuses. There is no arithmetic and no `From<f64>`, so a
+/// number cannot become a `Normalized` without being checked.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -125,12 +137,16 @@ impl Bipolar {}
 pub struct Normalized(f64);
 
 impl Normalized {
-    /// Returns `done / total` as a `Normalized`, limited to `0.0..=1.0`.
+    /// Returns how much of `total` is `done`, as a value from 0.0 to 1.0.
     ///
-    /// If `total` is zero the result is 1.0, or 0.0 if `done` is also zero.
+    /// A `done` larger than `total` gives 1.0. If `total` is zero the result is 1.0, or 0.0 if `done`
+    /// is also zero.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use tutti_units::{Normalized, Samples};
+    ///
     /// assert_eq!(Normalized::from_ratio(Samples::new(1), Samples::new(4)), Normalized::new(0.25).unwrap());
     /// assert_eq!(Normalized::from_ratio(Samples::new(5), Samples::new(4)), Normalized::new(1.0).unwrap());
     /// ```

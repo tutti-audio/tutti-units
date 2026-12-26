@@ -2,23 +2,10 @@
 
 use crate::{SampleRate, Seconds, Unit};
 
-/// A position in music, counted in beats from the start of a piece: beat 0.0 is the start and
-/// beat 4.0 is where the fifth beat starts.
+/// A position in a piece of music, in beats from its start: beat 4.0 begins the fifth beat.
 ///
-/// A beat is a quarter note, whatever the time signature: in 7/8 a bar is 3.5 beats long. That
-/// is how `tutti-music` measures positions and how plugin formats count them (VST3's
-/// `TQuarterNotes`, VST2's `ppqPos`), and it keeps tempo and meter independent.
-///
-/// The distance between two beats is a [`BeatDuration`], and a tempo is a [`Bpm`]. It is stored
-/// as an `f64`, because an `f32` cannot resolve sub-beat detail past about beat 16384.
-///
-/// # Arithmetic
-///
-/// A `Beat` can be compared, moved by a [`BeatDuration`] (`beat + duration`, `beat - duration`),
-/// and subtracted from another `Beat` to give a `BeatDuration`. It has no `Beat + Beat`, because
-/// adding two positions has no meaning without an origin; no `*`, because scaling a position
-/// depends on where zero is (scale the duration and add it); and no `%`, because `beat % len`
-/// assumes the cycle starts at beat 0 (write `(beat - start) % len + start`).
+/// A beat here is a quarter note, whatever the time signature. Create one with [`Beat::new`]. The
+/// distance between two is a [`BeatDuration`] and the speed a [`Bpm`].
 ///
 /// # Examples
 ///
@@ -30,6 +17,23 @@ use crate::{SampleRate, Seconds, Unit};
 /// assert_eq!(later - Beat::new(1.0), BeatDuration::new(2.5));
 /// assert_eq!(later.floor(), Beat::new(3.0));
 /// ```
+///
+/// # Why a quarter note
+///
+/// In 7/8 a bar is 3.5 beats long. That is how `tutti-music` measures positions and how plugin
+/// formats count them (VST3's `TQuarterNotes`, VST2's `ppqPos`), and it keeps tempo and time
+/// signature independent.
+///
+/// The value is an `f64`, because an `f32` cannot resolve detail within a beat past about beat
+/// 16384.
+///
+/// # Arithmetic
+///
+/// A `Beat` can be compared, moved by a [`BeatDuration`] and subtracted from another `Beat`.
+///
+/// It has no `Beat + Beat`, because two positions do not add, and no `*`, because scaling a
+/// position depends on where zero is. It has no `%`: `beat % len` assumes the cycle starts at beat
+/// 0, so write `(beat - start) % len + start`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -38,6 +42,19 @@ pub struct Beat(f64);
 
 impl Beat {
     /// Returns this position rounded down to a whole beat.
+    ///
+    /// # Examples
+    ///
+    /// `floor` and [`fract`](Self::fract) split a position in two, also before the start:
+    ///
+    /// ```
+    /// use tutti_units::{Beat, BeatDuration};
+    ///
+    /// assert_eq!(Beat::new(2.75).floor(), Beat::new(2.0));
+    /// assert_eq!(Beat::new(2.75).fract(), BeatDuration::new(0.75));
+    /// assert_eq!(Beat::new(-0.25).floor(), Beat::new(-1.0));
+    /// assert_eq!(Beat::new(-0.25).fract(), BeatDuration::new(0.75));
+    /// ```
     #[inline]
     #[must_use]
     pub fn floor(self) -> Beat {
@@ -49,6 +66,8 @@ impl Beat {
     ///
     /// A position just below a whole beat (`-1e-20`) gives the largest value below 1.0 and not
     /// 1.0.
+    ///
+    /// See the [example of `floor`](Self::floor).
     #[inline]
     #[must_use]
     pub fn fract(self) -> BeatDuration {
@@ -59,18 +78,8 @@ impl Beat {
 
 /// A tempo in beats per minute, a beat being a quarter note ([`Beat`]).
 ///
-/// A `Bpm` is finite and greater than zero (strictly, at least `f64::MIN_POSITIVE`):
-/// [`new`](Bpm::new) returns `None` otherwise. It does not limit the tempo to a musical range;
-/// an application may want 20 to 999. It is stored as an `f64`, because beat arithmetic is done
-/// in `f64`.
-///
-/// # Arithmetic
-///
-/// `Bpm` can be compared. It has no `-`, because the difference of two tempos is not a tempo
-/// (use [`abs_diff`](Bpm::abs_diff) to measure how far a tempo moved), and
-/// no `*` or negation, because the result could be zero, negative or not finite. It has no
-/// `From<f64>`: scale the number with `get` and call `new`, which returns
-/// `None` if the result is not a tempo.
+/// Create one with [`Bpm::new`], which returns `None` unless the value is finite and above zero.
+/// The default is 120.
 ///
 /// # Examples
 ///
@@ -81,6 +90,19 @@ impl Beat {
 /// assert_eq!(Bpm::new(0.0), None);
 /// assert_eq!(Bpm::new(f64::NAN), None);
 /// ```
+///
+/// # Range
+///
+/// The smallest tempo is `f64::MIN_POSITIVE`. There is no limit to a musical range, so an
+/// application that wants 20 to 999 checks that itself.
+///
+/// # Arithmetic
+///
+/// `Bpm` can be compared. It has no `-`, because the difference of two tempos is not a tempo: use
+/// [`abs_diff`](Bpm::abs_diff).
+///
+/// It has no `*`, negation or `From<f64>`, because each could build a tempo that is zero, negative
+/// or infinite. Scale the number from `get` and call `new`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -164,8 +186,25 @@ impl Bpm {
 
 /// A length of music in beats, such as the distance between two [`Beat`]s. It can be negative.
 ///
-/// Durations can be compared, added, subtracted, negated, scaled by an `f64`, divided by another
-/// duration to give an `f64`, and `%` gives a remainder with the sign of the dividend; use
+/// Create one with [`BeatDuration::new`].
+///
+/// # Examples
+///
+/// Four beats at 120 BPM last two seconds:
+///
+/// ```
+/// use tutti_units::{BeatDuration, Bpm, Seconds};
+///
+/// let bar = BeatDuration::new(4.0);
+/// assert_eq!(bar.to_seconds(Bpm::new(120.0).unwrap()), Seconds::new(2.0));
+/// ```
+///
+/// # Arithmetic
+///
+/// Durations can be compared, added, subtracted, negated, scaled by an `f64` and divided by each
+/// other to give an `f64`.
+///
+/// `%` gives a remainder with the sign of the left side. Use
 /// [`rem_euclid`](BeatDuration::rem_euclid) to wrap a negative duration into a span.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
@@ -175,10 +214,14 @@ impl Bpm {
 )]
 pub struct BeatDuration(f64);
 impl BeatDuration {
-    /// Returns how long this many beats last at `tempo`, in seconds.
+    /// Returns how long this many beats last at `tempo`.
     ///
-    /// Use it for a readout such as the length of a clip. To convert beats to frames, use
-    /// [`FramesPerBeat`], which rounds consistently.
+    /// A tempo so slow that one beat has no finite length in seconds gives zero.
+    ///
+    /// Use this for a display, such as the length of a clip. To convert beats to frames, use
+    /// [`FramesPerBeat`], which rounds the same way everywhere.
+    ///
+    /// See the [type's example](BeatDuration#examples).
     #[inline]
     #[must_use]
     pub fn to_seconds(self, tempo: Bpm) -> Seconds {
@@ -190,18 +233,37 @@ impl BeatDuration {
     }
 
     /// Returns the absolute value.
+    ///
+    /// # Examples
+    ///
+    /// The length without its direction:
+    ///
+    /// ```
+    /// use tutti_units::BeatDuration;
+    ///
+    /// assert_eq!(BeatDuration::new(-1.5).abs(), BeatDuration::new(1.5));
+    /// ```
     #[inline]
     #[must_use]
     pub fn abs(self) -> BeatDuration {
         BeatDuration(self.0.abs())
     }
 
-    /// Returns the remainder of dividing `self` by `rhs`, in `[0, |rhs|)`, so that -1 beat
-    /// modulo 4 beats is 3 beats.
+    /// Returns the remainder of dividing by `rhs`, in `[0, |rhs|)`.
     ///
-    /// A zero `rhs` or NaN gives NaN. For an infinite `rhs` the result is not specified. A
-    /// negative `self` just below a whole span gives the largest value below the span, not the
-    /// span itself.
+    /// A zero `rhs` or a NaN gives NaN, and the result for an infinite `rhs` is not specified. A
+    /// `self` just below a whole span gives the largest value below the span, not the span itself.
+    ///
+    /// # Examples
+    ///
+    /// One beat before the start of a four-beat bar is its fourth beat:
+    ///
+    /// ```
+    /// use tutti_units::BeatDuration;
+    ///
+    /// let bar = BeatDuration::new(4.0);
+    /// assert_eq!(BeatDuration::new(-1.0).rem_euclid(bar), BeatDuration::new(3.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn rem_euclid(self, rhs: BeatDuration) -> BeatDuration {
@@ -211,19 +273,10 @@ impl BeatDuration {
     }
 }
 
-/// The number of audio frames in one beat, at a given tempo and sample rate
-/// (`rate * 60 / bpm`).
+/// The number of audio frames in one beat, at a given tempo and sample rate.
 ///
-/// It is finite and greater than zero; a tempo too slow for a finite number of frames has none.
-/// Create one with [`Bpm::to_frames_per_beat`], then convert between [`BeatDuration`] and frames
-/// with [`to_frames`](FramesPerBeat::to_frames) and [`to_beats`](FramesPerBeat::to_beats), so that
-/// every reader groups the arithmetic the same way and puts a beat on the same frame.
-///
-/// # Arithmetic
-///
-/// `FramesPerBeat` can be compared. It has no `+` or `*`, and `BeatDuration * FramesPerBeat` is
-/// not implemented: a scaled or summed rate is a different tempo, made with
-/// [`Bpm::to_frames_per_beat`].
+/// It is `rate * 60 / bpm`. Get one from [`Bpm::to_frames_per_beat`], or
+/// [`FramesPerBeat::new`], which returns `None` unless the value is finite and above zero.
 ///
 /// # Examples
 ///
@@ -236,6 +289,17 @@ impl BeatDuration {
 /// assert_eq!(fpb.to_beats(6_000.0), BeatDuration::new(0.25));
 /// assert_eq!(FramesPerBeat::new(f64::INFINITY), None);
 /// ```
+///
+/// # Why use it
+///
+/// Convert between [`BeatDuration`] and frames with [`to_frames`](FramesPerBeat::to_frames) and
+/// [`to_beats`](FramesPerBeat::to_beats). Then every part of a program groups the arithmetic the
+/// same way and puts a beat on the same frame.
+///
+/// # Arithmetic
+///
+/// `FramesPerBeat` can be compared. It has no `+` or `*`, and `BeatDuration * FramesPerBeat` does
+/// not compile. A scaled rate is a different tempo, made with [`Bpm::to_frames_per_beat`].
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -244,6 +308,8 @@ pub struct FramesPerBeat(f64);
 
 impl FramesPerBeat {
     /// Returns the number of frames in `span`, which may be fractional or negative.
+    ///
+    /// See the [type's example](FramesPerBeat#examples).
     #[inline]
     #[must_use]
     pub fn to_frames(self, span: BeatDuration) -> f64 {
@@ -252,6 +318,8 @@ impl FramesPerBeat {
 
     /// Returns the length in beats of `frames` frames. It is the inverse of
     /// [`to_frames`](Self::to_frames).
+    ///
+    /// See the [type's example](FramesPerBeat#examples).
     #[inline]
     #[must_use]
     pub fn to_beats(self, frames: f64) -> BeatDuration {
@@ -259,18 +327,13 @@ impl FramesPerBeat {
     }
 }
 
-/// How fast a recording plays compared with its original speed: 1.0 is normal speed and 2.0 is
-/// twice as fast.
+/// How fast a recording plays compared with its original speed: 2.0 is twice as fast.
 ///
-/// Changing the rate also changes the pitch, as with a turntable (2.0 plays an octave higher); it
-/// does not time-stretch. The range is 0.25 to 4.0: [`new`](PlaybackRate::new) returns `None`
-/// outside it and for NaN, and so does `TryFrom<f64>`; [`clamped`](PlaybackRate::clamped) limits
-/// the value instead.
+/// The pitch changes with it, as on a turntable: 2.0 plays an octave higher. To change the length
+/// without the pitch, see [`StretchFactor`].
 ///
-/// # Arithmetic
-///
-/// `PlaybackRate` can be compared. It has no `+` or `*`: rates compose by multiplication, and
-/// scaling by a bare number is how different kinds of rate get multiplied together unnoticed.
+/// Create one with [`PlaybackRate::new`], which returns `None` outside 0.25 to 4.0 and for NaN.
+/// [`clamped`](PlaybackRate::clamped) moves a value into the range. The default is 1.0.
 ///
 /// # Examples
 ///
@@ -281,6 +344,11 @@ impl FramesPerBeat {
 /// assert_eq!(PlaybackRate::new(8.0), None);
 /// assert_eq!(PlaybackRate::clamped(8.0), PlaybackRate::MAX);
 /// ```
+///
+/// # Arithmetic
+///
+/// `PlaybackRate` can be compared. It has no `+` or `*`, so that different kinds of rate are not
+/// multiplied together unnoticed.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -292,16 +360,13 @@ impl PlaybackRate {
     pub const UNITY: Self = Self::NEUTRAL;
 }
 
-/// How much longer time-scale modification makes a clip: output duration over input duration,
-/// from 0.25 to 4.0. 1.0 leaves the length, 2.0 plays the clip at half speed and 0.5 at double
-/// speed, in both cases leaving the pitch where it was.
+/// How much longer a clip becomes when stretched without changing its pitch, from 0.25 to 4.0.
 ///
-/// Julius O. Smith, *Spectral Audio Signal Processing*, "Time Scale Modification": the ratio
-/// `Rs / Ra` of the synthesis hop to the analysis hop. It is a fact of a clip, apart from
-/// [`PlaybackRate`], which moves the pitch with the speed, and from a pitch shift, which moves the
-/// pitch alone; the three compose by multiplication. The range is 0.25 to 4.0:
-/// [`new`](StretchFactor::new) returns `None` outside it and for NaN, and so does
-/// `TryFrom<f64>`; [`clamped`](StretchFactor::clamped) limits the value instead.
+/// It is the output length over the input length: 1.0 leaves the length, 2.0 plays at half speed
+/// and 0.5 at double speed. This is called *time-scale modification*.
+///
+/// Create one with [`StretchFactor::new`], which returns `None` outside the range and for NaN.
+/// [`clamped`](StretchFactor::clamped) moves a value into the range. The default is 1.0.
 ///
 /// # Examples
 ///
@@ -312,6 +377,14 @@ impl PlaybackRate {
 /// assert_eq!(StretchFactor::new(8.0), None);
 /// assert_eq!(StretchFactor::clamped(8.0), StretchFactor::MAX);
 /// ```
+///
+/// # Background
+///
+/// In Julius O. Smith, *Spectral Audio Signal Processing*, "Time Scale Modification", it is the
+/// ratio `Rs / Ra` of the synthesis hop to the analysis hop.
+///
+/// It is separate from [`PlaybackRate`], which moves the pitch with the speed, and from a pitch
+/// shift, which moves the pitch alone. The three compose by multiplication.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -404,10 +477,10 @@ impl StretchFactor {
 #[cfg(doctest)]
 struct OmittedTempoOperators;
 
-/// A section of a piece that repeats, from `start` (included) to `end` (not included) in beats.
+/// A section of a piece that repeats, from `start` up to but not including `end`, in beats.
 ///
-/// A `LoopRange` is always finite and has a length greater than zero. Create one with
-/// [`LoopRange::new`], or with `TryFrom<Range<Beat>>`, which says why a range was refused.
+/// It is always finite and longer than zero. Create one with [`LoopRange::new`], or with
+/// `TryFrom<Range<Beat>>`, which says why a range was refused.
 ///
 /// # Examples
 ///
@@ -417,7 +490,6 @@ struct OmittedTempoOperators;
 /// let region = LoopRange::new(Beat::new(4.0), Beat::new(8.0)).unwrap();
 /// assert!(region.contains(Beat::new(7.5)));
 /// assert!(!region.contains(Beat::new(8.0)));
-/// // An empty or reversed region is no region.
 /// assert!(LoopRange::new(Beat::new(8.0), Beat::new(8.0)).is_none());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -507,23 +579,41 @@ mod loop_range_serde {
 impl LoopRange {
     /// Creates a loop from `start` to `end`, or returns `None` if it is not finite, empty or
     /// reversed. `TryFrom<Range<Beat>>` is the same check, and says why.
+    ///
+    /// See the [type's example](LoopRange#examples).
     pub fn new(start: Beat, end: Beat) -> Option<Self> {
         Self::try_from(start..end).ok()
     }
 
     /// Returns the first beat of the region, inclusive.
+    ///
+    /// # Examples
+    ///
+    /// The bounds and the length of a two-bar loop in 4/4:
+    ///
+    /// ```
+    /// use tutti_units::{Beat, BeatDuration, LoopRange};
+    ///
+    /// let region = LoopRange::new(Beat::new(8.0), Beat::new(16.0)).unwrap();
+    /// assert_eq!((region.start(), region.end()), (Beat::new(8.0), Beat::new(16.0)));
+    /// assert_eq!(region.length(), BeatDuration::new(8.0));
+    /// ```
     #[inline]
     pub fn start(self) -> Beat {
         self.start
     }
 
     /// Returns the end of the region, exclusive.
+    ///
+    /// See the [example of `start`](Self::start).
     #[inline]
     pub fn end(self) -> Beat {
         self.end
     }
 
     /// Returns the length in beats; always positive, by construction.
+    ///
+    /// See the [example of `start`](Self::start).
     #[inline]
     #[must_use]
     pub fn length(self) -> BeatDuration {
@@ -531,6 +621,8 @@ impl LoopRange {
     }
 
     /// Returns `true` if `start <= beat < end`.
+    ///
+    /// See the [type's example](LoopRange#examples), which shows that the end is outside.
     #[inline]
     #[must_use]
     pub fn contains(self, beat: Beat) -> bool {

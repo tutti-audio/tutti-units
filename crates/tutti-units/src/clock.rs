@@ -6,22 +6,31 @@ use core::ops::{Add, AddAssign};
 use crate::Seconds;
 use crate::Unit;
 
-/// A position in an audio stream, counted in frames from its start.
+/// A position in a stream of audio, counted in frames from its start.
 ///
-/// A `Frame` is a position and [`Samples`] is a count of frames, so they do not have the same
-/// operators. It is a `u64`, which does not wrap in practice: a `usize` count would wrap after
-/// about a day at 48 kHz on a 32-bit target.
-///
-/// # Arithmetic
-///
-/// Adding a [`Samples`] to a `Frame` gives the later `Frame`, stopping at `u64::MAX` instead of
-/// wrapping. Two `Frame`s cannot be added, `-` is not implemented, and neither is `+` or `*`
-/// with a bare number; use [`checked_samples_since`](Frame::checked_samples_since) to find how
-/// many frames lie between two `Frame`s.
+/// A *frame* is one sample for each channel. Create one with [`Frame::new`]. A `Frame` is a
+/// position, and [`Samples`] is a number of frames.
 ///
 /// # Examples
 ///
-/// Two positions do not add, and do not subtract with `-`:
+/// Adding a count moves a position, and two positions give a count:
+///
+/// ```
+/// use tutti_units::{Frame, Samples};
+///
+/// let start = Frame::new(48_000);
+/// let later = start + Samples::new(512);
+/// assert_eq!(later.checked_samples_since(start), Some(Samples::new(512)));
+/// assert_eq!(start.checked_samples_since(later), None); // it is in the past
+/// ```
+///
+/// # Arithmetic
+///
+/// Adding a [`Samples`] stops at `u64::MAX` instead of wrapping. The count is a `u64`, because a
+/// 32-bit `usize` would wrap after about a day at 48 kHz.
+///
+/// Two positions do not add and do not subtract with `-`. Use
+/// [`checked_samples_since`](Frame::checked_samples_since):
 ///
 /// ```compile_fail
 /// use tutti_units::Frame;
@@ -33,7 +42,7 @@ use crate::Unit;
 /// let _ = Frame::new(20) - Frame::new(10);
 /// ```
 ///
-/// A bare integer is not a frame count either, and a position does not scale:
+/// A bare integer is not a frame count, and a position does not scale:
 ///
 /// ```compile_fail
 /// use tutti_units::Frame;
@@ -44,16 +53,6 @@ use crate::Unit;
 /// use tutti_units::Frame;
 /// let _ = Frame::new(10) * 2;
 /// ```
-///
-/// What does compile says what it means:
-///
-/// ```
-/// use tutti_units::{Frame, Samples};
-/// let start = Frame::new(48_000);
-/// let later = start + Samples::new(512);
-/// assert_eq!(later.checked_samples_since(start), Some(Samples::new(512)));
-/// assert_eq!(start.checked_samples_since(later), None); // not a count: it is in the past
-/// ```
 #[repr(transparent)]
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit, bytemuck::Zeroable,
@@ -63,10 +62,12 @@ use crate::Unit;
 pub struct Frame(u64);
 
 impl Frame {
-    /// The first frame the clock renders.
+    /// The first frame of a stream, number 0.
     pub const ZERO: Frame = Frame::new(0);
 
     /// Creates a `Frame` from a frame number.
+    ///
+    /// See the [type's example](Frame#examples).
     #[inline]
     #[must_use]
     pub const fn new(v: u64) -> Self {
@@ -143,8 +144,11 @@ impl Frame {
         crate::Seconds::new(self.0 as f64 / rate.get())
     }
 
-    /// Returns the frame `offset` frames from this one, or `None` if it falls before frame 0 or
-    /// past `u64::MAX`.
+    /// Returns the frame `offset` frames from this one.
+    ///
+    /// Returns `None` if it falls before frame 0 or past `u64::MAX`.
+    ///
+    /// See the [example of `FrameOffset`](FrameOffset#examples).
     #[inline]
     #[must_use]
     pub const fn checked_add_offset(self, offset: FrameOffset) -> Option<Frame> {
@@ -154,8 +158,11 @@ impl Frame {
         }
     }
 
-    /// Returns `self - earlier` as a signed distance (negative if `earlier` is later), or `None`
-    /// if it does not fit a [`FrameOffset`].
+    /// Returns `self - earlier` as a signed distance, negative if `earlier` is later.
+    ///
+    /// Returns `None` if it does not fit a [`FrameOffset`].
+    ///
+    /// See the [example of `FrameOffset`](FrameOffset#examples).
     #[inline]
     #[must_use]
     pub const fn checked_offset_since(self, earlier: Frame) -> Option<FrameOffset> {
@@ -168,12 +175,15 @@ impl Frame {
         }
     }
 
-    /// Returns how many frames `earlier` is before `self`, or `None` if `earlier` is later or
-    /// the distance does not fit a [`Samples`] on this target.
+    /// Returns how many frames `earlier` is before `self`.
     ///
-    /// This is the replacement for `Frame - Frame`, which is not implemented: an unsigned
-    /// subtraction either wraps or stops at zero, and both hide the mistake of an order that
-    /// is the wrong way round.
+    /// Returns `None` if `earlier` is later, or if the distance does not fit a [`Samples`] on this
+    /// target.
+    ///
+    /// There is no `Frame - Frame`, because an unsigned subtraction either wraps or stops at zero, and
+    /// both hide an order that is the wrong way round.
+    ///
+    /// See the [type's example](Frame#examples).
     #[inline]
     pub fn checked_samples_since(self, earlier: Frame) -> Option<Samples> {
         let d = self.0.checked_sub(earlier.0)?;
@@ -203,18 +213,10 @@ impl AddAssign<Samples> for Frame {
     }
 }
 
-/// A signed distance in frames: how far a [`Frame`] lies before (negative) or after (positive)
-/// another, or an offset of an event from the start of its block.
+/// A signed distance in frames between two positions, negative when it goes back in time.
 ///
-/// It is an `i64`, so it holds every [`Frame`] up to `i64::MAX` and the distance between two of
-/// them. [`Frame`] is a position and cannot be negative, and [`Samples`] is a count and cannot
-/// be either: a distance that may go back in time is this type.
-///
-/// # Arithmetic
-///
-/// Adding a [`Samples`] or another `FrameOffset` stops at `i64::MAX` instead of wrapping. There
-/// is no `-`: use [`checked_sub`](FrameOffset::checked_sub). Convert with `TryFrom`, which is
-/// exact: a [`Frame`] past `i64::MAX` and a negative offset do not convert.
+/// It also places an event relative to the start of its block. Create one with
+/// [`FrameOffset::new`]. A [`Frame`] and a [`Samples`] cannot be negative; this can.
 ///
 /// # Examples
 ///
@@ -228,6 +230,14 @@ impl AddAssign<Samples> for Frame {
 /// assert_eq!(Frame::try_from(FrameOffset::new(7)), Ok(Frame::new(7)));
 /// assert!(Frame::try_from(back).is_err());
 /// ```
+///
+/// # Arithmetic
+///
+/// Adding a [`Samples`] or another `FrameOffset` stops at the ends of `i64` instead of wrapping.
+/// There is no `-`: use [`checked_sub`](FrameOffset::checked_sub).
+///
+/// `TryFrom` converts to and from a [`Frame`] exactly. A frame past `i64::MAX` and a negative
+/// offset do not convert.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, bytemuck::Zeroable)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -239,6 +249,8 @@ impl FrameOffset {
     pub const ZERO: FrameOffset = FrameOffset(0);
 
     /// Creates an offset of `frames` frames, negative for a distance back in time.
+    ///
+    /// See the [type's example](FrameOffset#examples).
     #[inline]
     #[must_use]
     pub const fn new(frames: i64) -> Self {
@@ -253,6 +265,17 @@ impl FrameOffset {
     }
 
     /// Returns `self - rhs`, or `None` if the result does not fit an `i64`.
+    ///
+    /// # Examples
+    ///
+    /// The distance between two offsets, and one that does not fit:
+    ///
+    /// ```
+    /// use tutti_units::FrameOffset;
+    ///
+    /// assert_eq!(FrameOffset::new(10).checked_sub(FrameOffset::new(25)), Some(FrameOffset::new(-15)));
+    /// assert_eq!(FrameOffset::new(i64::MIN).checked_sub(FrameOffset::new(1)), None);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn checked_sub(self, rhs: FrameOffset) -> Option<FrameOffset> {
@@ -296,12 +319,12 @@ impl Add<Samples> for FrameOffset {
     }
 }
 
-/// A [`Frame`] past `i64::MAX` has no [`FrameOffset`].
+/// The error for a [`Frame`] past `i64::MAX`, which has no [`FrameOffset`]. It holds the frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("frame {0:?} is past the largest frame offset, i64::MAX")]
 pub struct FrameTooLate(pub Frame);
 
-/// A negative [`FrameOffset`] has no [`Frame`].
+/// The error for a negative [`FrameOffset`], which has no [`Frame`]. It holds the offset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("a frame offset of {} is before frame 0", .0.get())]
 pub struct NegativeOffset(pub FrameOffset);
@@ -328,43 +351,52 @@ impl TryFrom<FrameOffset> for Frame {
     }
 }
 
-/// A number of audio frames, such as a latency, a delay length or a block size.
+/// A number of audio frames, such as a block size, a delay length or a latency.
 ///
-/// One frame holds one value for every channel, so `Samples` is not a count of interleaved
-/// values. It is a count, not a position: for a position in a stream see [`Frame`], and for a
-/// position in a buffer that may be fractional see [`ReadPosition`](crate::ReadPosition).
-/// `Samples` does not implement [`Unit`]: it is an integer, so it is not
-/// automated like a float quantity.
+/// One frame holds one sample for every channel, so this is not a count of interleaved values.
+/// Create one with [`Samples::new`] or `Samples::from` a `u32`.
+///
+/// For a position in a stream use [`Frame`], and for a place in a buffer that may fall between
+/// samples use [`ReadPosition`](crate::ReadPosition). `Samples` is an integer and does not
+/// implement [`Unit`].
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{SampleRate, Samples, Seconds};
+///
+/// let block = Samples::new(480) + Samples::new(32);
+/// assert_eq!(block, Samples::new(512));
+/// assert_eq!(Samples::new(24_000).to_seconds(SampleRate::HZ_48000), Seconds::new(0.5));
+/// ```
 ///
 /// # Arithmetic
 ///
-/// `+` stops at `usize::MAX` instead of wrapping, and `*` and `/` take a `usize`. Three
-/// operations are not implemented, each shown by a `compile_fail` example below.
+/// `+` stops at `usize::MAX` instead of wrapping, and `*` and `/` take a `usize`. Dividing by zero
+/// panics.
 ///
-/// `Samples - Samples`: an unsigned count has no safe `-`, because wrapping gives a huge count
-/// and stopping at zero hides the mistake of an order that is the wrong way round. Use
-/// [`saturating_sub`](Samples::saturating_sub) or [`checked_sub`](Samples::checked_sub) instead.
+/// There is no `-`, because wrapping gives a huge count and stopping at zero hides an order that is
+/// the wrong way round. Use [`saturating_sub`](Samples::saturating_sub) or
+/// [`checked_sub`](Samples::checked_sub):
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Samples;
 /// let _ = Samples::new(512) - Samples::new(32);
 /// ```
 ///
-/// `Samples * Samples`: frames squared is not a quantity.
+/// Frames times frames is not a quantity:
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::Samples;
 /// let _ = Samples::new(512) * Samples::new(2);
 /// ```
 ///
-/// `Samples + usize`: a bare number could be a count, an index or a channel number; write
-/// `Samples::new(n)`.
+/// A bare number could be a count, an index or a channel number, so write `Samples::new(n)`:
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::Samples;
 /// let _ = Samples::new(512) + 32usize;
 /// ```
-///
 #[repr(transparent)]
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Unit, bytemuck::Zeroable,

@@ -5,25 +5,15 @@ use core::ops::{Add, AddAssign};
 #[cfg(feature = "metrics")]
 use tutti_rt_metrics::Count;
 
-/// The events a queue or port did not deliver, split by cause.
+/// Counts of events that were not delivered, split by cause.
 ///
-/// The four fields count events, not audio frames, and add up over time. Anything that holds
-/// events (a queue, a MIDI port, an input, a clock) can report its losses as one `Losses`, so
-/// a caller can add them up with `+` or `Sum`.
+/// Anything that carries events, such as a queue or a MIDI port, can report what it lost as one
+/// `Losses`. The four counts are of events, not audio frames, and only grow. Add two with `+`, or
+/// an iterator of them with `Sum`.
 ///
-/// - [`lost`](Self::lost): events that never arrived, refused because a queue was full or
-///   unreadable on arrival (a SysEx message that fails its checksum).
-/// - [`evicted`](Self::evicted): events that were stored and then discarded to make room for
-///   newer ones.
-/// - [`refused`](Self::refused): events that the destination could not accept, for example
-///   because it has no room or there is no destination, or because a MIDI 2.0 message cannot be
-///   sent to a MIDI 1.0 port.
-/// - [`late`](Self::late): events delivered at the first frame of a block because their frame
-///   was already past. They arrived, but at the wrong time.
-///
-/// Because `Losses` is `#[non_exhaustive]`, build one with [`Losses::lost`],
-/// [`evicted`](Losses::evicted), [`refused`](Losses::refused) or [`late`](Losses::late) and add
-/// the results.
+/// Create one with [`Losses::lost`], [`evicted`](Losses::evicted), [`refused`](Losses::refused) or
+/// [`late`](Losses::late), and add the results. The struct is `#[non_exhaustive]`, so it cannot be
+/// written out field by field.
 ///
 /// # Examples
 ///
@@ -36,8 +26,20 @@ use tutti_rt_metrics::Count;
 /// assert_eq!([a, b].into_iter().sum::<Losses>().total(), 10);
 /// ```
 ///
-/// With the `serde` feature a `Losses` is its four counts, so a report or a log line can hold
-/// one. Nothing about a count is range-checked: every `u64` is a valid count.
+/// # The four causes
+///
+/// - [`lost`](Self::lost): never arrived, because a queue was full, or unreadable on arrival (a
+///   MIDI system exclusive message that fails its checksum).
+/// - [`evicted`](Self::evicted): stored, then discarded to make room for newer events.
+/// - [`refused`](Self::refused): the destination could not accept it. It has no room, there is no
+///   destination, or a MIDI 2.0 message cannot go to a MIDI 1.0 port.
+/// - [`late`](Self::late): delivered at the first frame of a block, because its frame had passed.
+///   It arrived, but at the wrong time.
+///
+/// # Saving
+///
+/// With the `serde` feature a `Losses` is its four counts, so a report can hold one. Every `u64` is
+/// a valid count.
 #[non_exhaustive]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -63,6 +65,19 @@ impl Losses {
     };
 
     /// Returns a `Losses` of `n` [lost](Self::lost) events and nothing else.
+    ///
+    /// # Examples
+    ///
+    /// Each constructor fills one count. Lost, evicted and refused events count as dropped, and late ones do not:
+    ///
+    /// ```
+    /// use tutti_units::Losses;
+    ///
+    /// let losses = Losses::lost(1) + Losses::evicted(2) + Losses::refused(3) + Losses::late(4);
+    /// assert_eq!((losses.lost, losses.evicted, losses.refused, losses.late), (1, 2, 3, 4));
+    /// assert_eq!(losses.dropped(), 6); // late events arrived
+    /// assert_eq!(losses.total(), 10);
+    /// ```
     #[must_use]
     pub const fn lost(n: u64) -> Self {
         Self {
@@ -72,6 +87,8 @@ impl Losses {
     }
 
     /// Returns a `Losses` of `n` [evicted](Self::evicted) events and nothing else.
+    ///
+    /// See the [example of `lost`](Self::lost()), which shows all four.
     #[must_use]
     pub const fn evicted(n: u64) -> Self {
         Self {
@@ -81,6 +98,8 @@ impl Losses {
     }
 
     /// Returns a `Losses` of `n` [refused](Self::refused) events and nothing else.
+    ///
+    /// See the [example of `lost`](Self::lost()), which shows all four.
     #[must_use]
     pub const fn refused(n: u64) -> Self {
         Self {
@@ -90,6 +109,8 @@ impl Losses {
     }
 
     /// Returns a `Losses` of `n` [late](Self::late) events and nothing else.
+    ///
+    /// See the [example of `lost`](Self::lost()), which shows all four.
     #[must_use]
     pub const fn late(n: u64) -> Self {
         Self {
@@ -100,6 +121,8 @@ impl Losses {
 
     /// Returns the number of events that never arrived: `lost + evicted + refused`. Late events
     /// are not included.
+    ///
+    /// See the [example of `lost`](Self::lost()), which shows all four.
     #[must_use]
     pub const fn dropped(self) -> u64 {
         self.lost
@@ -108,6 +131,8 @@ impl Losses {
     }
 
     /// Returns the sum of all four counts, late events included.
+    ///
+    /// See the [example of `lost`](Self::lost()), which shows all four.
     #[must_use]
     pub const fn total(self) -> u64 {
         self.dropped().saturating_add(self.late)

@@ -2,17 +2,14 @@
 
 use crate::{FrequencyRatio, Radians, Samples, Seconds, Unit};
 
-/// A frequency in hertz (cycles per second), for example a filter cutoff or an oscillator pitch.
+/// A frequency in hertz (cycles per second), such as a filter cutoff or an oscillator's pitch.
 ///
-/// # Arithmetic
-///
-/// `Hz` can be compared, added, subtracted, negated, scaled by an `f64` and divided by another
-/// `Hz` to give an `f64`. It has no `Default`, because no frequency is a natural starting
-/// value (use [`Hz::ZERO`]), and no reciprocal operators such as `1.0 / hz`: use
-/// [`period`](Hz::period) and [`Seconds::frequency`](crate::Seconds::frequency) to convert
-/// between a frequency and a period.
+/// Create one with [`Hz::new`], which keeps any number, or with `Hz::finite`, which refuses NaN
+/// and infinity, for a number from a user or a file.
 ///
 /// # Examples
+///
+/// Frequencies scale by a number, and two of them divide to a plain ratio:
 ///
 /// ```
 /// use tutti_units::Hz;
@@ -20,6 +17,26 @@ use crate::{FrequencyRatio, Radians, Samples, Seconds, Unit};
 /// assert_eq!(Hz::new(440.0) * 2.0, Hz::new(880.0));
 /// assert_eq!(Hz::new(880.0) / Hz::new(440.0), 2.0);
 /// ```
+///
+/// `new` keeps a NaN, and `finite` refuses it:
+///
+/// ```
+/// use tutti_units::Hz;
+///
+/// assert!(Hz::new(f64::NAN).get().is_nan());
+/// assert_eq!(Hz::finite(f64::NAN), None);
+/// assert_eq!(Hz::finite(440.0), Some(Hz::new(440.0)));
+/// ```
+///
+/// # Arithmetic
+///
+/// `Hz` can be compared, added, subtracted, negated, scaled by an `f64` and divided by another
+/// `Hz`.
+///
+/// It has no `Default`, because no frequency is a natural starting value: use [`Hz::ZERO`].
+///
+/// It has no `1.0 / hz`. To go between a frequency and a period, use [`period`](Hz::period) and
+/// [`Seconds::frequency`](crate::Seconds::frequency).
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -30,8 +47,21 @@ impl Hz {
     /// A frequency of zero hertz.
     pub const ZERO: Hz = Hz(0.0);
 
-    /// Returns the duration of one cycle, `1 / f`, or `None` if the frequency is zero,
-    /// negative or not finite. [`Seconds::frequency`] is the inverse.
+    /// Returns the duration of one cycle, `1 / f`.
+    ///
+    /// Returns `None` if the frequency is zero, negative or not finite.
+    /// [`Seconds::frequency`] is the inverse.
+    ///
+    /// # Examples
+    ///
+    /// A 500 Hz wave repeats every 2 milliseconds:
+    ///
+    /// ```
+    /// use tutti_units::{Hz, Seconds};
+    ///
+    /// assert_eq!(Hz::new(500.0).period(), Some(Seconds::new(0.002)));
+    /// assert_eq!(Hz::ZERO.period(), None);
+    /// ```
     #[inline]
     #[must_use]
     pub fn period(self) -> Option<Seconds> {
@@ -42,11 +72,17 @@ impl Hz {
         }
     }
 
-    /// Returns the interval from `other` up to this frequency, `self / other`, or `None` where
-    /// that is not a [`FrequencyRatio`]: a zero, negative or non-finite frequency, or a
-    /// quotient past `f64::MAX`.
+    /// Returns how many times `other` goes into this frequency, `self / other`.
     ///
-    /// Convert it to an interval in pitch with [`Cents::from_pitch_ratio`](crate::Cents::from_pitch_ratio).
+    /// The result is the interval between the two pitches. Convert it to cents with
+    /// [`Cents::from_pitch_ratio`](crate::Cents::from_pitch_ratio).
+    ///
+    /// Returns `None` where the quotient is not a [`FrequencyRatio`]: a zero, negative or non-finite
+    /// frequency, or a quotient past `f64::MAX`.
+    ///
+    /// # Examples
+    ///
+    /// 880 Hz is one octave (1200 cents) above 440 Hz:
     ///
     /// ```
     /// use tutti_units::{Cents, FrequencyRatio, Hz};
@@ -62,11 +98,22 @@ impl Hz {
         FrequencyRatio::new(self.0 / other.0)
     }
 
-    /// Returns the angle that an oscillator at this frequency turns through in one frame at
-    /// `rate`, `TAU * f / rate` (the digital angular frequency).
+    /// Returns the angle an oscillator at this frequency turns through in one frame at `rate`.
     ///
-    /// The cycles per frame, `f / rate`, is computed first, so that a simple fraction of the
-    /// rate (a quarter, an eighth) gives the same fraction of `TAU` exactly.
+    /// This is `TAU * f / rate`, also called the digital angular frequency. `f / rate` is computed
+    /// first, so a simple fraction of the rate, such as a quarter, gives the same fraction of `TAU`
+    /// exactly.
+    ///
+    /// # Examples
+    ///
+    /// A quarter of the sample rate turns a quarter of a circle each frame:
+    ///
+    /// ```
+    /// use tutti_units::{Hz, Radians, SampleRate};
+    ///
+    /// let angle = Hz::new(12_000.0).to_radians_per_frame(SampleRate::HZ_48000);
+    /// assert_eq!(angle, Radians::new(core::f64::consts::FRAC_PI_2));
+    /// ```
     #[inline]
     #[must_use]
     pub fn to_radians_per_frame(self, rate: SampleRate) -> Radians {
@@ -74,11 +121,13 @@ impl Hz {
     }
 }
 
-/// A frequency above zero and finite: a bin spacing, the lowest bin of a transform or any
-/// frequency that is a divisor or a logarithm's argument.
+/// A frequency in hertz that is above zero and finite.
 ///
-/// [`new`](PositiveHz::new) returns `None` for zero, a negative value, NaN and the infinities.
-/// Convert to [`Hz`] with [`hz`](PositiveHz::hz).
+/// Use it where a frequency is a divisor or goes into a logarithm, such as the lowest bin of a
+/// spectrum or the spacing between bins.
+///
+/// [`PositiveHz::new`](PositiveHz::new) returns `None` for zero, a negative value, NaN and
+/// infinity. [`hz`](PositiveHz::hz) turns it into an [`Hz`].
 ///
 /// # Examples
 ///
@@ -96,7 +145,9 @@ impl Hz {
 pub struct PositiveHz(f64);
 
 impl PositiveHz {
-    /// The frequency as a [`Hz`].
+    /// Returns the frequency as an [`Hz`].
+    ///
+    /// See the [type's example](PositiveHz#examples).
     #[inline]
     #[must_use]
     pub fn hz(self) -> Hz {
@@ -104,10 +155,12 @@ impl PositiveHz {
     }
 }
 
-/// A frequency from zero up and finite: the edge of a band, where zero is the DC bin.
+/// A frequency in hertz that is zero or more, and finite.
 ///
-/// [`new`](NonNegativeHz::new) returns `None` for a negative value, NaN and the infinities.
-/// Convert to [`Hz`] with [`hz`](NonNegativeHz::hz).
+/// Use it for the edge of a frequency band, where zero means the constant offset (DC).
+///
+/// [`NonNegativeHz::new`](NonNegativeHz::new) returns `None` for a negative value, NaN and
+/// infinity. [`hz`](NonNegativeHz::hz) turns it into an [`Hz`].
 ///
 /// # Examples
 ///
@@ -125,7 +178,9 @@ impl PositiveHz {
 pub struct NonNegativeHz(f64);
 
 impl NonNegativeHz {
-    /// The frequency as a [`Hz`].
+    /// Returns the frequency as an [`Hz`].
+    ///
+    /// See the [type's example](NonNegativeHz#examples).
     #[inline]
     #[must_use]
     pub fn hz(self) -> Hz {
@@ -133,30 +188,14 @@ impl NonNegativeHz {
     }
 }
 
-/// The number of frames per second of an audio stream, in hertz.
+/// The number of frames per second of a stream of audio, such as 48 000.
 ///
-/// A sample rate is always finite and greater than zero: [`new`](SampleRate::new) returns `None`
-/// otherwise, and `SampleRate::new(..).unwrap()` works in a constant for a literal. Common rates
-/// are available as constants such as [`HZ_44100`](SampleRate::HZ_44100) and
-/// [`HZ_48000`](SampleRate::HZ_48000). Use [`from_hz`](SampleRate::from_hz) to convert a whole
-/// number, as stored in file headers. It is stored as an `f64`, because the error of an `f32`
-/// accumulates when a phase is summed over a long render.
+/// A *frame* is one sample for each channel. Create a rate with [`SampleRate::new`], with
+/// [`from_hz`](SampleRate::from_hz) for a whole number from a file header, or with a constant
+/// such as [`HZ_48000`](SampleRate::HZ_48000).
 ///
-/// There is no `Default`: use [`DEFAULT`](SampleRate::DEFAULT) where a rate is needed before the
-/// real one is known. There is no `From<f32>`; write `SampleRate::new(f64::from(x))`.
-///
-/// # Equality and hashing
-///
-/// `SampleRate` is [`Eq`] and [`Hash`](core::hash::Hash), so it can key a map (a table of
-/// filter coefficients per rate, say): it is never NaN, so every rate equals itself, and two
-/// equal rates have the same bits.
-///
-/// # Arithmetic
-///
-/// `SampleRate` can be compared. It has no `+`, `*` or `/`: 44.1 kHz plus 48 kHz is not a rate,
-/// a scaled rate is a different device rate, and the ratio of two rates is a conversion ratio
-/// that the code doing the conversion should compute for itself. The Nyquist frequency is
-/// `rate.get() / 2.0`; a design margin below it belongs to the filter design that needs it.
+/// A rate is always finite and above zero: `new` returns `None` otherwise. For a literal,
+/// `SampleRate::new(..).unwrap()` works in a constant.
 ///
 /// # Examples
 ///
@@ -167,6 +206,28 @@ impl NonNegativeHz {
 /// assert_eq!(SampleRate::from_hz(0), None);
 /// assert_eq!(SampleRate::from_hz(48_000), Some(SampleRate::HZ_48000));
 /// ```
+///
+/// # Defaults and conversions
+///
+/// There is no `Default`. Where a rate is needed before the real one is known, use
+/// [`DEFAULT`](SampleRate::DEFAULT).
+///
+/// There is no `From<f32>`: write `SampleRate::new(f64::from(x))`. The rate is stored as an
+/// `f64`, because the error of an `f32` accumulates when a phase is summed over a long render.
+///
+/// # Equality and hashing
+///
+/// `SampleRate` is [`Eq`] and [`Hash`](core::hash::Hash), so it can key a map, such as a table of
+/// filter settings per rate. It is never NaN, and two equal rates have the same bits.
+///
+/// # Arithmetic
+///
+/// `SampleRate` can be compared. It has no `+`, `*` or `/`. 44.1 kHz plus 48 kHz is not a rate,
+/// and a scaled rate is the rate of another device.
+///
+/// The ratio of two rates is a resampling ratio, which the code that resamples computes itself.
+/// The *Nyquist frequency*, the highest a stream can carry, is `rate.get() / 2.0`. A safety margin
+/// below it belongs to the filter design that needs one.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -185,6 +246,8 @@ impl core::hash::Hash for SampleRate {
 
 impl SampleRate {
     /// Returns the sample rate of `hz` hertz, or `None` if `hz` is zero.
+    ///
+    /// See the [type's example](SampleRate#examples).
     #[inline]
     #[must_use]
     pub const fn from_hz(hz: u32) -> Option<Self> {
@@ -220,7 +283,15 @@ impl SampleRate {
     /// 44.1 kHz, for use where a rate is needed before the real one is known.
     pub const DEFAULT: Self = Self::HZ_44100;
 
-    /// Returns the number of frames in one second, rounded up. It is at least one frame.
+    /// Returns the number of frames in one second, rounded up, which is at least one.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{SampleRate, Samples};
+    ///
+    /// assert_eq!(SampleRate::HZ_44100.one_second(), Samples::new(44_100));
+    /// ```
     #[inline]
     #[must_use]
     pub fn one_second(self) -> Samples {

@@ -2,22 +2,14 @@
 
 use crate::{Radians, Seconds, Unit};
 
-/// A horizontal direction in degrees: 0 is straight ahead and positive values are
-/// counter-clockwise.
+/// A compass-like direction around the listener in degrees: 0 is ahead, positive is to the left.
 ///
-/// Values from -180 up to (not including) 180 are canonical; [`wrap`](Azimuth::wrap) brings any
-/// other value into that range. The scale wraps around a circle, so the difference between two
-/// azimuths is an [`ArcDegrees`].
-///
-/// # Arithmetic
-///
-/// `Azimuth` can be negated, which mirrors a bearing across the front axis. It cannot be compared
-/// with `<` (170 and -170 are 20 degrees apart) and has no `clamp`, and `+` and `-` are not
-/// implemented, because they do not wrap: use [`wrap`](Azimuth::wrap) to constrain a bearing,
-/// [`rotate_by`](Azimuth::rotate_by) to turn it by an [`ArcDegrees`], and
-/// [`shortest_arc_to`](Azimuth::shortest_arc_to) for the difference between two.
+/// Positive angles run counter-clockwise. Create one with [`Azimuth::new`]. Values from -180 up to
+/// (not including) 180 are the usual range, and [`wrap`](Azimuth::wrap) brings any other into it.
 ///
 /// # Examples
+///
+/// 170 and -170 degrees are 20 degrees apart, across the back:
 ///
 /// ```
 /// use tutti_units::{ArcDegrees, Azimuth};
@@ -25,6 +17,14 @@ use crate::{Radians, Seconds, Unit};
 /// assert_eq!(Azimuth::new(190.0).wrap(), Azimuth::new(-170.0));
 /// assert_eq!(Azimuth::new(170.0).shortest_arc_to(Azimuth::new(-170.0)), ArcDegrees::new(20.0));
 /// ```
+///
+/// # Arithmetic
+///
+/// `Azimuth` can be negated, which mirrors a direction left to right.
+///
+/// It cannot be compared with `<`, has no `clamp`, and has no `+` or `-`, because none of them wrap
+/// around the circle. Use [`rotate_by`](Azimuth::rotate_by) to turn by an [`ArcDegrees`], and
+/// [`shortest_arc_to`](Azimuth::shortest_arc_to) for the difference.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -40,6 +40,17 @@ impl Azimuth {
     /// Returns this bearing in `-180..180`. For example 190 degrees becomes -170.
     ///
     /// NaN and the infinities give NaN.
+    ///
+    /// # Examples
+    ///
+    /// 190 degrees is the same direction as -170:
+    ///
+    /// ```
+    /// use tutti_units::Azimuth;
+    ///
+    /// assert_eq!(Azimuth::new(190.0).wrap(), Azimuth::new(-170.0));
+    /// assert_eq!(Azimuth::new(180.0).wrap(), Azimuth::new(-180.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn wrap(self) -> Azimuth {
@@ -49,16 +60,25 @@ impl Azimuth {
         Azimuth((if r >= 360.0 { 360.0_f64.next_down() } else { r }) - 180.0)
     }
 
-    /// Returns the shortest rotation from `self` to `to`, in `-180..180`.
+    /// Returns the shortest turn from `self` to `to`, from -180 up to 180 degrees.
     ///
-    /// From 170 to -170 it is +20, not -340. A half turn is -180.
+    /// From 170 to -170 it is +20, not -340. A half turn is -180. See the
+    /// [type's example](Azimuth#examples).
     #[inline]
     #[must_use]
     pub fn shortest_arc_to(self, to: Azimuth) -> ArcDegrees {
         ArcDegrees(Azimuth(to.0 - self.0).wrap().0)
     }
 
-    /// Returns the bearing reached by turning `arc` from `self`, wrapped into `-180..180`.
+    /// Returns the direction reached by turning `arc` from `self`, wrapped into `-180..180`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{ArcDegrees, Azimuth};
+    ///
+    /// assert_eq!(Azimuth::new(170.0).rotate_by(ArcDegrees::new(20.0)), Azimuth::new(-170.0));
+    /// ```
     #[inline]
     #[must_use]
     pub fn rotate_by(self, arc: ArcDegrees) -> Azimuth {
@@ -78,17 +98,26 @@ impl Azimuth {
     }
 }
 
-/// The height of a direction above the horizontal plane, in degrees from -90 (straight down)
-/// to 90 (straight up).
+/// The height of a direction above the horizon in degrees, from -90 (down) to 90 (up).
 ///
-/// [`new`](Elevation::new) returns `None` outside that range; [`clamped`](Elevation::clamped)
-/// limits the value instead and gives 0 for NaN. Unlike an [`Azimuth`], an elevation has two
-/// ends and not a seam, so it can be compared and clamped.
+/// Create one with [`Elevation::new`], which returns `None` outside that range.
+/// [`clamped`](Elevation::clamped) moves a value into it, and gives 0 for NaN.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::Elevation;
+///
+/// assert_eq!(Elevation::new(100.0), None);
+/// assert_eq!(Elevation::clamped(100.0), Elevation::UP);
+/// ```
 ///
 /// # Arithmetic
 ///
-/// `Elevation` has no `+`, because the sum could pass a pole and a plain sum would not stop
-/// there: use `Elevation::clamped(elevation.get() + arc.get())`.
+/// Unlike an [`Azimuth`], an elevation has two ends, so it can be compared and clamped.
+///
+/// It has no `+`, because a sum could pass a pole: use
+/// `Elevation::clamped(elevation.get() + arc.get())`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -114,7 +143,16 @@ impl Elevation {
     }
 }
 
-/// A direction in space: an [`Azimuth`] and an [`Elevation`].
+/// A direction in space: an [`Azimuth`] around the listener and an [`Elevation`] up or down.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Azimuth, Direction, Elevation};
+///
+/// let ahead_and_up = Direction::new(Azimuth::FRONT, Elevation::UP);
+/// assert_eq!(ahead_and_up.elevation, Elevation::UP);
+/// ```
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Direction {
@@ -126,18 +164,32 @@ pub struct Direction {
 
 impl Direction {
     /// Creates a direction from an azimuth and an elevation.
+    ///
+    /// See the [type's example](Direction#examples).
     #[must_use]
     pub const fn new(azimuth: Azimuth, elevation: Elevation) -> Self {
         Self { azimuth, elevation }
     }
 }
 
-/// An amount of rotation in degrees, which may be negative: the difference between two
-/// [`Azimuth`]s, for example.
+/// An amount of rotation in degrees, which may be negative.
 ///
-/// Arcs can be added, subtracted, negated, scaled and compared. Add an arc to an azimuth with
-/// [`Azimuth::rotate_by`]; `Azimuth + ArcDegrees` is not implemented, because it would not wrap
-/// the result into the canonical range.
+/// It is the difference between two [`Azimuth`]s, for example. Create one with
+/// [`ArcDegrees::new`].
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{ArcDegrees, Azimuth};
+///
+/// let turn = ArcDegrees::new(30.0) + ArcDegrees::new(15.0);
+/// assert_eq!(Azimuth::FRONT.rotate_by(turn), Azimuth::new(45.0));
+/// ```
+///
+/// # Arithmetic
+///
+/// Arcs can be added, subtracted, negated, scaled and compared. Add one to an azimuth with
+/// [`Azimuth::rotate_by`]; `Azimuth + ArcDegrees` does not compile, because it would not wrap.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -145,16 +197,8 @@ impl Direction {
 pub struct ArcDegrees(f64);
 /// A distance in metres, never negative.
 ///
-/// [`new`](Metres::new) returns `None` for NaN, an infinity and a negative value, and so does
-/// `TryFrom<f64>`; [`clamped`](Metres::clamped) limits the value instead. Dividing a distance by
-/// a [`Speed`] gives the [`Seconds`] a wave takes to travel it.
-///
-/// # Arithmetic
-///
-/// `Metres` can be added (the sum stops at `f64::MAX`), divided by another `Metres` to give an
-/// `f64`, and divided by a `Speed`. It has no `-` and no `*` or `/` by a number, because each
-/// could leave the range: use [`abs_diff`](Metres::abs_diff) for the gap between two distances
-/// and [`scaled`](Metres::scaled) to multiply.
+/// Create one with [`Metres::new`], which returns `None` for a negative value, NaN and infinity.
+/// Dividing a distance by a [`Speed`] gives the [`Seconds`] that sound takes to travel it.
 ///
 /// # Examples
 ///
@@ -166,6 +210,15 @@ pub struct ArcDegrees(f64);
 /// assert_eq!(Metres::new(2.0).unwrap() / Metres::new(4.0).unwrap(), 0.5);
 /// assert_eq!(Metres::new(-1.0), None);
 /// ```
+///
+/// # Arithmetic
+///
+/// `Metres` can be added (the sum stops at `f64::MAX`), divided by another `Metres` to give an
+/// `f64`, and divided by a `Speed`.
+///
+/// It has no `-` and no `*` or `/` by a number, because each could leave the range. Use
+/// [`abs_diff`](Metres::abs_diff) for the gap between two and [`scaled`](Metres::scaled) to
+/// multiply. [`clamped`](Metres::clamped) moves a value into the range.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
 #[unit(Serde(feature = "serde"))]
@@ -175,6 +228,18 @@ pub struct Metres(f64);
 impl Metres {
     /// Returns the distance multiplied by `factor`, or `None` if `factor` is negative or NaN or
     /// the result overflows.
+    ///
+    /// # Examples
+    ///
+    /// A distance cannot become negative:
+    ///
+    /// ```
+    /// use tutti_units::Metres;
+    ///
+    /// let wall = Metres::new(4.0).unwrap();
+    /// assert_eq!(wall.scaled(2.0), Metres::new(8.0));
+    /// assert_eq!(wall.scaled(-1.0), None);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn scaled(self, factor: f64) -> Option<Self> {
@@ -182,6 +247,19 @@ impl Metres {
     }
 
     /// Returns the absolute difference between two distances.
+    ///
+    /// # Examples
+    ///
+    /// The gap between two distances, whichever is farther:
+    ///
+    /// ```
+    /// use tutti_units::Metres;
+    ///
+    /// let near = Metres::new(1.0).unwrap();
+    /// let far = Metres::new(5.0).unwrap();
+    /// assert_eq!(near.abs_diff(far), far.abs_diff(near));
+    /// assert_eq!(near.abs_diff(far).get(), 4.0);
+    /// ```
     #[inline]
     #[must_use]
     pub fn abs_diff(self, other: Self) -> Self {
@@ -231,11 +309,10 @@ impl core::ops::Div<Speed> for Metres {
     }
 }
 
-/// A speed in metres per second, always finite and greater than zero, such as the speed of
-/// sound. [`Speed::SOUND_IN_AIR_20C`] is 343 m/s.
+/// A speed in metres per second, finite and above zero, such as the speed of sound.
 ///
-/// [`new`](Speed::new) returns `None` for NaN, an infinity, zero and a negative value, and so
-/// does `TryFrom<f64>`.
+/// Create one with [`Speed::new`], which returns `None` otherwise, or use
+/// [`Speed::SOUND_IN_AIR_20C`].
 ///
 /// # Examples
 ///

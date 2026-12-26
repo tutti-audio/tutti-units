@@ -5,54 +5,66 @@ use serde::{Deserialize, Serialize};
 
 use crate::{OutOfRange, RangeChecked, SampleRate, Samples, Seconds};
 
-/// The delay that an audio effect adds to the signal as a side effect of how it works, such as
-/// lookahead or an FFT block, counted in frames.
+/// The delay an effect adds because of how it works, counted in frames.
 ///
-/// It does not include a delay the user asks for, such as an echo's delay time: a 500 ms echo has
-/// no latency. The two are different types so that they cannot be mixed up, and delay
-/// compensation does not hold every parallel path back by 500 ms; a delay time given where a
-/// `Latency` is expected does not compile, as the first example shows.
+/// Looking ahead or working on blocks of samples makes an effect answer late. A host delays other
+/// paths to match, which is called *delay compensation*. A delay the user asks for, such as an
+/// echo's time, is not latency, and giving one where a `Latency` is expected does not compile.
 ///
-/// # Range
-///
-/// A latency is at most [`Latency::MAX`], `2^32 - 1` frames: about 27 hours at 44.1 kHz and about
-/// 1.5 hours at 768 kHz, far past any real processing latency. The bound keeps the sum of up to
-/// `2^32` latencies inside a `u64`, so a graph of fewer than `2^32` nodes adds the latencies along
-/// a path in that wider type without overflow. [`new`](Latency::new) returns `None` above the
-/// bound and never clamps; `TryFrom<Samples>` refuses with an
-/// [`OutOfRange`](crate::OutOfRange), and a value above the bound does not deserialize.
-///
-/// # Arithmetic
-///
-/// Latencies compare, so `max` gives the worst of several paths. There is no `+`: the sum of two
-/// latencies can pass the bound, and a sum along a path of many effects belongs in a wider type
-/// that the caller chooses (add the [`get`](Latency::get) values as `u64`).
-/// [`checked_add`](Latency::checked_add) gives `None` past the bound and
-/// [`saturating_add`](Latency::saturating_add) stops at it. There is no `-`, because the
-/// difference of two latencies is not a latency but the delay one path needs to line up with the
-/// other: subtract the two [`get`](Latency::get) values with [`Samples::saturating_sub`], which
-/// is a [`Samples`].
-///
-/// ```compile_fail
-/// use tutti_units::{Latency, Samples};
-/// fn declare(_: Latency) {}
-/// let echo_time = Samples::new(24_000);
-/// declare(echo_time); // a delay time is not a latency
-/// ```
+/// Create one with [`Latency::new`] from a number of [`Samples`], or with `Latency::from` a `u32`.
 ///
 /// # Examples
+///
+/// Two effects in a row add their latencies, and the gap between two paths is what one must be
+/// delayed by:
 ///
 /// ```
 /// use tutti_units::{Latency, Samples};
 ///
 /// let lookahead = Latency::new(Samples::new(128)).unwrap();
 /// let fft = Latency::new(Samples::new(64)).unwrap();
-/// assert_eq!(lookahead.checked_add(fft), Latency::new(Samples::new(192))); // cascade
-/// assert_eq!(lookahead.get().saturating_sub(fft.get()), Samples::new(64)); // compensation delay
-/// assert_eq!(Latency::new(Samples::new(1 << 32)), None); // past the bound
-/// assert_eq!(Latency::MAX.checked_add(fft), None);
-/// assert_eq!(Latency::MAX.saturating_add(fft), Latency::MAX);
+/// assert_eq!(lookahead.checked_add(fft), Latency::new(Samples::new(192)));
+/// assert_eq!(lookahead.get().saturating_sub(fft.get()), Samples::new(64));
 /// ```
+///
+/// The range has a limit:
+///
+/// ```
+/// use tutti_units::{Latency, Samples};
+///
+/// let one = Latency::new(Samples::new(1)).unwrap();
+/// assert_eq!(Latency::new(Samples::new(1 << 32)), None);
+/// assert_eq!(Latency::MAX.checked_add(one), None);
+/// assert_eq!(Latency::MAX.saturating_add(one), Latency::MAX);
+/// ```
+///
+/// A delay time is not a latency:
+///
+/// ```compile_fail
+/// use tutti_units::{Latency, Samples};
+/// fn declare(_: Latency) {}
+/// let echo_time = Samples::new(24_000);
+/// declare(echo_time);
+/// ```
+///
+/// # Range
+///
+/// A latency is at most [`Latency::MAX`], `2^32 - 1` frames: about 27 hours at 44.1 kHz and 1.5
+/// hours at 768 kHz. [`new`](Latency::new) returns `None` above it, `TryFrom<Samples>` returns an
+/// [`OutOfRange`](crate::OutOfRange), and a larger value does not deserialize.
+///
+/// The limit lets a graph of fewer than `2^32` effects add the latencies along a path in a `u64`
+/// without overflow.
+///
+/// # Arithmetic
+///
+/// Latencies compare, so `max` gives the worst of several paths.
+///
+/// There is no `+`, because a sum can pass the limit. Use [`checked_add`](Latency::checked_add) or
+/// [`saturating_add`](Latency::saturating_add), or add the [`get`](Latency::get) values as `u64`.
+///
+/// There is no `-`, because a difference is not a latency but the delay another path needs:
+/// subtract the two [`get`](Latency::get) values with [`Samples::saturating_sub`].
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(
@@ -72,6 +84,17 @@ impl Latency {
     /// Returns `Some` if `frames` is at most [`Latency::MAX`], and `None` otherwise.
     ///
     /// The value is never changed to fit.
+    ///
+    /// # Examples
+    ///
+    /// The largest latency is accepted and one frame more is refused:
+    ///
+    /// ```
+    /// use tutti_units::{Latency, Samples};
+    ///
+    /// assert_eq!(Latency::new(Samples::new(u32::MAX as usize)), Some(Latency::MAX));
+    /// assert_eq!(Latency::new(Samples::new(1 << 32)), None);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn new(frames: Samples) -> Option<Self> {
@@ -90,6 +113,17 @@ impl Latency {
     }
 
     /// Returns `true` if the latency is zero frames.
+    ///
+    /// # Examples
+    ///
+    /// An effect that does not look ahead has a zero latency:
+    ///
+    /// ```
+    /// use tutti_units::{Latency, Samples};
+    ///
+    /// assert!(Latency::ZERO.is_zero());
+    /// assert!(!Latency::new(Samples::new(64)).unwrap().is_zero());
+    /// ```
     #[inline]
     #[must_use]
     pub const fn is_zero(self) -> bool {
@@ -97,6 +131,18 @@ impl Latency {
     }
 
     /// Returns the sum of two latencies in series, or `None` if it is past [`Latency::MAX`].
+    ///
+    /// # Examples
+    ///
+    /// Two effects in a row, and a sum past the limit:
+    ///
+    /// ```
+    /// use tutti_units::{Latency, Samples};
+    ///
+    /// let lookahead = Latency::new(Samples::new(128)).unwrap();
+    /// assert_eq!(lookahead.checked_add(lookahead), Latency::new(Samples::new(256)));
+    /// assert_eq!(Latency::MAX.checked_add(lookahead), None);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
@@ -105,6 +151,17 @@ impl Latency {
     }
 
     /// Returns the sum of two latencies in series, stopping at [`Latency::MAX`].
+    ///
+    /// # Examples
+    ///
+    /// Past the limit, the sum stays at the limit:
+    ///
+    /// ```
+    /// use tutti_units::{Latency, Samples};
+    ///
+    /// let lookahead = Latency::new(Samples::new(128)).unwrap();
+    /// assert_eq!(Latency::MAX.saturating_add(lookahead), Latency::MAX);
+    /// ```
     #[inline]
     #[must_use]
     pub const fn saturating_add(self, rhs: Self) -> Self {
@@ -191,40 +248,45 @@ impl core::fmt::Display for Latency {
     }
 }
 
-/// How long an audio effect keeps producing sound after its input stops, such as the decay of a
-/// reverb.
+/// How long an effect keeps sounding after its input stops, such as the decay of a reverb.
 ///
-/// A tail does not include latency. A gain stage has [`Tail::None`]; a reverb with a 4 second
-/// decay has a finite tail of 4 seconds; an effect that never fades, such as a feedback loop that
-/// loses nothing, is [`Unbounded`](Tail::Unbounded). [`Unknown`](Tail::Unknown) means that the
-/// effect has not said, which is not the same as no tail: reporting it as none would invent an
-/// answer, and a render that stops when the last clip ends would cut off a reverb. A convolution
-/// with an `L`-frame response has a tail of `L - 1` frames: the frames produced after the input
-/// stops.
-///
-/// Tails of effects in series add ([`then`](Tail::then)), and tails of effects in parallel take
-/// the longer ([`max`](Tail::max)). `Tail` is not ordered, because `Unknown` and `Unbounded` are
-/// not points on a line.
+/// A renderer needs it to know when the sound has really ended. A tail does not include latency.
+/// Create one with [`Tail::from_seconds`], or name a variant.
 ///
 /// # Examples
+///
+/// Effects in a row add their tails, and effects side by side take the longer one:
 ///
 /// ```
 /// use tutti_units::{Samples, Tail};
 ///
 /// let delay = Tail::Finite(Samples::new(24_000));
 /// let reverb = Tail::Finite(Samples::new(96_000));
-/// assert_eq!(delay.then(reverb), Tail::Finite(Samples::new(120_000))); // cascade
-/// assert_eq!(delay.max(reverb), reverb); // parallel
+/// assert_eq!(delay.then(reverb), Tail::Finite(Samples::new(120_000)));
+/// assert_eq!(delay.max(reverb), reverb);
 /// assert_eq!(Tail::Unbounded.then(delay), Tail::Unbounded);
 /// assert_eq!(Tail::Unknown.samples(), None);
 /// ```
+///
+/// # Unknown is not zero
+///
+/// [`Unknown`](Tail::Unknown) means the effect has not said. Treating it as no tail would invent
+/// an answer, and a render that stops at the last clip would cut off a reverb. It is the default.
+///
+/// # Details
+///
+/// A convolution with a response of `L` frames has a tail of `L - 1` frames: those produced after
+/// the input stops. A feedback loop that loses nothing is [`Unbounded`](Tail::Unbounded).
+///
+/// `Tail` is not ordered, because `Unknown` and `Unbounded` are not points on a line. Use
+/// [`then`](Tail::then) and [`max`](Tail::max).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum Tail {
     /// The length of the tail is not known.
     #[default]
     Unknown,
-    /// The effect stops at once when its input stops.
+    /// No tail: the effect stops at once when its input stops.
     None,
     /// The tail lasts this many frames.
     Finite(Samples),
@@ -237,6 +299,19 @@ impl Tail {
     /// [`Unknown`](Self::Unknown) or [`Unbounded`](Self::Unbounded).
     ///
     /// [`Tail::None`] gives `Some(Samples::ZERO)`.
+    ///
+    /// # Examples
+    ///
+    /// No tail counts as zero frames, and an unknown one has no count:
+    ///
+    /// ```
+    /// use tutti_units::{Samples, Tail};
+    ///
+    /// assert_eq!(Tail::Finite(Samples::new(480)).samples(), Some(Samples::new(480)));
+    /// assert_eq!(Tail::None.samples(), Some(Samples::ZERO));
+    /// assert_eq!(Tail::Unknown.samples(), None);
+    /// assert_eq!(Tail::Unbounded.samples(), None);
+    /// ```
     #[must_use]
     pub const fn samples(self) -> Option<Samples> {
         match self {
@@ -279,6 +354,20 @@ impl Tail {
     /// If either is [`Unbounded`](Self::Unbounded) the result is `Unbounded`; otherwise, if either
     /// is [`Unknown`](Self::Unknown) the result is `Unknown`, because an effect that did not
     /// report is no evidence of a short tail.
+    ///
+    /// # Examples
+    ///
+    /// A delay into a reverb, and what a missing report does:
+    ///
+    /// ```
+    /// use tutti_units::{Samples, Tail};
+    ///
+    /// let delay = Tail::Finite(Samples::new(24_000));
+    /// let reverb = Tail::Finite(Samples::new(96_000));
+    /// assert_eq!(delay.then(reverb), Tail::Finite(Samples::new(120_000)));
+    /// assert_eq!(delay.then(Tail::Unknown), Tail::Unknown);
+    /// assert_eq!(Tail::Unknown.then(Tail::Unbounded), Tail::Unbounded);
+    /// ```
     #[must_use]
     pub fn then(self, next: Self) -> Self {
         match (self, next) {
@@ -300,6 +389,19 @@ impl Tail {
     /// Returns the tail of two effects in parallel: the longer one.
     ///
     /// `Unbounded` and `Unknown` win over a finite tail, in that order.
+    ///
+    /// # Examples
+    ///
+    /// Two effects side by side ring as long as the longer one:
+    ///
+    /// ```
+    /// use tutti_units::{Samples, Tail};
+    ///
+    /// let delay = Tail::Finite(Samples::new(24_000));
+    /// let reverb = Tail::Finite(Samples::new(96_000));
+    /// assert_eq!(delay.max(reverb), reverb);
+    /// assert_eq!(delay.max(Tail::Unknown), Tail::Unknown);
+    /// ```
     #[must_use]
     pub fn max(self, other: Self) -> Self {
         match (self, other) {

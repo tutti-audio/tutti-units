@@ -1,48 +1,47 @@
 # tutti-units
 
-[![crates.io](https://img.shields.io/crates/v/tutti-units.svg)](https://crates.io/crates/tutti-units)
-[![docs.rs](https://docs.rs/tutti-units/badge.svg)](https://docs.rs/tutti-units)
-[![license](https://img.shields.io/crates/l/tutti-units.svg)](#license)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/tutti-units/blob/main/Cargo.toml)
 
-Types for audio quantities such as hertz, decibels, seconds, beats and numbers of frames, so that a frequency cannot be passed where a duration is expected, and decibels cannot be multiplied as if they were a linear amplitude.
+Types for audio quantities such as hertz, decibels, seconds and beats, so that a Rust program cannot mix them up.
 
-**Scope:** value types: quantities, their ranges and checks, the conversions between them, the plain maths of a quantity (`Phase::sin`, `Azimuth::shortest_arc_to`) and constants named with DSP terms (`PhaseIncrement::NYQUIST`). DSP and playback logic (applying a value to a signal, interpolation and stepping policies, loop playback, design margins) lives in the crate that runs it.
-
-- Each type converts to the others by a named method (`Db::to_amplitude`, `Seconds::to_samples_ceil`), and offers only the arithmetic that means something for it. Where a type leaves out an operator and has a method for the operation that is meant, its docs say so.
-- A quantity that must stay in a range (`SampleRate`, `Bpm`, `Pan`, ...) only holds values in a range: `new` returns `None` for a value outside it and never clamps. `#[derive(Unit)]` can create such a type for your own quantities: `#[unit(range(..))]` for a type that holds a range, and `#[unit(Ordered, Additive, ..)]` for a plain number with the operators you list.
-- Counts of things (`Samples`, `Losses`) are integers of their own type, so a count of frames is never added to a count of lost events.
-- It has no dependency on an audio backend and does not allocate, so you can use it on its own, for example in a plain DSP library. The float types are `NoUninit`, and with the `metrics` feature (off by default) the counts implement `Count`, both of `tutti-rt-metrics`, so a value can be shared between threads in a counter or a gauge; `tutti-units` then re-exports that crate. Without the feature it depends on nothing that uses atomics.
+- A frequency cannot be passed where a time is expected, and decibels cannot be multiplied like a plain factor.
+- A setting with a range, such as a sample rate or a pan, refuses a value outside it.
+- Named methods convert between time and frames, pitch and frequency, decibels and amplitude.
+- Safe in a real-time audio callback: nothing allocates, and it works without the standard library.
 
 ## Example
+
+```toml
+[dependencies]
+tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
+```
 
 ```rust
 use tutti_units::{Cents, Db, SampleRate, Samples, Seconds, Semitones};
 
-// dB to linear gain. `Db` is logarithmic, so this is a conversion, not a cast.
+// A level in decibels becomes a factor to multiply a signal by.
 let trim = Db::new(-6.0);
 assert!((trim.to_amplitude().get() - 0.501_187).abs() < 1e-5);
-
-// Cascaded gain stages add in dB. Multiplying by a float is left out: it would
-// square the amplitude instead of scaling it.
+// Two gain stages in a row add their decibels.
 assert_eq!(trim + trim, Db::new(-12.0));
 
-// Seconds to frames. The rounding is in the name, because allocating a delay line
-// and counting elapsed frames want different answers from one span.
+// A time becomes a number of frames. The method name says how it rounds.
 let rate = SampleRate::HZ_48000;
 let block = Seconds::new(0.010_51); // 504.48 frames
 assert_eq!(block.to_samples_floor(rate), Samples::new(504));
 assert_eq!(block.to_samples_ceil(rate), Samples::new(505));
 
-// A `SampleRate` cannot be zero or negative: `new` returns `None`.
+// A sample rate cannot be zero.
 assert_eq!(SampleRate::new(0.0), None);
 
-// Pitch offsets convert by name too.
+// Pitch intervals convert by name too.
 assert_eq!(Cents::new(1200.0).to_semitones(), Semitones::new(12.0));
 ```
 
-See the [documentation](https://docs.rs/tutti-units) for the full API.
+The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-units/src/lib.rs) says which type to use for what. Build it with `cargo doc --open -p tutti-units`.
 
-Part of [tutti-units](https://github.com/tutti-audio/tutti-units): units of measure for audio code.
+The optional `serde` feature saves and loads values, and `metrics` lets counts be kept in [tutti-rt](https://github.com/tutti-audio/tutti-rt)'s counters. It needs Rust 1.100 or later; that minimum is raised only in a minor release.
 
 ## License
 

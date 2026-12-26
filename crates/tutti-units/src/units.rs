@@ -1,10 +1,10 @@
 //! The traits `Unit` and `Quantity`.
 
-/// A type that wraps one `f64` and can be created from an `f64`, such as [`Hz`](crate::Hz) or
-/// [`Db`](crate::Db).
+/// A type that wraps one `f64` and can be made from one, such as [`Hz`](crate::Hz).
 ///
-/// Implement it with `#[derive(Unit)]`. `Unit` lets generic code, for example a parameter store,
-/// hold any such type. Integer types such as [`Samples`](crate::Samples) do not implement it.
+/// Use it as a bound to write code for any such type, for example a store of parameters. Implement
+/// it with `#[derive(Unit)]`. Integer types such as [`Samples`](crate::Samples) do not implement
+/// it.
 ///
 /// # Examples
 ///
@@ -20,39 +20,57 @@
 pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
     /// Creates a value from an `f64` that is already in this unit.
     ///
-    /// For most types the number is kept as it is, even NaN. A type that holds a range limits
-    /// it instead: a value outside the range becomes the nearest end, and NaN becomes the
-    /// type's neutral value (`Pan::from_raw(f64::NAN)` is 0.0, centre, and `Pan::from_raw(9.0)`
-    /// is 1.0, hard right). Use `new` on such a type to get `None` for an out-of-range value,
-    /// and a conversion method such as [`Db::from_amplitude`](crate::Db::from_amplitude) to
-    /// convert between units.
+    /// A plain type such as [`Db`](crate::Db) keeps the number as it is, even NaN. A type with a range
+    /// moves a value outside it to the nearest end. NaN becomes the type's neutral value, or its
+    /// smallest value if it has none.
+    ///
+    /// Use `new` on such a type to get `None` instead. To convert between units, use a named method
+    /// such as [`Db::from_amplitude`](crate::Db::from_amplitude).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{Pan, PerTripDecay, SampleRate, Unit};
+    ///
+    /// assert_eq!(Pan::from_raw(f64::NAN), Pan::default());
+    /// assert_eq!(Pan::from_raw(9.0), Pan::RIGHT);
+    /// assert_eq!(<SampleRate as Unit>::from_raw(f64::NAN), SampleRate::MIN);
+    /// assert_eq!(<PerTripDecay as Unit>::from_raw(-1.0), PerTripDecay::SILENT);
+    /// ```
     fn from_raw(v: f64) -> Self;
 
-    /// `true` if values of this type are angles on a circle, so that a value past one end of the
-    /// range is the same as one near the other end (359 degrees is next to 0 degrees) and a
-    /// move between two of them takes the shorter way round.
+    /// Whether values of this type are angles on a circle, where 359 degrees is next to 0.
     ///
-    /// It is `false` unless the type lists the `Circular` ability, as
-    /// [`Azimuth`](crate::Azimuth) does.
+    /// A move between two such values takes the shorter way round. It is `false` unless the type lists
+    /// the `Circular` ability, as [`Azimuth`](crate::Azimuth) does.
     const CIRCULAR: bool = false;
 
-    /// Creates a value from `v`, or returns `None` if the type does not accept `v`.
+    /// Creates a value from `v`, or returns `None` if the type does not accept it.
     ///
-    /// A type that holds a range refuses a value outside it, and every other type refuses NaN
-    /// and infinity. Use it for a number that comes from a user; use
-    /// [`from_raw`](Self::from_raw) for one you trust.
+    /// A type with a range refuses a value outside it, and every other type refuses NaN and infinity.
+    /// Use this for a number from a user, and [`from_raw`](Self::from_raw) for one you trust.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{Hz, Pan, Unit};
+    ///
+    /// assert_eq!(Hz::from_raw_checked(f64::NAN), None);
+    /// assert_eq!(<Pan as Unit>::from_raw_checked(2.0), None);
+    /// ```
     #[must_use]
     fn from_raw_checked(v: f64) -> Option<Self> {
         v.is_finite().then(|| Self::from_raw(v))
     }
 }
 
-/// A type that can give its value as an `f64`: every [`Unit`], and every type that holds a range
-/// of `f64`s, such as [`SampleRate`](crate::SampleRate).
+/// A type that can give its value as an `f64`, such as [`Hz`](crate::Hz) or [`Pan`](crate::Pan).
 ///
-/// Integer types such as [`Samples`](crate::Samples) do not implement it. Each type also has an
-/// inherent `get` with the same result; use `Quantity::get` in generic code. A `Quantity` can be
-/// converted to `f32` or `f64` data with [`Real::from_unit`](crate::Real::from_unit).
+/// Use it as a bound in generic code that only reads values. Every [`Unit`] is one, and so is every
+/// type with a range of `f64`s. Integer types such as [`Samples`](crate::Samples) are not.
+///
+/// Each type also has its own `get` with the same result.
+/// [`Real::from_unit`](crate::Real::from_unit) turns a `Quantity` into `f32` or `f64`.
 ///
 /// # Examples
 ///
@@ -67,6 +85,8 @@ pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
 /// ```
 pub trait Quantity: Copy {
     /// Returns the value as an `f64`.
+    ///
+    /// See the [trait's example](Quantity#examples).
     fn get(self) -> f64;
 }
 

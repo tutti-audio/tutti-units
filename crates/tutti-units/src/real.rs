@@ -6,14 +6,39 @@ use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, S
 
 use crate::{Quantity, RunningPhase};
 
-/// A real number type DSP code is generic over: `f32` or `f64`. A filter, an oscillator or any
-/// other routine written over `R: Real` runs at either width.
+/// The two float types, `f32` and `f64`, so that signal processing code can be written once.
 ///
-/// A result is the same on every platform: its math goes through the `libm` crate, never the
-/// standard library's float methods, apart from the comparisons of [`min`](Real::min),
-/// [`max`](Real::max) and [`clamp`](Real::clamp), written here. A concrete `f32` or `f64` call
-/// (`x.sqrt()`) resolves to the standard library's inherent method; generic code over `R: Real`,
-/// or the qualified `<f32 as Real>::sqrt(x)`, reaches this trait's.
+/// A filter or an oscillator written over `R: Real` runs at either width. Only `f32` and `f64`
+/// implement it.
+///
+/// # Examples
+///
+/// ```
+/// use tutti_units::{Db, Real};
+///
+/// fn apply<R: Real>(sample: R, gain: Db) -> R {
+///     sample * R::from_unit(gain.to_amplitude())
+/// }
+///
+/// assert_eq!(apply(0.5f32, Db::UNITY), 0.5);
+/// assert_eq!(apply(0.5f64, Db::UNITY), 0.5);
+/// ```
+///
+/// # Creating a value
+///
+/// - [`from_unit`](Real::from_unit): from a quantity such as [`Hz`](crate::Hz) or [`Db`](crate::Db).
+/// - [`from_design`](Real::from_design): from a coefficient you computed in `f64`.
+/// - [`lit`](Real::lit): from a literal such as `0.5`.
+/// - [`from_count`](Real::from_count): from an integer.
+///
+/// # Same result everywhere
+///
+/// The math goes through the `libm` crate, not the standard library's float methods, so a result is
+/// the same on every platform. The comparisons of [`min`](Real::min), [`max`](Real::max) and
+/// [`clamp`](Real::clamp) are written here.
+///
+/// A call on a concrete float, `x.sqrt()`, resolves to the standard library's method. Generic code
+/// over `R: Real`, or `<f32 as Real>::sqrt(x)`, reaches this trait's:
 ///
 /// ```
 /// use tutti_units::Real;
@@ -21,13 +46,6 @@ use crate::{Quantity, RunningPhase};
 /// assert_eq!(<f32 as Real>::sqrt(4.0), 2.0);
 /// assert_eq!(<f64 as Real>::exp(0.0), 1.0);
 /// ```
-///
-/// To create a value of the type from another number, use [`from_unit`](Real::from_unit) for a
-/// quantity such as [`Hz`](crate::Hz) or [`Db`](crate::Db); [`from_design`](Real::from_design) for
-/// a coefficient you computed in `f64`; [`lit`](Real::lit) for a literal such as `0.5`; and
-/// [`from_count`](Real::from_count) for an integer.
-///
-/// The trait is sealed: only `f32` and `f64` implement it.
 pub trait Real:
     sealed::Sealed
     + Copy
@@ -72,8 +90,10 @@ pub trait Real:
 
     /// Converts a quantity such as [`Hz`](crate::Hz) or [`Db`](crate::Db) to this type.
     ///
-    /// A value too large for the type becomes `Self::MAX` or `-Self::MAX`, instead of an
-    /// infinity as with `as`, and an infinity becomes the nearest of these. NaN stays NaN.
+    /// A value too large for the type, an infinity included, becomes `Self::MAX` or `-Self::MAX`,
+    /// where `as` would give an infinity. NaN stays NaN.
+    ///
+    /// # Examples
     ///
     /// ```
     /// use tutti_units::{Hz, Real};
@@ -86,10 +106,12 @@ pub trait Real:
     fn from_unit<Q: Quantity>(q: Q) -> Self;
     /// Converts a number computed in `f64`, such as a filter coefficient, to this type.
     ///
-    /// A value too large for the type becomes `Self::MAX` or `-Self::MAX`, and NaN stays NaN. It
-    /// differs from [`from_unit`](Self::from_unit) only in that its argument is not a
-    /// [`Quantity`]. Doing the design in `f64` and converting once at the end keeps the figure
-    /// accurate.
+    /// Designing in `f64` and converting once at the end keeps the result accurate. A value too large
+    /// for the type becomes `Self::MAX` or `-Self::MAX`, and NaN stays NaN.
+    ///
+    /// It differs from [`from_unit`](Self::from_unit) only in that its argument is not a [`Quantity`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// use tutti_units::Real;
@@ -163,54 +185,143 @@ pub trait Real:
         // product is exact and so is the narrowing to `Self`.
         Self::from_design(top as f64 * (1.0 / (1_u64 << digits) as f64))
     }
-    /// The absolute value.
+    /// Returns the absolute value.
+    ///
+    /// # Examples
+    ///
+    /// The distance from zero:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f32 as Real>::abs(-0.5), 0.5);
+    /// ```
     #[must_use]
     fn abs(self) -> Self;
-    /// The largest integer not above the value.
+    /// Returns the largest integer not above the value.
+    ///
+    /// # Examples
+    ///
+    /// The four ways to a whole number, on 2.5 and -2.5:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// let near = |x: f64| {
+    ///     (Real::floor(x), Real::ceil(x), Real::round(x), Real::round_ties_even(x))
+    /// };
+    /// assert_eq!(near(2.5), (2.0, 3.0, 3.0, 2.0));
+    /// assert_eq!(near(-2.5), (-3.0, -2.0, -3.0, -2.0));
+    /// ```
     #[must_use]
     fn floor(self) -> Self;
-    /// The smallest integer not below the value.
+    /// Returns the smallest integer not below the value.
+    ///
+    /// See the [example of `floor`](Self::floor).
     #[must_use]
     fn ceil(self) -> Self;
-    /// The nearest integer, a tie away from zero; a value that is already whole, NaN and the
-    /// infinities are returned as they are, and a zero keeps its sign.
+    /// Returns the nearest integer, a tie going away from zero.
+    ///
+    /// A whole value, NaN and the infinities are returned as they are, and a zero keeps its
+    /// sign.
+    ///
+    /// See the [example of `floor`](Self::floor).
     #[must_use]
     fn round(self) -> Self;
-    /// The nearest integer, a tie to the even one (IEEE 754 `roundToIntegralTiesToEven`); a
-    /// value that is already whole, NaN and the infinities are returned as they are, and a
-    /// result of zero keeps the value's sign.
+    /// Returns the nearest integer, a tie going to the even one.
+    ///
+    /// This is IEEE 754 `roundToIntegralTiesToEven`. A whole value, NaN and the infinities are
+    /// returned as they are, and a result of zero keeps the value's sign.
+    ///
+    /// See the [example of `floor`](Self::floor).
     #[must_use]
     fn round_ties_even(self) -> Self;
-    /// The square root.
+    /// Returns the square root.
+    ///
+    /// # Examples
+    ///
+    /// The side of a square of area 9:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f32 as Real>::sqrt(9.0), 3.0);
+    /// ```
     #[must_use]
     fn sqrt(self) -> Self;
-    /// `e` to the value.
+    /// Returns `e` to the power of the value.
     ///
     /// At `f32` it is taken as `2^(x log2 e)` in `f64` and rounded once, within 0.501 ulp. At
     /// `f64` it is `libm`'s `exp`.
+    ///
+    /// # Examples
+    ///
+    /// The exponential and the natural logarithm undo each other at these points:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f64 as Real>::exp(0.0), 1.0);
+    /// assert_eq!(<f64 as Real>::ln(1.0), 0.0);
+    /// ```
     #[must_use]
     fn exp(self) -> Self;
-    /// `e` to the value, minus one: accurate near zero, where `exp(x) - 1`
-    /// cancels.
+    /// Returns `e` to the power of the value, minus one.
+    ///
+    /// It is accurate near zero, where `exp(x) - 1` loses most of its digits.
+    ///
+    /// # Examples
+    ///
+    /// Near zero, `exp(x) - 1` rounds to nothing and these do not:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// let x = 1e-20_f64;
+    /// assert_eq!(Real::exp(x) - 1.0, 0.0);
+    /// assert_eq!(Real::exp_m1(x), x);
+    /// assert_eq!(Real::ln_1p(x), x);
+    /// ```
     #[must_use]
     fn exp_m1(self) -> Self;
-    /// The natural logarithm of one plus the value: accurate near zero, where
-    /// `ln(1 + x)` cancels.
+    /// Returns the natural logarithm of one plus the value.
+    ///
+    /// It is accurate near zero, where `ln(1 + x)` loses most of its digits.
+    ///
+    /// See the [example of `exp_m1`](Self::exp_m1).
     #[must_use]
     fn ln_1p(self) -> Self;
-    /// `2` to the value.
+    /// Returns 2 to the power of the value.
+    ///
+    /// # Examples
+    ///
+    /// Powers and logarithms of 2 and 10:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f32 as Real>::exp2(3.0), 8.0);
+    /// assert_eq!(<f32 as Real>::log2(8.0), 3.0);
+    /// assert_eq!(<f32 as Real>::log10(1000.0), 3.0);
+    /// ```
     #[must_use]
     fn exp2(self) -> Self;
-    /// The natural logarithm.
+    /// Returns the natural logarithm.
+    ///
+    /// See the [example of `exp`](Self::exp).
     #[must_use]
     fn ln(self) -> Self;
-    /// The base-10 logarithm.
+    /// Returns the base-10 logarithm.
+    ///
+    /// See the [example of `exp2`](Self::exp2).
     #[must_use]
     fn log10(self) -> Self;
-    /// The base-2 logarithm.
+    /// Returns the base-2 logarithm.
+    ///
+    /// See the [example of `exp2`](Self::exp2).
     #[must_use]
     fn log2(self) -> Self;
-    /// The value to the power `y`, with the special cases of C99's `pow`.
+    /// Returns the value to the power `y`, with the special cases of C99's `pow`.
     ///
     /// At `f32` it is taken as `2^(y log2 |x|)` in `f64` and rounded once, within 0.501 ulp, so a
     /// result an `f32` holds exactly is returned exactly. The exponents 1, -1, 2 and 0.5 are the
@@ -226,73 +337,209 @@ pub trait Real:
     /// ```
     #[must_use]
     fn powf(self, y: Self) -> Self;
-    /// The sine, in radians.
+    /// Returns the sine of the value, in radians.
+    ///
+    /// # Examples
+    ///
+    /// The circular functions at zero:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f64 as Real>::sin(0.0), 0.0);
+    /// assert_eq!(<f64 as Real>::cos(0.0), 1.0);
+    /// assert_eq!(<f64 as Real>::tan(0.0), 0.0);
+    /// ```
     #[must_use]
     fn sin(self) -> Self;
-    /// The cosine, in radians.
+    /// Returns the cosine of the value, in radians.
+    ///
+    /// See the [example of `sin`](Self::sin).
     #[must_use]
     fn cos(self) -> Self;
-    /// The tangent, in radians.
+    /// Returns the tangent of the value, in radians.
+    ///
+    /// See the [example of `sin`](Self::sin).
     #[must_use]
     fn tan(self) -> Self;
-    /// The hyperbolic tangent: odd, never decreasing, and at most 1 in magnitude.
+    /// Returns the hyperbolic tangent: odd, never decreasing, and at most 1 in magnitude.
     ///
     /// At `f32` it is within 0.501 ulp, a value below `2^-12` in magnitude being its own result;
     /// above, it is taken as `1 - 2 / (e^(2|x|) + 1)` in `f64` and rounded once. At `f64` it is
     /// `libm`'s `tanh`.
+    ///
+    /// # Examples
+    ///
+    /// A soft clipper: small values pass almost unchanged and large ones stop at 1:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f32 as Real>::tanh(1e-5), 1e-5);
+    /// assert_eq!(<f32 as Real>::tanh(100.0), 1.0);
+    /// assert_eq!(<f32 as Real>::tanh(-100.0), -1.0);
+    /// ```
     #[must_use]
     fn tanh(self) -> Self;
-    /// The arctangent, in radians, within `-π/2..=π/2`.
+    /// Returns the arctangent, in radians, within `-π/2..=π/2`.
+    ///
+    /// # Examples
+    ///
+    /// The inverse functions at zero and outside their range:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f64 as Real>::atan(0.0), 0.0);
+    /// assert_eq!(<f64 as Real>::asin(0.0), 0.0);
+    /// assert_eq!(<f64 as Real>::acos(1.0), 0.0);
+    /// assert!(<f64 as Real>::asin(2.0).is_nan());
+    /// ```
     #[must_use]
     fn atan(self) -> Self;
-    /// The arcsine, in radians, within `-π/2..=π/2`; NaN outside `-1..=1`.
+    /// Returns the arcsine, in radians, within `-π/2..=π/2`, or NaN outside `-1..=1`.
+    ///
+    /// See the [example of `atan`](Self::atan).
     #[must_use]
     fn asin(self) -> Self;
-    /// The arccosine, in radians, within `0..=π`; NaN outside `-1..=1`.
+    /// Returns the arccosine, in radians, within `0..=π`, or NaN outside `-1..=1`.
+    ///
+    /// See the [example of `atan`](Self::atan).
     #[must_use]
     fn acos(self) -> Self;
-    /// The hyperbolic sine.
+    /// Returns the hyperbolic sine.
+    ///
+    /// # Examples
+    ///
+    /// The hyperbolic sine and cosine at zero:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f64 as Real>::sinh(0.0), 0.0);
+    /// assert_eq!(<f64 as Real>::cosh(0.0), 1.0);
+    /// ```
     #[must_use]
     fn sinh(self) -> Self;
-    /// The hyperbolic cosine.
+    /// Returns the hyperbolic cosine.
+    ///
+    /// See the [example of `sinh`](Self::sinh).
     #[must_use]
     fn cosh(self) -> Self;
-    /// The length of the hypotenuse of a right triangle with sides `self` and `other`,
-    /// `sqrt(self² + other²)`, without an intermediate overflow or underflow.
+    /// Returns the length of the long side of a right triangle with sides `self` and `other`.
+    ///
+    /// This is `sqrt(self² + other²)`, without an intermediate overflow or underflow.
+    ///
+    /// # Examples
+    ///
+    /// A 3, 4, 5 triangle, also where squaring would overflow:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f32 as Real>::hypot(3.0, 4.0), 5.0);
+    /// assert!(<f32 as Real>::hypot(3e30, 4e30).is_finite());
+    /// ```
     #[must_use]
     fn hypot(self, other: Self) -> Self;
-    /// The angle of the point `(other, self)` from the positive x axis, in
-    /// radians: the four-quadrant arctangent of `self / other`.
+    /// Returns the angle of the point `(other, self)` from the positive x axis, in radians.
+    ///
+    /// This is the four-quadrant arctangent of `self / other`.
+    ///
+    /// # Examples
+    ///
+    /// Straight up is a quarter turn:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f64 as Real>::atan2(1.0, 0.0), core::f64::consts::FRAC_PI_2);
+    /// ```
     #[must_use]
     fn atan2(self, other: Self) -> Self;
-    /// `self * a + b` with one rounding.
+    /// Returns `self * a + b` with one rounding.
     ///
     /// This is libm's software `fma`, slow on x86: not for a per-sample loop
     /// unless the single rounding is needed.
+    ///
+    /// # Examples
+    ///
+    /// Multiply, then add:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f64 as Real>::mul_add(2.0, 3.0, 1.0), 7.0);
+    /// ```
     #[must_use]
     fn mul_add(self, a: Self, b: Self) -> Self;
-    /// The smaller of the two; a NaN loses to a number. Of two that compare equal, a `-0.0`
-    /// and a `+0.0`, the answer is `other`.
+    /// Returns the smaller of the two, where a NaN loses to a number.
+    ///
+    /// Of two that compare equal, `-0.0` and `+0.0`, the answer is `other`.
+    ///
+    /// # Examples
+    ///
+    /// A NaN loses to a number, and `clamp` passes it through:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f32 as Real>::min(1.0, 2.0), 1.0);
+    /// assert_eq!(<f32 as Real>::max(f32::NAN, 2.0), 2.0);
+    /// assert_eq!(<f32 as Real>::clamp(3.0, -1.0, 1.0), 1.0);
+    /// assert!(<f32 as Real>::clamp(f32::NAN, -1.0, 1.0).is_nan());
+    /// ```
     #[must_use]
     fn min(self, other: Self) -> Self;
-    /// The larger of the two; a NaN loses to a number. Of two that compare equal, a `-0.0`
-    /// and a `+0.0`, the answer is `self`.
+    /// Returns the larger of the two, where a NaN loses to a number.
+    ///
+    /// Of two that compare equal, `-0.0` and `+0.0`, the answer is `self`.
+    ///
+    /// See the [example of `min`](Self::min).
     #[must_use]
     fn max(self, other: Self) -> Self;
-    /// The value limited to `min..=max`; a NaN is returned unchanged.
+    /// Returns the value limited to `min..=max`. A NaN is returned unchanged.
     ///
     /// The bounds are not checked: with `min > max` the result is `min` for a
     /// value below `min` and `max` otherwise. It never panics.
+    ///
+    /// See the [example of `min`](Self::min).
     #[must_use]
     fn clamp(self, min: Self, max: Self) -> Self;
-    /// `1.0` for a positive value or `+0.0`, `-1.0` for a negative one or
-    /// `-0.0`, and NaN for NaN.
+    /// Returns `1.0` for a positive value or `+0.0`, `-1.0` for a negative one or `-0.0`, and
+    /// NaN for NaN.
+    ///
+    /// # Examples
+    ///
+    /// The sign of a value, including the two zeros:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert_eq!(<f64 as Real>::signum(3.0), 1.0);
+    /// assert_eq!(<f64 as Real>::signum(-0.0), -1.0);
+    /// assert!(<f64 as Real>::signum(f64::NAN).is_nan());
+    /// ```
     #[must_use]
     fn signum(self) -> Self;
-    /// Whether the value is NaN.
+    /// Returns `true` if the value is NaN.
+    ///
+    /// # Examples
+    ///
+    /// NaN is neither a number nor finite, and infinity is not finite:
+    ///
+    /// ```
+    /// use tutti_units::Real;
+    ///
+    /// assert!(<f32 as Real>::is_nan(f32::NAN));
+    /// assert!(!<f32 as Real>::is_finite(f32::INFINITY));
+    /// assert!(<f32 as Real>::is_finite(1.0));
+    /// ```
     #[must_use]
     fn is_nan(self) -> bool;
-    /// Whether the value is neither infinite nor NaN.
+    /// Returns `true` if the value is neither infinite nor NaN.
+    ///
+    /// See the [example of `is_nan`](Self::is_nan).
     #[must_use]
     fn is_finite(self) -> bool;
 }

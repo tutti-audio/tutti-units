@@ -2,12 +2,13 @@
 
 use core::convert::Infallible;
 
-/// A conversion between two representations of the same quantity that never fails but may
-/// round, such as a pan from -1..=1 to the 0..=1 scale a plugin format uses, where
-/// `(x + 1) / 2` rounds in the last bit.
+/// A conversion that never fails but may round, between two forms of one quantity.
 ///
-/// It is the rounding counterpart of [`From`], which std reserves for conversions that are
-/// exact. The rules:
+/// Use it where std's [`From`] does not fit, because `From` is for exact conversions. One case
+/// is moving a pan from -1..=1 to the 0..=1 scale of a plugin format, which can round in the
+/// last bit.
+///
+/// # Rules for implementing it
 ///
 /// - The result is the same quantity as the input, written in the target's representation.
 /// - It may differ from the exact conversion only by rounding to the target's precision. The
@@ -16,12 +17,11 @@ use core::convert::Infallible;
 /// - It never fails and never clamps. A conversion that can meet a value outside the target's
 ///   range is [`TryRoundFrom`] (or [`TryFrom`], if it is exact).
 ///
-/// Every exact conversion is also a rounding one, so `U: RoundFrom<T>` holds whenever
-/// `U: From<T>`, and every type converts to itself. A function that takes
-/// `impl RoundInto<U>` therefore accepts a `U`, anything that converts to `U` exactly, and
-/// anything that converts to it with rounding; a function that takes `impl Into<U>` accepts
-/// only the exact conversions. Implement `RoundFrom` and use [`RoundInto`] in bounds, as with
-/// `From` and `Into`.
+/// Every exact conversion is also a rounding one: `U: RoundFrom<T>` holds whenever
+/// `U: From<T>`, and every type converts to itself. So a function that takes
+/// `impl RoundInto<U>` accepts more than one that takes `impl Into<U>`.
+///
+/// Implement `RoundFrom` and use [`RoundInto`] in bounds, as with `From` and `Into`.
 ///
 /// # Examples
 ///
@@ -51,25 +51,30 @@ use core::convert::Infallible;
 /// ```
 pub trait RoundFrom<T>: Sized {
     /// Converts `value`, rounding to the precision of `Self`.
+    ///
+    /// See the [example of `RoundFrom`](RoundFrom#examples).
     fn round_from(value: T) -> Self;
 }
 
-/// The other side of [`RoundFrom`]: `value.round_into()` is `U::round_from(value)`.
+/// Converts into another type, rounding: `value.round_into()` is `U::round_from(value)`.
 ///
 /// Implement [`RoundFrom`]; this trait is implemented for every pair that implements it. Use it
 /// as the bound of a parameter that accepts a value to convert with rounding.
 pub trait RoundInto<U>: Sized {
     /// Converts `self`, rounding to the precision of `U`.
+    ///
+    /// See the [example of `RoundFrom`](RoundFrom#examples).
     fn round_into(self) -> U;
 }
 
-/// A conversion between two representations of the same quantity that may round and may fail,
-/// because the target's range is narrower than the source's, such as a beat position written
-/// as a fixed-point integer.
+/// A conversion that may round and may fail, because the target has a narrower range.
 ///
-/// The rules are those of [`RoundFrom`], except that a value outside the target's range is an
-/// error and is never clamped. Every [`RoundFrom`] conversion is also a `TryRoundFrom` one that
-/// cannot fail, with [`Infallible`] as its error, as std's [`TryFrom`] is for every [`From`].
+/// An example is a beat position written as a fixed-point integer. The rules are those of
+/// [`RoundFrom`], except that a value outside the target's range is an error and is never
+/// clamped.
+///
+/// Every [`RoundFrom`] conversion is also a `TryRoundFrom` that cannot fail, with [`Infallible`]
+/// as its error.
 ///
 /// # Examples
 ///
@@ -109,10 +114,12 @@ pub trait TryRoundFrom<T>: Sized {
     /// # Errors
     ///
     /// Returns [`Self::Error`] if `value` is outside the range of `Self`.
+    ///
+    /// See the [example of `TryRoundFrom`](TryRoundFrom#examples), which shows both results.
     fn try_round_from(value: T) -> Result<Self, Self::Error>;
 }
 
-/// The other side of [`TryRoundFrom`]: `value.try_round_into()` is `U::try_round_from(value)`.
+/// Converts into a narrower type: `value.try_round_into()` is `U::try_round_from(value)`.
 ///
 /// Implement [`TryRoundFrom`]; this trait is implemented for every pair that implements it.
 pub trait TryRoundInto<U>: Sized {
@@ -124,6 +131,8 @@ pub trait TryRoundInto<U>: Sized {
     /// # Errors
     ///
     /// Returns [`Self::Error`] if `self` is outside the range of `U`.
+    ///
+    /// See the [example of `TryRoundFrom`](TryRoundFrom#examples).
     fn try_round_into(self) -> Result<U, Self::Error>;
 }
 
