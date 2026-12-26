@@ -112,6 +112,8 @@ impl PitchClass {
     /// Returns the name with flats: `C`, `Db`, `D` and so on.
     ///
     /// These are the same pitches, spelled another way.
+    ///
+    /// See [`PitchClass`](Self#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn flat_name(self) -> &'static str {
@@ -224,6 +226,8 @@ impl Note {
     /// use tutti_music::{Note, PitchClass};
     ///
     /// assert_eq!(Note::new(PitchClass::C, 4), Note::C4);
+    /// assert_eq!(Note::A4.class(), PitchClass::A);
+    /// assert_eq!(Note::A4.octave(), 4);
     /// // A lower octave is a lower note, whatever the name.
     /// assert!(Note::new(PitchClass::B, 3) < Note::C4);
     /// ```
@@ -234,6 +238,8 @@ impl Note {
     }
 
     /// Returns the pitch class, discarding the octave.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn class(self) -> PitchClass {
@@ -241,6 +247,8 @@ impl Note {
     }
 
     /// Returns the octave in scientific pitch notation, where middle C is 4.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn octave(self) -> i8 {

@@ -193,11 +193,13 @@ pub enum NoteModifier {
 /// A dotted eighth lasts three quarters of a beat, and prints as `1/8.`:
 ///
 /// ```
-/// use tutti_music::{NoteDuration, NoteValue};
+/// use tutti_music::{NoteDuration, NoteModifier, NoteValue};
 /// use tutti_units::BeatDuration;
 ///
 /// let dotted_eighth = NoteDuration::new(NoteValue::EIGHTH).dotted();
 /// assert_eq!(dotted_eighth.to_beat_duration(), BeatDuration::new(0.75));
+/// assert_eq!(dotted_eighth.value(), NoteValue::EIGHTH);
+/// assert_eq!(dotted_eighth.modifier(), NoteModifier::Dotted);
 /// assert_eq!(dotted_eighth.to_string(), "1/8.");
 /// ```
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -298,6 +300,8 @@ impl NoteDuration {
     }
 
     /// Returns the note value.
+    ///
+    /// See [`NoteDuration`](Self#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn value(self) -> NoteValue {
@@ -305,6 +309,8 @@ impl NoteDuration {
     }
 
     /// Returns the mark.
+    ///
+    /// See [`NoteDuration`](Self#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn modifier(self) -> NoteModifier {

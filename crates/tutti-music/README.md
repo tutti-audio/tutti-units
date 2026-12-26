@@ -1,8 +1,7 @@
 # tutti-music
 
-[![crates.io](https://img.shields.io/crates/v/tutti-music.svg)](https://crates.io/crates/tutti-music)
-[![docs.rs](https://docs.rs/tutti-music/badge.svg)](https://docs.rs/tutti-music)
-[![license](https://img.shields.io/crates/l/tutti-music.svg)](#license)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)](https://github.com/tutti-audio/tutti-units/blob/main/Cargo.toml)
 
 Work with notes, chords, bars of a song and video timecode, without mixing them up.
 
@@ -26,9 +25,11 @@ from 0) opens the third bar:
 use tutti_music::{BarNumber, BeatsPerBar, TimeSignature};
 use tutti_units::Beat;
 
-let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(8.0));
-assert_eq!(pos.bar, BarNumber::new(3));
-assert_eq!(pos.beat_in_bar, BeatsPerBar::new(1).unwrap());
+fn main() {
+    let pos = TimeSignature::from_numbers(4, 4).unwrap().bar_at(Beat::new(8.0));
+    assert_eq!(pos.bar, BarNumber::new(3));
+    assert_eq!(pos.beat_in_bar, BeatsPerBar::new(1).unwrap());
+}
 ```
 
 The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-music/src/lib.rs)

@@ -201,6 +201,17 @@ impl SmpteFrameRate {
     /// Returns `true` for [`Fps2997Df`](Self::Fps2997Df) and [`Fps30Df`](Self::Fps30Df).
     ///
     /// [`SmpteFrameRate`](Self#drop-frame) explains what they skip.
+    ///
+    /// # Examples
+    ///
+    /// The same nominal rate, counted two ways:
+    ///
+    /// ```
+    /// use tutti_music::SmpteFrameRate;
+    ///
+    /// assert!(SmpteFrameRate::Fps2997Df.is_drop_frame());
+    /// assert!(!SmpteFrameRate::Fps2997Ndf.is_drop_frame());
+    /// ```
     #[must_use]
     pub const fn is_drop_frame(self) -> bool {
         matches!(self, Self::Fps2997Df | Self::Fps30Df)
@@ -388,8 +399,12 @@ impl SmpteTimecode {
     /// use tutti_music::{SmpteFrameRate, SmpteTimecode};
     ///
     /// let rate = SmpteFrameRate::Fps25;
-    /// assert!(SmpteTimecode::new(1, 0, 0, 24, rate).is_some());
     /// assert!(SmpteTimecode::new(1, 0, 0, 25, rate).is_none());
+    ///
+    /// let at = SmpteTimecode::new(1, 2, 3, 24, rate).unwrap();
+    /// assert_eq!((at.hours(), at.minutes()), (1, 2));
+    /// assert_eq!((at.seconds(), at.frames()), (3, 24));
+    /// assert_eq!(at.frame_rate(), rate);
     /// ```
     #[must_use]
     pub const fn new(
@@ -417,30 +432,40 @@ impl SmpteTimecode {
     }
 
     /// Returns the hours, from 0 to 23.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[must_use]
     pub const fn hours(self) -> u8 {
         self.hours
     }
 
     /// Returns the minutes, from 0 to 59.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[must_use]
     pub const fn minutes(self) -> u8 {
         self.minutes
     }
 
     /// Returns the seconds, from 0 to 59.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[must_use]
     pub const fn seconds(self) -> u8 {
         self.seconds
     }
 
     /// Returns the frame number within the second.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[must_use]
     pub const fn frames(self) -> u8 {
         self.frames
     }
 
     /// Returns the frame rate.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[must_use]
     pub const fn frame_rate(self) -> SmpteFrameRate {
         self.frame_rate

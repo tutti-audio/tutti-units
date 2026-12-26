@@ -45,9 +45,11 @@ impl TimeSignature {
     /// # Examples
     ///
     /// ```
-    /// use tutti_music::TimeSignature;
+    /// use tutti_music::{BeatsPerBar, NoteValue, TimeSignature};
     ///
-    /// assert!(TimeSignature::from_numbers(7, 8).is_some());
+    /// let seven_eight = TimeSignature::from_numbers(7, 8).unwrap();
+    /// assert_eq!(seven_eight.beats_per_bar(), BeatsPerBar::new(7).unwrap()); // the top
+    /// assert_eq!(seven_eight.note_value(), NoteValue::EIGHTH); // the bottom
     /// assert!(TimeSignature::from_numbers(4, 5).is_none());
     /// ```
     #[inline]
@@ -64,6 +66,8 @@ impl TimeSignature {
 
     /// Returns the top number: how many notated beats are in a bar. This is not the bar's
     /// length in quarter notes; see [`bar_length`](Self::bar_length).
+    ///
+    /// See [`from_numbers`](Self::from_numbers#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn beats_per_bar(self) -> BeatsPerBar {
@@ -71,6 +75,8 @@ impl TimeSignature {
     }
 
     /// Returns the bottom number: the note value that is one notated beat.
+    ///
+    /// See [`from_numbers`](Self::from_numbers#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn note_value(self) -> NoteValue {

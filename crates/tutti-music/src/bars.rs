@@ -46,8 +46,9 @@ impl BarNumber {
 
     /// Creates a bar number, counted from 1.
     ///
-    /// For a number counted from 0, use [`from_index`](Self::from_index), which
-    /// [`index`](Self::index) shows.
+    /// For a number counted from 0, use [`from_index`](Self::from_index).
+    ///
+    /// See [`index`](Self::index#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn new(n: i64) -> Self {
@@ -55,6 +56,8 @@ impl BarNumber {
     }
 
     /// Returns the bar number as a musician reads it, counted from 1.
+    ///
+    /// See [`index`](Self::index#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {
@@ -70,6 +73,7 @@ impl BarNumber {
     ///
     /// assert_eq!(BarNumber::new(1).index(), 0);
     /// assert_eq!(BarNumber::from_index(0), BarNumber::FIRST);
+    /// assert_eq!(BarNumber::FIRST.get(), 1); // as a musician reads it
     /// ```
     #[inline]
     #[must_use]
@@ -80,6 +84,8 @@ impl BarNumber {
     /// Creates a bar number from one counted from 0.
     ///
     /// It is the inverse of [`index`](Self::index).
+    ///
+    /// See [`index`](Self::index#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn from_index(index: i64) -> Self {
@@ -96,6 +102,7 @@ impl BarCount {
     /// use tutti_music::{BarCount, BarNumber};
     ///
     /// assert_eq!(BarNumber::new(5) + BarCount::new(-2), BarNumber::new(3));
+    /// assert_eq!(BarCount::new(-2).get(), -2);
     /// ```
     #[inline]
     #[must_use]
@@ -104,6 +111,8 @@ impl BarCount {
     }
 
     /// Returns the number of bars, negative for backwards.
+    ///
+    /// See [`new`](Self::new#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn get(self) -> i64 {

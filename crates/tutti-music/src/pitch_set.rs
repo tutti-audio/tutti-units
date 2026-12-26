@@ -89,7 +89,9 @@ impl PitchClassSet {
         absent
     }
 
-    /// Removes `class`. Returns `true` if it was in the set; [`insert`](Self::insert) shows both.
+    /// Removes `class`. Returns `true` if it was in the set.
+    ///
+    /// See [`insert`](Self::insert#examples) for an example.
     pub fn remove(&mut self, class: PitchClass) -> bool {
         let present = self.contains(class);
         self.0 &= !Self::bit(class);
@@ -97,6 +99,8 @@ impl PitchClassSet {
     }
 
     /// Returns the number of classes in the set.
+    ///
+    /// See [`insert`](Self::insert#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn len(self) -> u32 {
@@ -104,6 +108,8 @@ impl PitchClassSet {
     }
 
     /// Returns whether the set holds no class.
+    ///
+    /// See [`insert`](Self::insert#examples) for an example.
     #[inline]
     #[must_use]
     pub const fn is_empty(self) -> bool {
@@ -111,6 +117,8 @@ impl PitchClassSet {
     }
 
     /// Returns the classes in ascending order from C.
+    ///
+    /// See [`PitchClassSet`](Self#examples) for an example.
     #[must_use]
     pub const fn iter(self) -> PitchClassSetIter {
         PitchClassSetIter(self.0)
@@ -127,7 +135,9 @@ impl PitchClassSet {
 
     /// Returns an absolute set counted from `root` instead of C.
     ///
-    /// It is the inverse of [`above`](Self::above), and is shown with it.
+    /// It is the inverse of [`above`](Self::above).
+    ///
+    /// See [`PitchClassSet`](Self#examples) for an example.
     #[must_use]
     pub const fn relative_to(self, root: PitchClass) -> Self {
         Self::masked(self.rotated((12 - root.semitones_above_c()) % 12))
