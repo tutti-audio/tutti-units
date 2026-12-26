@@ -180,8 +180,9 @@ impl ParamRange {
     /// # Errors
     ///
     /// - [`RangeError::NoRoomForSteps`] if the ends are equal.
-    /// - [`RangeError::InexactSteps`] if dividing the distance by `steps` and multiplying it back does
-    ///   not give the same number. A whole number of steps over a whole number of units is exact.
+    /// - [`RangeError::InexactSteps`] if dividing the distance by `steps` and multiplying it back
+    ///   does not give the same number. A whole number of steps over a whole number of units is
+    ///   exact.
     ///
     /// # Examples
     ///
@@ -254,8 +255,8 @@ impl ParamRange {
 
     /// Returns where `plain` lies in the range, from 0 at the start to 1 at the end.
     ///
-    /// In a stepped range it gives the position of the nearest step, and a value halfway between two
-    /// steps takes the later one. A range whose ends are equal gives 0.
+    /// In a stepped range it gives the position of the nearest step, and a value halfway between
+    /// two steps takes the later one. A range whose ends are equal gives 0.
     ///
     /// It never limits a value to the range; [`normalize_clamped`](Self::normalize_clamped) does.
     ///
@@ -315,9 +316,9 @@ impl ParamRange {
 
     /// Returns the value at position `normalized`: the start at 0 and the end at 1.
     ///
-    /// A stepped range gives the nearest step, rounding halves away from zero. A range whose ends are
-    /// equal gives that value. The result is always in the range.
-    /// [`ParamRange`](Self#examples) shows it.
+    /// A stepped range gives the nearest step, rounding halves away from zero. A range whose ends
+    /// are equal gives that value. The result is always in the range. [`ParamRange`](Self#examples)
+    /// shows it.
     #[must_use]
     pub fn unnormalize(&self, normalized: Normalized) -> f64 {
         let n = normalized.get();

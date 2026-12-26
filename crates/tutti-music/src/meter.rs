@@ -39,8 +39,8 @@ pub struct TimeSignature {
 impl TimeSignature {
     /// Creates a signature from its top and bottom numbers.
     ///
-    /// Returns `None` unless `beats_per_bar` is from 1 to 64 and `note_value` is a power of two from 1
-    /// to 64.
+    /// Returns `None` unless `beats_per_bar` is from 1 to 64 and `note_value` is a power of two
+    /// from 1 to 64.
     ///
     /// # Examples
     ///
@@ -243,10 +243,10 @@ fn floor_div_rem(value: BeatDuration, unit: BeatDuration) -> (i64, BeatDuration)
 /// saturates at the last bar on its side, with `bar_start` that bar's start and the offset
 /// inside the bar, and a NaN beat reads as `origin`.
 ///
-/// Shared by [`TimeSignature::bar_at`] and [`MeterMap::bar_at`]: the constant case passes beat 0, bar 1 and no
-/// last bar, and [`MeterMap`] passes the start of whichever segment `beat` lands
-/// in and, before the last change, the index of that segment's last bar, so a
-/// position just under the next change stays in this segment.
+/// Shared by [`TimeSignature::bar_at`] and [`MeterMap::bar_at`]: the constant case passes beat 0,
+/// bar 1 and no last bar, and [`MeterMap`] passes the start of whichever segment `beat` lands in
+/// and, before the last change, the index of that segment's last bar, so a position just under the
+/// next change stays in this segment.
 #[inline]
 fn bar_position_within(
     beat: Beat,

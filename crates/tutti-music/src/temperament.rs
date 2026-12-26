@@ -64,7 +64,8 @@ impl Temperament {
     /// # Errors
     ///
     /// - [`TemperamentError::Empty`] if `divisions` is 0.
-    /// - The errors of [`from_cents`](Self::from_cents) if `period` is not finite or not above zero.
+    /// - The errors of [`from_cents`](Self::from_cents) if `period` is not finite or not above
+    ///   zero.
     ///
     /// # Examples
     ///
@@ -94,8 +95,8 @@ impl Temperament {
     ///
     /// # Errors
     ///
-    /// Returns a [`TemperamentError`] if the list is empty, a step is not finite, or the last step is
-    /// not above zero.
+    /// Returns a [`TemperamentError`] if the list is empty, a step is not finite, or the last step
+    /// is not above zero.
     ///
     /// # Examples
     ///
@@ -129,8 +130,8 @@ impl Temperament {
     ///
     /// # Errors
     ///
-    /// Returns [`TemperamentError::Empty`] if the list is empty, and [`TemperamentError::Period`] if
-    /// the last ratio is not above 1.
+    /// Returns [`TemperamentError::Empty`] if the list is empty, and [`TemperamentError::Period`]
+    /// if the last ratio is not above 1.
     ///
     /// # Examples
     ///
@@ -192,8 +193,8 @@ impl Temperament {
     ///
     /// # Examples
     ///
-    /// Rooted on C, step 6 is F sharp (729/512, not the G flat 1024/729). One fifth does not close the
-    /// circle, the one from F sharp up to the next D flat. It is called the *wolf*:
+    /// Rooted on C, step 6 is F sharp (729/512, not the G flat 1024/729). One fifth does not close
+    /// the circle, the one from F sharp up to the next D flat. It is called the *wolf*:
     ///
     /// ```
     /// use tutti_music::Temperament;

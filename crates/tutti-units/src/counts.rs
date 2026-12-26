@@ -68,7 +68,8 @@ impl Losses {
     ///
     /// # Examples
     ///
-    /// Each constructor fills one count. Lost, evicted and refused events count as dropped, and late ones do not:
+    /// Each constructor fills one count. Lost, evicted and refused events count as dropped, and
+    /// late ones do not:
     ///
     /// ```
     /// use tutti_units::Losses;

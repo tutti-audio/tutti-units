@@ -94,8 +94,9 @@ impl Db {
 
     /// Returns this level in nepers, `db * ln(10) / 20`.
     ///
-    /// This is the neper of a field quantity such as amplitude, as the amplitude conversions
-    /// of `Db` use: 20 dB is a factor of 10 in amplitude, which is `ln(10)` nepers. The result is a bare `f64`.
+    /// This is the neper of a field quantity such as amplitude, as the amplitude conversions of
+    /// `Db` use: 20 dB is a factor of 10 in amplitude, which is `ln(10)` nepers. The result is a
+    /// bare `f64`.
     ///
     /// ```
     /// use tutti_units::Db;
@@ -259,8 +260,9 @@ impl Amplitude {
 /// negative number has no logarithm: use [`to_amplitude`](Gain::to_amplitude) or
 /// [`magnitude`](Gain::magnitude) where a level is meant.
 ///
-/// For the coefficient of an all-pass filter, use [`AllPassCoefficient`](crate::AllPassCoefficient).
-/// For the amount that a delay feeds back, use [`Feedback`].
+/// For the coefficient of an all-pass filter, use
+/// [`AllPassCoefficient`](crate::AllPassCoefficient). For the amount that a delay feeds back, use
+/// [`Feedback`].
 ///
 /// # Arithmetic
 ///
@@ -536,14 +538,17 @@ impl TryFrom<(f64, f64)> for Ballistics {
 /// let _ = Db::new(-6.0) / Db::new(-3.0);
 /// ```
 ///
-/// - `Amplitude + Amplitude`: cascading gains multiply; summing is what the signals do, not their gains.
+/// - `Amplitude + Amplitude`: cascading gains multiply; summing is what the signals do, not their
+///   gains.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Amplitude;
 /// let _ = Amplitude::new(0.5) + Amplitude::new(0.25);
 /// ```
 ///
-/// - `Gain * f64`, `f64 * Gain`, `Gain / f64`: `Amplitude` is scalable, so the same `x * 0.5` would scale the gain there, and a gain here is a multiplier of a signal, not a value to scale. Compose with `Gain * Gain`.
+/// - `Gain * f64`, `f64 * Gain`, `Gain / f64`: `Amplitude` is scalable, so the same `x * 0.5` would
+///   scale the gain there, and a gain here is a multiplier of a signal, not a value to scale.
+///   Compose with `Gain * Gain`.
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::Gain;
@@ -560,7 +565,9 @@ impl TryFrom<(f64, f64)> for Ballistics {
 /// let _ = Gain::new(0.5) / 2.0;
 /// ```
 ///
-/// - `Gain / Gain`, `Gain::to_db`: a quotient divides by a zero gain, and a negative gain has no logarithm. `Gain::recip` refuses a non-finite reciprocal; `to_amplitude` gives the `Amplitude` that `Db::from_amplitude` turns into the level.
+/// - `Gain / Gain`, `Gain::to_db`: a quotient divides by a zero gain, and a negative gain has no
+///   logarithm. `Gain::recip` refuses a non-finite reciprocal; `to_amplitude` gives the `Amplitude`
+///   that `Db::from_amplitude` turns into the level.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Gain;
@@ -572,21 +579,27 @@ impl TryFrom<(f64, f64)> for Ballistics {
 /// let _ = Db::from_amplitude(Gain::new(0.5));
 /// ```
 ///
-/// - `From<Gain> for Amplitude`: a negative gain has no amplitude. `to_amplitude` refuses it; `magnitude` names dropping the sign. (`From<Amplitude> for Gain` is present: total and lossless.)
+/// - `From<Gain> for Amplitude`: a negative gain has no amplitude. `to_amplitude` refuses it;
+///   `magnitude` names dropping the sign. (`From<Amplitude> for Gain` is present: total and
+///   lossless.)
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::{Amplitude, Gain};
 /// let _: Amplitude = Gain::new(0.5).into();
 /// ```
 ///
-/// - An `f32` twin of a unit or of a converter (`Db::to_amplitude_f32`): the level units are `f64`, and a routine that runs in `f32` narrows the value once per block, not per call.
+/// - An `f32` twin of a unit or of a converter (`Db::to_amplitude_f32`): the level units are `f64`,
+///   and a routine that runs in `f32` narrows the value once per block, not per call.
 ///
 /// ```compile_fail,E0599
 /// use tutti_units::Db;
 /// let _ = Db::new(-6.0).to_amplitude_f32();
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a
+///   bare float must not become a unit unnamed at the call site, and a unit must not leave as a
+///   float by an `.into()` that hides which quantity it was. Build with `new`, read with `get`
+///   (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Db;

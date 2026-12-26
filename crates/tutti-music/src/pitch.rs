@@ -313,8 +313,8 @@ impl Note {
 
     /// Returns the note `by` semitones away.
     ///
-    /// A fraction of a semitone is cut off toward zero, since no note lies between two piano keys. To
-    /// go there, take the [`frequency`](Self::frequency) and change it.
+    /// A fraction of a semitone is cut off toward zero, since no note lies between two piano keys.
+    /// To go there, take the [`frequency`](Self::frequency) and change it.
     ///
     /// Returns `None` if `by` is NaN, or if the new octave does not fit an `i8`.
     ///

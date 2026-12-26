@@ -20,9 +20,9 @@
 pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
     /// Creates a value from an `f64` that is already in this unit.
     ///
-    /// A plain type such as [`Db`](crate::Db) keeps the number as it is, even NaN. A type with a range
-    /// moves a value outside it to the nearest end. NaN becomes the type's neutral value, or its
-    /// smallest value if it has none.
+    /// A plain type such as [`Db`](crate::Db) keeps the number as it is, even NaN. A type with a
+    /// range moves a value outside it to the nearest end. NaN becomes the type's neutral value, or
+    /// its smallest value if it has none.
     ///
     /// Use `new` on such a type to get `None` instead. To convert between units, use a named method
     /// such as [`Db::from_amplitude`](crate::Db::from_amplitude).
@@ -41,14 +41,15 @@ pub trait Unit: Quantity + Clone + core::fmt::Debug + PartialEq {
 
     /// Whether values of this type are angles on a circle, where 359 degrees is next to 0.
     ///
-    /// A move between two such values takes the shorter way round. It is `false` unless the type lists
-    /// the `Circular` ability, as [`Azimuth`](crate::Azimuth) does.
+    /// A move between two such values takes the shorter way round. It is `false` unless the type
+    /// lists the `Circular` ability, as [`Azimuth`](crate::Azimuth) does.
     const CIRCULAR: bool = false;
 
     /// Creates a value from `v`, or returns `None` if the type does not accept it.
     ///
-    /// A type with a range refuses a value outside it, and every other type refuses NaN and infinity.
-    /// Use this for a number from a user, and [`from_raw`](Self::from_raw) for one you trust.
+    /// A type with a range refuses a value outside it, and every other type refuses NaN and
+    /// infinity. Use this for a number from a user, and [`from_raw`](Self::from_raw) for one you
+    /// trust.
     ///
     /// # Examples
     ///

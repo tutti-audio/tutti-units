@@ -158,9 +158,9 @@ pub trait ParamValue: Copy + PartialEq + Send + Sync + 'static {
 
     /// Returns the value for `cell`, or `None` if `cell` is not a valid value.
     ///
-    /// Use it on a number that someone wants to write. A unit with a range accepts what its own `new`
-    /// accepts, and any other unit accepts a finite number. A stepped value accepts a whole number
-    /// that is a step.
+    /// Use it on a number that someone wants to write. A unit with a range accepts what its own
+    /// `new` accepts, and any other unit accepts a finite number. A stepped value accepts a whole
+    /// number that is a step.
     #[must_use]
     fn checked_from_cell(cell: f64) -> Option<Self> {
         <Self::Encoding as Encoding<Self>>::checked_from_cell(cell)

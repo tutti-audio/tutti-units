@@ -77,8 +77,8 @@ pub enum KbmError {
         /// The size of the map.
         size: u32,
     },
-    /// The values read do not make a mapping: a key above 127, a first key above the last, or a silent
-    /// reference key.
+    /// The values read do not make a mapping: a key above 127, a first key above the last, or a
+    /// silent reference key.
     #[error(transparent)]
     Mapping(#[from] KeyMappingError),
 }

@@ -336,7 +336,8 @@ impl Speed {
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `Azimuth < Azimuth`, `Azimuth.clamp(..)`: a wrapping coordinate has no ordering and no saturating clamp. `wrap` is the constraint.
+/// - `Azimuth < Azimuth`, `Azimuth.clamp(..)`: a wrapping coordinate has no ordering and no
+///   saturating clamp. `wrap` is the constraint.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Azimuth;
@@ -348,7 +349,8 @@ impl Speed {
 /// let _ = Azimuth::new(10.0).clamp(Azimuth::ZERO, Azimuth::new(20.0));
 /// ```
 ///
-/// - `Azimuth + ArcDegrees`: `rotate_by`, which wraps; the operator would not. Same for `Elevation + ArcDegrees` against `Elevation::clamped` over the sum, which clamps.
+/// - `Azimuth + ArcDegrees`: `rotate_by`, which wraps; the operator would not. Same for
+///   `Elevation + ArcDegrees` against `Elevation::clamped` over the sum, which clamps.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::{Azimuth, ArcDegrees};
@@ -360,14 +362,16 @@ impl Speed {
 /// let _ = Elevation::new(80.0).unwrap() + ArcDegrees::new(20.0);
 /// ```
 ///
-/// - `Azimuth - Azimuth`: `shortest_arc_to`; a plain subtraction takes the long way around the seam.
+/// - `Azimuth - Azimuth`: `shortest_arc_to`; a plain subtraction takes the long way around the
+///   seam.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Azimuth;
 /// let _ = Azimuth::new(350.0) - Azimuth::new(10.0);
 /// ```
 ///
-/// - `From<Azimuth> for Radians`, `From<Elevation> for Radians`: units convert by a named method, `to_radians`, so the call site says which angle it turns.
+/// - `From<Azimuth> for Radians`, `From<Elevation> for Radians`: units convert by a named method,
+///   `to_radians`, so the call site says which angle it turns.
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::{Azimuth, Radians};
@@ -379,7 +383,10 @@ impl Speed {
 /// let _: Radians = Elevation::UP.into();
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a
+///   bare float must not become a unit unnamed at the call site, and a unit must not leave as a
+///   float by an `.into()` that hides which quantity it was. Build with `new`, read with `get`
+///   (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Azimuth;

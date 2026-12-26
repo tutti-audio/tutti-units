@@ -31,9 +31,9 @@ pub enum Transition {
     RampTime {
         /// The tempo reached at the next point's beat.
         ///
-        /// `None` means the next point's tempo, so there is no jump. `Some(t)` glides to `t` and then
-        /// jumps to the next point's tempo. [`TempoMap::new`](crate::TempoMap::new) turns an end equal
-        /// to that tempo into `None`.
+        /// `None` means the next point's tempo, so there is no jump. `Some(t)` glides to `t` and
+        /// then jumps to the next point's tempo. [`TempoMap::new`](crate::TempoMap::new) turns an
+        /// end equal to that tempo into `None`.
         end: Option<Bpm>,
     },
     /// The tempo changes by the same amount every beat until the next point.

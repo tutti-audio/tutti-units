@@ -135,8 +135,8 @@ impl TempoSegment {
     /// [`origin_frame`](Self::origin_frame). You decide whether such a beat still counts.
     /// [`first_frame_at_or_after`] does the rounding.
     ///
-    /// Returns `None` if that frame would be before [`Frame::ZERO`], or if the segment does not move
-    /// ([`Bpm::to_frames_per_beat`] is `None`).
+    /// Returns `None` if that frame would be before [`Frame::ZERO`], or if the segment does not
+    /// move ([`Bpm::to_frames_per_beat`] is `None`).
     ///
     /// # Examples
     ///

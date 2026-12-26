@@ -72,8 +72,8 @@ pub struct Scl {
 impl Scl {
     /// Returns the description line, as bytes.
     ///
-    /// The format does not fix the character set. Files of the Scala archive use ISO 8859-1, where each
-    /// byte is one character.
+    /// The format does not fix the character set. Files of the Scala archive use ISO 8859-1, where
+    /// each byte is one character.
     ///
     /// # Examples
     ///

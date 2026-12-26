@@ -63,7 +63,8 @@ impl Chord {
         }
     }
 
-    /// Returns this chord with another bass note, as in the slash chord on [`Chord`](Self#examples).
+    /// Returns this chord with another bass note, as in the slash chord on
+    /// [`Chord`](Self#examples).
     #[must_use]
     pub const fn over(mut self, bass: PitchClass) -> Self {
         self.bass = bass;

@@ -106,7 +106,9 @@ impl Mix {
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `Mix + Mix`, `Mix * f64`, `-Mix`: a blend position does not compose, scale or negate (the derive emits `Neg` only for a symmetric range); half of a crossfade point is not a crossfade point.
+/// - `Mix + Mix`, `Mix * f64`, `-Mix`: a blend position does not compose, scale or negate (the
+///   derive emits `Neg` only for a symmetric range); half of a crossfade point is not a crossfade
+///   point.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Mix;
@@ -123,7 +125,9 @@ impl Mix {
 /// let _ = -Mix::new(0.5).unwrap();
 /// ```
 ///
-/// - `Pan * f64`, `Pan + Pan`: a position on a segment, so the same argument `Mix` makes: half a pan position is not a pan position, and two of them do not sum. Interpolation is a blend of the raw positions (`a (1 - t) + b t`), not a `*`.
+/// - `Pan * f64`, `Pan + Pan`: a position on a segment, so the same argument `Mix` makes: half a
+///   pan position is not a pan position, and two of them do not sum. Interpolation is a blend of
+///   the raw positions (`a (1 - t) + b t`), not a `*`.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Pan;
@@ -135,7 +139,10 @@ impl Mix {
 /// let _ = Pan::new(0.5).unwrap() + Pan::new(0.25).unwrap();
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a
+///   bare float must not become a unit unnamed at the call site, and a unit must not leave as a
+///   float by an `.into()` that hides which quantity it was. Build with `new`, read with `get`
+///   (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Pan;

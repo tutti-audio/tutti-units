@@ -100,8 +100,9 @@ impl TempoMap {
 
     /// Replaces every point by the one tempo `tempo`.
     ///
-    /// The map is then as [`constant`](Self::constant) would build it. It reuses its memory and never
-    /// allocates or frees, so an audio callback that learns the tempo of each block can call it.
+    /// The map is then as [`constant`](Self::constant) would build it. It reuses its memory and
+    /// never allocates or frees, so an audio callback that learns the tempo of each block can call
+    /// it.
     ///
     /// # Examples
     ///
@@ -218,9 +219,9 @@ impl TempoMap {
 
     /// Returns a copy that plays `factor` times as fast.
     ///
-    /// Every tempo is multiplied by `factor`, including the end of each ramp. Points keep their beats
-    /// and their kind of [`Transition`]. The time of every beat, before beat 0 too, is divided by
-    /// `factor`. Allocates.
+    /// Every tempo is multiplied by `factor`, including the end of each ramp. Points keep their
+    /// beats and their kind of [`Transition`]. The time of every beat, before beat 0 too, is
+    /// divided by `factor`. Allocates.
     ///
     /// # Errors
     ///
@@ -360,8 +361,8 @@ impl TempoMap {
 
     /// Returns the time from beat 0 to `beat`.
     ///
-    /// It is negative before beat 0, where the first tempo applies. A [`view`](Self::view) gives the
-    /// same answers faster when you ask about nearby beats one after another.
+    /// It is negative before beat 0, where the first tempo applies. A [`view`](Self::view) gives
+    /// the same answers faster when you ask about nearby beats one after another.
     ///
     /// # Examples
     ///

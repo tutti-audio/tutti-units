@@ -31,9 +31,10 @@ pub(crate) enum Ability {
     Counted,
     /// A count's saturating `+`, `+=` and `Sum`.
     Saturating,
-    /// `Serialize` and `Deserialize`: a float's refusing NaN and infinity through `finite`, a range-checked type's as its raw,
-    /// read back through `TryFrom<Raw>`. `Serde(feature = "name")` carries the cargo feature
-    /// the impls are written under, as `#[cfg(feature = "name")]`; bare `Serde` carries no `cfg`.
+    /// `Serialize` and `Deserialize`: a float's refusing NaN and infinity through `finite`, a
+    /// range-checked type's as its raw, read back through `TryFrom<Raw>`. `Serde(feature = "name")`
+    /// carries the cargo feature the impls are written under, as `#[cfg(feature = "name")]`; bare
+    /// `Serde` carries no `cfg`.
     Serde(Option<LitStr>),
     /// A float's check that it is `NoUninit` (a gauge's value) and `Count` of a count, both of
     /// `tutti-rt-metrics`.
@@ -101,9 +102,9 @@ impl Ability {
     }
 }
 
-/// What every unit without a range has: a float's `new`, `get`, `finite`, `Quantity`, `Unit`, `Display`
-/// a count's `Display`. There is no `From<raw>` and no `From<Self> for raw`:
-/// a bare number becomes a unit by `new` and leaves by `get`, named at the call site.
+/// What every unit without a range has: a float's `new`, `get`, `finite`, `Quantity`, `Unit`,
+/// `Display` a count's `Display`. There is no `From<raw>` and no `From<Self> for raw`: a bare
+/// number becomes a unit by `new` and leaves by `get`, named at the call site.
 pub(crate) fn base(target: Target, form: Form, circular: bool) -> TokenStream2 {
     let Target { ty, .. } = target;
     let units = units_crate();

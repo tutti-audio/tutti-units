@@ -51,7 +51,8 @@
 //! To work with parameters you did not write:
 //!
 //! - [`Controls`]: lists a struct's parameters by name, for a generic editor or a saved project.
-//! - [`ParamRange`]: the lowest and highest value of a parameter, known only while the program runs.
+//! - [`ParamRange`]: the lowest and highest value of a parameter, known only while the program
+//!   runs.
 //! - [`DeclaredUnit`]: the unit of a parameter, as a value.
 //!
 //! # What can be a parameter

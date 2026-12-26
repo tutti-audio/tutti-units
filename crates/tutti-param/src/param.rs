@@ -171,8 +171,8 @@ impl<V: ParamValue> Param<V> {
 
     /// Returns the stored number exactly as it was written.
     ///
-    /// [`load`](Self::load) turns the number into a `V`, which limits it for a unit with a range. It
-    /// loads with `Acquire` ordering and never allocates.
+    /// [`load`](Self::load) turns the number into a `V`, which limits it for a unit with a range.
+    /// It loads with `Acquire` ordering and never allocates.
     ///
     /// # Examples
     ///

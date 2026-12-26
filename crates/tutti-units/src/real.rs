@@ -26,7 +26,8 @@ use crate::{Quantity, RunningPhase};
 ///
 /// # Creating a value
 ///
-/// - [`from_unit`](Real::from_unit): from a quantity such as [`Hz`](crate::Hz) or [`Db`](crate::Db).
+/// - [`from_unit`](Real::from_unit): from a quantity such as [`Hz`](crate::Hz) or
+///   [`Db`](crate::Db).
 /// - [`from_design`](Real::from_design): from a coefficient you computed in `f64`.
 /// - [`lit`](Real::lit): from a literal such as `0.5`.
 /// - [`from_count`](Real::from_count): from an integer.
@@ -106,10 +107,11 @@ pub trait Real:
     fn from_unit<Q: Quantity>(q: Q) -> Self;
     /// Converts a number computed in `f64`, such as a filter coefficient, to this type.
     ///
-    /// Designing in `f64` and converting once at the end keeps the result accurate. A value too large
-    /// for the type becomes `Self::MAX` or `-Self::MAX`, and NaN stays NaN.
+    /// Designing in `f64` and converting once at the end keeps the result accurate. A value too
+    /// large for the type becomes `Self::MAX` or `-Self::MAX`, and NaN stays NaN.
     ///
-    /// It differs from [`from_unit`](Self::from_unit) only in that its argument is not a [`Quantity`].
+    /// It differs from [`from_unit`](Self::from_unit) only in that its argument is not a
+    /// [`Quantity`].
     ///
     /// # Examples
     ///

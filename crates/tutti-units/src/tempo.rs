@@ -427,7 +427,9 @@ impl StretchFactor {
 /// let _ = Bpm::new(120.0).unwrap() - Bpm::new(60.0).unwrap();
 /// ```
 ///
-/// - `Bpm * f64`, `-Bpm`, `Bpm::from(f64)`: each can build a zero, negative or non-finite tempo, which a `Bpm` never is. The named replacement is the checked constructor: scale the raw number (`get`) and call `Bpm::new`, which returns `None` when the result is not a tempo.
+/// - `Bpm * f64`, `-Bpm`, `Bpm::from(f64)`: each can build a zero, negative or non-finite tempo,
+///   which a `Bpm` never is. The named replacement is the checked constructor: scale the raw number
+///   (`get`) and call `Bpm::new`, which returns `None` when the result is not a tempo.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Bpm;
@@ -445,7 +447,10 @@ impl StretchFactor {
 /// ```
 ///
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a
+///   bare float must not become a unit unnamed at the call site, and a unit must not leave as a
+///   float by an `.into()` that hides which quantity it was. Build with `new`, read with `get`
+///   (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Beat;
@@ -457,7 +462,10 @@ impl StretchFactor {
 /// let _: f64 = Beat::new(1.0).into();
 /// ```
 ///
-/// - `BeatDuration * FramesPerBeat`, `FramesPerBeat * f64`, `FramesPerBeat + FramesPerBeat`: a beat span becomes frames only through `FramesPerBeat::to_frames` and frames become beats only through `FramesPerBeat::to_beats`, so every reader groups the product the same way; a scaled or summed rate is a different tempo, made with `Bpm::to_frames_per_beat`.
+/// - `BeatDuration * FramesPerBeat`, `FramesPerBeat * f64`, `FramesPerBeat + FramesPerBeat`: a beat
+///   span becomes frames only through `FramesPerBeat::to_frames` and frames become beats only
+///   through `FramesPerBeat::to_beats`, so every reader groups the product the same way; a scaled
+///   or summed rate is a different tempo, made with `Bpm::to_frames_per_beat`.
 ///
 /// ```compile_fail,E0308
 /// use tutti_units::{BeatDuration, FramesPerBeat};

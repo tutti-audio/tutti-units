@@ -183,8 +183,8 @@ impl Frame {
     /// Returns `None` if `earlier` is later, or if the distance does not fit a [`Samples`] on this
     /// target.
     ///
-    /// There is no `Frame - Frame`, because an unsigned subtraction either wraps or stops at zero, and
-    /// both hide an order that is the wrong way round.
+    /// There is no `Frame - Frame`, because an unsigned subtraction either wraps or stops at zero,
+    /// and both hide an order that is the wrong way round.
     ///
     /// See the [type's example](Frame#examples).
     #[inline]

@@ -112,11 +112,11 @@ impl<'a> TempoView<'a> {
     ///
     /// A jump in tempo never counts as a slope: the span stops where the point containing `from`
     /// ends. The result is exact for [`Transition::RampTime`](crate::Transition::RampTime), and an
-    /// average over the span for [`Transition::RampBeats`](crate::Transition::RampBeats). It is zero
-    /// for a step, an empty span or `to <= from`.
+    /// average over the span for [`Transition::RampBeats`](crate::Transition::RampBeats). It is
+    /// zero for a step, an empty span or `to <= from`.
     ///
-    /// Divide by the sample rate for an increase per sample, such as CLAP's `tempo_inc`. No unit type
-    /// covers this quantity, so it is a bare `f64`.
+    /// Divide by the sample rate for an increase per sample, such as CLAP's `tempo_inc`. No unit
+    /// type covers this quantity, so it is a bare `f64`.
     ///
     /// # Examples
     ///
@@ -219,8 +219,8 @@ impl<'a> TempoView<'a> {
 
     /// Returns the number of frames from beat `from` to beat `to`.
     ///
-    /// It is negative when `to` is before `from`, and rounds up as [`first_frame_at_or_after`] does.
-    /// The tempo may change anywhere between the two beats.
+    /// It is negative when `to` is before `from`, and rounds up as [`first_frame_at_or_after`]
+    /// does. The tempo may change anywhere between the two beats.
     ///
     /// [`first_frame_at_or_after`]: crate::first_frame_at_or_after
     ///
@@ -273,8 +273,8 @@ impl<'a> TempoView<'a> {
 
     /// Returns the stretch of frames around `frame` to play at one tempo.
     ///
-    /// Use it to drive code that cannot follow a ramp. You choose `grid`, the longest a cell may be,
-    /// in frames. Cells end at every multiple of `grid` and at every point of the map
+    /// Use it to drive code that cannot follow a ramp. You choose `grid`, the longest a cell may
+    /// be, in frames. Cells end at every multiple of `grid` and at every point of the map
     /// ([`next_change`](Self::next_change)).
     ///
     /// # Examples
@@ -302,8 +302,9 @@ impl<'a> TempoView<'a> {
     /// Where the tempo is steady, the cell has exactly that tempo. During a ramp it has the average
     /// over its frames, so that the beat is right at both ends.
     ///
-    /// Between the ends the beat is off by a small fraction of a frame, which shrinks with the square
-    /// of `grid`. A ramp from 60 to 240 over 8 beats is about 0.04 frames off at a grid of 128.
+    /// Between the ends the beat is off by a small fraction of a frame, which shrinks with the
+    /// square of `grid`. A ramp from 60 to 240 over 8 beats is about 0.04 frames off at a grid of
+    /// 128.
     ///
     /// # Blocks
     ///

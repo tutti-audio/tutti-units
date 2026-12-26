@@ -141,7 +141,8 @@ impl KeyMapping {
     /// # Errors
     ///
     /// - [`KeyMappingError::Key`] if a key is above 127.
-    /// - [`KeyMappingError::Reference`] if `reference` has no interval from 440 Hz that is an `f64`.
+    /// - [`KeyMappingError::Reference`] if `reference` has no interval from 440 Hz that is an
+    ///   `f64`.
     ///
     /// # Examples
     ///
@@ -179,8 +180,8 @@ impl KeyMapping {
     /// `degrees` gives the step of each key from the middle key up. `None` leaves a key silent, and
     /// so do keys past the end of the list. A step may be any number, and several keys may play it.
     ///
-    /// The pattern repeats every `size` keys, also below the middle key. Each repeat is higher by the
-    /// pitch of step `formal_octave`, the step that counts as an octave.
+    /// The pattern repeats every `size` keys, also below the middle key. Each repeat is higher by
+    /// the pitch of step `formal_octave`, the step that counts as an octave.
     ///
     /// # Errors
     ///

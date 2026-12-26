@@ -77,8 +77,8 @@ impl Hz {
     /// The result is the interval between the two pitches. Convert it to cents with
     /// [`Cents::from_pitch_ratio`](crate::Cents::from_pitch_ratio).
     ///
-    /// Returns `None` where the quotient is not a [`FrequencyRatio`]: a zero, negative or non-finite
-    /// frequency, or a quotient past `f64::MAX`.
+    /// Returns `None` where the quotient is not a [`FrequencyRatio`]: a zero, negative or
+    /// non-finite frequency, or a quotient past `f64::MAX`.
     ///
     /// # Examples
     ///
@@ -302,7 +302,10 @@ impl SampleRate {
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a
+///   bare float must not become a unit unnamed at the call site, and a unit must not leave as a
+///   float by an `.into()` that hides which quantity it was. Build with `new`, read with `get`
+///   (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Hz;
@@ -314,7 +317,9 @@ impl SampleRate {
 /// let _: f64 = Hz::new(440.0).into();
 /// ```
 ///
-/// - Reciprocal operators (`1.0 / Hz`, `Seconds / Hz`): a frequency and a period are one quantity read two ways, and `Hz::period` / `Seconds::frequency` are the one route, with their `None` for a value that has no reciprocal.
+/// - Reciprocal operators (`1.0 / Hz`, `Seconds / Hz`): a frequency and a period are one quantity
+///   read two ways, and `Hz::period` / `Seconds::frequency` are the one route, with their `None`
+///   for a value that has no reciprocal.
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Hz;

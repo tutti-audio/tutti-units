@@ -73,8 +73,8 @@ impl SmpteFrameRate {
 
     /// Returns the exact number of frames in a number of seconds, as `(frames, seconds)`.
     ///
-    /// Rates such as 30000/1001 cannot be written exactly as an `f64`, so use this fraction over long
-    /// spans of time.
+    /// Rates such as 30000/1001 cannot be written exactly as an `f64`, so use this fraction over
+    /// long spans of time.
     ///
     /// # Examples
     ///
@@ -121,8 +121,8 @@ impl SmpteFrameRate {
 
     /// Returns the number of frames in 24 hours of timecode.
     ///
-    /// The hours start again after this many ([`SmpteTimecode::from_frame_count`]). A drop-frame day
-    /// has fewer, since numbers are skipped: 144 ten-minute spans of 17 982 frames.
+    /// The hours start again after this many ([`SmpteTimecode::from_frame_count`]). A drop-frame
+    /// day has fewer, since numbers are skipped: 144 ten-minute spans of 17 982 frames.
     ///
     /// # Examples
     ///
@@ -384,9 +384,9 @@ impl SmpteTimecode {
 
     /// Creates a timecode from its four numbers and a rate.
     ///
-    /// Returns `None` unless `hours` is below 24, `minutes` and `seconds` are below 60, and `frames` is
-    /// below [`labels_per_second`](SmpteFrameRate::labels_per_second). (MIDI Time Code has room for 32
-    /// hours; a clock uses 24.)
+    /// Returns `None` unless `hours` is below 24, `minutes` and `seconds` are below 60, and
+    /// `frames` is below [`labels_per_second`](SmpteFrameRate::labels_per_second). (MIDI Time Code
+    /// has room for 32 hours; a clock uses 24.)
     ///
     /// The numbers that drop-frame skips are accepted, and [`frame_count`](Self::frame_count) reads
     /// each as the next one that occurs.
@@ -621,8 +621,8 @@ const FRAMES_BITS: u32 = 8;
 impl SmpteTimecode {
     /// Packs the timecode into a `u32`, for example to keep it in one atomic.
     ///
-    /// From the low bit: hours in bits 0 to 4, minutes in 5 to 10, seconds in 11 to 16, frames in 17
-    /// to 24, and the rate above.
+    /// From the low bit: hours in bits 0 to 4, minutes in 5 to 10, seconds in 11 to 16, frames in
+    /// 17 to 24, and the rate above.
     ///
     /// # Examples
     ///

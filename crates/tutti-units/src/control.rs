@@ -139,8 +139,8 @@ pub struct Normalized(f64);
 impl Normalized {
     /// Returns how much of `total` is `done`, as a value from 0.0 to 1.0.
     ///
-    /// A `done` larger than `total` gives 1.0. If `total` is zero the result is 1.0, or 0.0 if `done`
-    /// is also zero.
+    /// A `done` larger than `total` gives 1.0. If `total` is zero the result is 1.0, or 0.0 if
+    /// `done` is also zero.
     ///
     /// # Examples
     ///
@@ -159,7 +159,9 @@ impl Normalized {
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `Bipolar + Bipolar`, `Bipolar * f64`: a sum or a scaled amount can leave `-1..=1`. Do the arithmetic on the raw number and call `Bipolar::new` (or `clamped`). `Neg` stays: the other sign of an amount is in range.
+/// - `Bipolar + Bipolar`, `Bipolar * f64`: a sum or a scaled amount can leave `-1..=1`. Do the
+///   arithmetic on the raw number and call `Bipolar::new` (or `clamped`). `Neg` stays: the other
+///   sign of an amount is in range.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Bipolar;
@@ -171,7 +173,9 @@ impl Normalized {
 /// let _ = Bipolar::new(0.5).unwrap() * 0.5;
 /// ```
 ///
-/// - `Velocity * f64`: `scaled`, which clamps. The bare operator reads as half as loud, and velocity to loudness is the instrument's mapping, not arithmetic's: a patch may be louder at low velocity.
+/// - `Velocity * f64`: `scaled`, which clamps. The bare operator reads as half as loud, and
+///   velocity to loudness is the instrument's mapping, not arithmetic's: a patch may be louder at
+///   low velocity.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Velocity;
@@ -185,14 +189,19 @@ impl Normalized {
 /// let _ = Velocity::new(0.5) + Velocity::new(0.25);
 /// ```
 ///
-/// - `Velocity` is not an `Amplitude`, even though the ranges coincide: `sample * velocity` is not just meaningless but plausible, since it compiles as a volume dip and sounds like a quiet note.
+/// - `Velocity` is not an `Amplitude`, even though the ranges coincide: `sample * velocity` is not
+///   just meaningless but plausible, since it compiles as a volume dip and sounds like a quiet
+///   note.
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::{Amplitude, Velocity};
 /// let _: Amplitude = Velocity::new(0.5).into();
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a
+///   bare float must not become a unit unnamed at the call site, and a unit must not leave as a
+///   float by an `.into()` that hides which quantity it was. Build with `new`, read with `get`
+///   (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Velocity;

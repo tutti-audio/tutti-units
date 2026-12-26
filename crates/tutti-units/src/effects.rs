@@ -331,8 +331,8 @@ pub struct ModulationIndex(f64);
 impl ModulationIndex {
     /// Returns the index multiplied by `factor`.
     ///
-    /// Returns `None` if the result is not a valid index: `factor` is negative or NaN, or the product
-    /// overflows.
+    /// Returns `None` if the result is not a valid index: `factor` is negative or NaN, or the
+    /// product overflows.
     ///
     /// # Examples
     ///
@@ -394,7 +394,8 @@ pub struct BitDepth(f64);
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `Feedback * f64`: scaling walks a coefficient across the stability bound unchecked. `Feedback::new` / `from_raw` are the ways in.
+/// - `Feedback * f64`: scaling walks a coefficient across the stability bound unchecked.
+///   `Feedback::new` / `from_raw` are the ways in.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Feedback;
@@ -408,7 +409,9 @@ pub struct BitDepth(f64);
 /// let _ = Drive::new(1.0) * 2.0;
 /// ```
 ///
-/// - `BitDepth + BitDepth`, `BitDepth * f64`: a word length is chosen, not accumulated, and twice the bits is not twice anything audible (about 6 dB of signal-to-noise ratio per bit). A depth from a number is `BitDepth::new` (refusing) or `BitDepth::clamped` (saturating).
+/// - `BitDepth + BitDepth`, `BitDepth * f64`: a word length is chosen, not accumulated, and twice
+///   the bits is not twice anything audible (about 6 dB of signal-to-noise ratio per bit). A depth
+///   from a number is `BitDepth::new` (refusing) or `BitDepth::clamped` (saturating).
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::BitDepth;
@@ -420,7 +423,10 @@ pub struct BitDepth(f64);
 /// let _ = BitDepth::new(8.0).unwrap() * 2.0;
 /// ```
 ///
-/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a bare float must not become a unit unnamed at the call site, and a unit must not leave as a float by an `.into()` that hides which quantity it was. Build with `new`, read with `get` (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
+/// - `From<raw> for Unit`, `From<Unit> for raw`, so `.into()` between a unit and its bare number: a
+///   bare float must not become a unit unnamed at the call site, and a unit must not leave as a
+///   float by an `.into()` that hides which quantity it was. Build with `new`, read with `get`
+///   (generic code: the `Unit` trait's `from_raw` / `Quantity::get`).
 ///
 /// ```compile_fail,E0277
 /// use tutti_units::Drive;
@@ -431,7 +437,9 @@ pub struct BitDepth(f64);
 /// use tutti_units::Drive;
 /// let _: f64 = Drive::new(1.0).into();
 /// ```
-/// - `HoldFactor + HoldFactor`, `HoldFactor * f64`: a hold is a count of frames read after rounding; a sum or a scaled factor can fall below 1. Build the new factor from the raw number with `HoldFactor::new` (refusing) or `HoldFactor::clamped`.
+/// - `HoldFactor + HoldFactor`, `HoldFactor * f64`: a hold is a count of frames read after
+///   rounding; a sum or a scaled factor can fall below 1. Build the new factor from the raw number
+///   with `HoldFactor::new` (refusing) or `HoldFactor::clamped`.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::HoldFactor;

@@ -176,8 +176,8 @@ impl PhaseIncrement {
     ///
     /// # Examples
     ///
-    /// To stop an oscillator at Nyquist, first replace a frequency that is not finite, then limit the
-    /// increment with [`clamp`](Self::clamp):
+    /// To stop an oscillator at Nyquist, first replace a frequency that is not finite, then limit
+    /// the increment with [`clamp`](Self::clamp):
     ///
     /// ```
     /// use tutti_units::{Hz, PhaseIncrement, SampleRate};
@@ -492,7 +492,8 @@ impl Radians {
 /// What a domain deliberately lacks is as load-bearing as what it has. Each omitted
 /// operator below is a `compile_fail` example, so adding the operator fails a test.
 ///
-/// - `Radians < Radians`, `Radians.clamp(..)`: the same, for the radian coordinate; `wrapped_signed` is the constraint.
+/// - `Radians < Radians`, `Radians.clamp(..)`: the same, for the radian coordinate;
+///   `wrapped_signed` is the constraint.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Radians;
@@ -504,7 +505,8 @@ impl Radians {
 /// let _ = Radians::new(1.0).clamp(Radians::ZERO, Radians::new(2.0));
 /// ```
 ///
-/// - `Phase + Phase`, `Phase * f64`: a cycle position. `clamp` and `clamped` exist with every range type, but a phase past the end of a cycle belongs at the start of the next: use `wrapped`.
+/// - `Phase + Phase`, `Phase * f64`: a cycle position. `clamp` and `clamped` exist with every range
+///   type, but a phase past the end of a cycle belongs at the start of the next: use `wrapped`.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Phase;
@@ -517,7 +519,8 @@ impl Radians {
 /// ```
 ///
 ///
-/// - `Phase % Phase`: `%` is one of the two sign-preserving wraps this type was introduced to eliminate. `wrapped` is the only wrap.
+/// - `Phase % Phase`: `%` is one of the two sign-preserving wraps this type was introduced to
+///   eliminate. `wrapped` is the only wrap.
 ///
 /// ```compile_fail,E0369
 /// use tutti_units::Phase;
