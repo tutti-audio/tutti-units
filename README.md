@@ -22,14 +22,16 @@ tutti-units = { git = "https://github.com/tutti-audio/tutti-units" }
 ```rust
 use tutti_units::{Db, Mix, SampleRate, Seconds};
 
-let rate = SampleRate::new(48_000.0).unwrap();
-let attack = Seconds::new(0.010);
-assert_eq!(attack.to_samples(rate).get(), 480);
+fn main() {
+    let rate = SampleRate::new(48_000.0).unwrap();
+    let attack = Seconds::new(0.010);
+    assert_eq!(attack.to_samples(rate).get(), 480);
 
-// Levels in decibels add.
-assert_eq!(Db::new(-6.0) + Db::new(3.0), Db::new(-3.0));
-// Out of range is refused, never silently changed.
-assert!(Mix::new(1.5).is_none());
+    // Levels in decibels add.
+    assert_eq!(Db::new(-6.0) + Db::new(3.0), Db::new(-3.0));
+    // Out of range is refused, never silently changed.
+    assert!(Mix::new(1.5).is_none());
+}
 ```
 
 If you also use another tutti-audio crate, give this dependency the `rev` that crate is built with, or Cargo builds two copies whose types do not match.
