@@ -118,8 +118,8 @@
 //!   they can be kept in that crate's atomic counter. The crate is re-exported as
 //!   `tutti_rt_metrics`. Deriving [`Unit`](derive@Unit) with `Atomic` on a count needs it.
 //!   Without the feature, this crate depends on nothing that uses atomics. The float types
-//!   can be kept in a `tutti_rt_metrics::gauge` either way: they are `bytemuck::NoUninit`. The
-//!   `bytemuck` crate is re-exported as `bytemuck`.
+//!   can be kept in a `tutti_rt_metrics::gauge` either way: they are `bytemuck::NoUninit`,
+//!   and `bytemuck` is re-exported.
 //! - `serde`: implements `Serialize` and `Deserialize` for the quantity types, except
 //!   [`RunningPhase`] and [`PhaseStep`], whose pages say why. Reading refuses a value outside
 //!   a type's range, and NaN or infinity for a float.
