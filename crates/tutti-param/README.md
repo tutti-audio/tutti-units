@@ -9,6 +9,7 @@ Turn a knob while sound is playing, without clicks from a stalled audio thread.
 - Each setting knows its unit, so a frequency cannot be given a volume.
 - Switches and modes work like knobs.
 - List the settings of a synth or an effect by name, for an editor or a saved project.
+- Learn which of thousands of settings were changed, to send only those to a device or a plugin.
 
 ## Example
 
@@ -69,6 +70,32 @@ fn main() {
     assert_eq!(Hz::checked_from_cell(f64::NAN), None);
 }
 ```
+
+A *bank* is for many settings that something else needs to hear of, such as the faders of a
+mixing desk. Its one reader learns which were changed, and can follow what the desk says without
+sending it back:
+
+```rust
+use tutti_param::bank;
+use tutti_param::tutti_units::Normalized;
+
+fn main() {
+    let (faders, mut changed) = bank((0..3000).map(|_| 0.0));
+    faders.param::<Normalized>(7).expect("a fader").store(Normalized::MAX);
+
+    let mut to_desk = Vec::new();
+    changed.drain(|fader, position| {
+        to_desk.push((fader, position));
+        true // sent
+    });
+    assert_eq!(to_desk, [(7, 1.0)]);
+
+    assert!(changed.follow(12, 0.25)); // a hand moved fader 12
+}
+```
+
+With the `notify` feature a change also wakes the thread that sends, so that it need not look by
+itself; [`examples/mixing_desk.rs`](examples/mixing_desk.rs) does that.
 
 The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-param/src/lib.rs)
 says which type to use for what. Build it with `cargo doc --open -p tutti-param`.

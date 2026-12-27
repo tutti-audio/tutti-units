@@ -42,6 +42,8 @@
 //!
 //! - [`Param`]: one value with its unit.
 //! - [`ParamCell`]: the same value as a bare number, for a list that mixes units.
+//! - [`bank`](bank()): many cells of which a reader learns which were written, such as the
+//!   thousands of parameters of a device or a plugin.
 //!
 //! To name a parameter:
 //!
@@ -80,9 +82,12 @@
 //!
 //! # Crate features
 //!
+//! - `notify` (off by default): a write to a cell of a bank can wake its reader, through
+//!   `tutti-rt-notify`. It needs `std`.
 //! - `serde` (off by default): `Serialize` and `Deserialize` for [`ParamId`] and [`ParamRange`].
 //!
-//! The crate is `no_std`, needs `alloc` and native 64-bit atomics, and has no `unsafe` code.
+//! Without `notify` the crate is `no_std`. It needs `alloc` and native 64-bit atomics, and has no
+//! `unsafe` code.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 #![no_std]
@@ -95,18 +100,23 @@ compile_error!(
 );
 
 extern crate alloc;
+#[cfg(feature = "notify")]
+extern crate std;
 
+mod bank;
 mod controls;
 mod id;
 mod key;
 mod param;
 mod range;
 mod stepped;
+mod sync;
 mod value;
 
 // `ParamCell`'s conversions name `atomic_float`'s type, so the dependency is part of this
 // crate's API.
 pub use atomic_float;
+pub use bank::{ParamBank, ParamWrites, bank};
 pub use controls::{Controls, NamedParam, ParamList};
 pub use id::ParamId;
 pub use key::ParamKey;

@@ -719,11 +719,14 @@ dependencies = [
 name = "tutti-param"
 version = "0.1.0"
 dependencies = [
+ "assert_no_alloc",
  "atomic_float",
  "libm",
+ "loom",
  "serde",
  "serde_json",
  "thiserror",
+ "tutti-rt-notify",
  "tutti-units",
  "tutti-units-derive",
 ]
@@ -737,6 +740,20 @@ dependencies = [
  "bytemuck",
  "loom",
 ]
+
+[[package]]
+name = "tutti-rt-notify"
+version = "0.1.0"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=22c99620604a85db60f4042acb035b0eabaef97e#22c99620604a85db60f4042acb035b0eabaef97e"
+dependencies = [
+ "loom",
+ "tutti-rt-scope",
+]
+
+[[package]]
+name = "tutti-rt-scope"
+version = "0.1.0"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=22c99620604a85db60f4042acb035b0eabaef97e#22c99620604a85db60f4042acb035b0eabaef97e"
 
 [[package]]
 name = "tutti-tempo"
