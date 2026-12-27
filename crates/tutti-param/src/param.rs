@@ -2,9 +2,10 @@ use core::marker::PhantomData;
 use core::sync::atomic::Ordering;
 
 use alloc::sync::Arc;
-use atomic_float::AtomicF64;
 
 use crate::ParamValue;
+use crate::bank::Record;
+use crate::sync::AtomicF64;
 
 /// A parameter's value as a bare number, without its unit.
 ///
@@ -28,8 +29,18 @@ use crate::ParamValue;
 /// cell.store(880.0, Ordering::Release);
 /// assert_eq!(param.load(), Hz::new(880.0));
 /// ```
-#[derive(Clone, Debug)]
-pub struct ParamCell(Arc<AtomicF64>);
+#[derive(Clone)]
+pub struct ParamCell {
+    value: Arc<AtomicF64>,
+    /// Set for a cell of a [`bank`](crate::bank()).
+    record: Option<Arc<Record>>,
+}
+
+impl core::fmt::Debug for ParamCell {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_tuple("ParamCell").field(&self.value).finish()
+    }
+}
 
 impl ParamCell {
     /// Returns the number, loaded with the given memory ordering.
@@ -37,7 +48,7 @@ impl ParamCell {
     /// [`ParamCell`](Self#examples) shows writing and reading a cell.
     #[inline]
     pub fn load(&self, order: Ordering) -> f64 {
-        self.0.load(order)
+        self.value.load(order)
     }
 
     /// Stores `value` with the given memory ordering.
@@ -45,7 +56,10 @@ impl ParamCell {
     /// See [`ParamCell`](Self#examples) for an example.
     #[inline]
     pub fn store(&self, value: f64, order: Ordering) {
-        self.0.store(value, order);
+        match &self.record {
+            None => self.value.store(value, order),
+            Some(record) => record.write(value, order),
+        }
     }
 
     /// Returns a new cell with the current value, shared with nobody.
@@ -67,7 +81,10 @@ impl ParamCell {
     /// ```
     #[must_use]
     pub fn to_unshared(&self) -> Self {
-        Self(Arc::new(AtomicF64::new(self.0.load(Ordering::Acquire))))
+        Self {
+            value: Arc::new(AtomicF64::new(self.value.load(Ordering::Acquire))),
+            record: None,
+        }
     }
 
     /// Returns `true` if both are the same cell.
@@ -75,19 +92,33 @@ impl ParamCell {
     /// See [`to_unshared`](Self::to_unshared) for an example.
     #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(&self.value, &other.value)
+    }
+
+    pub(crate) fn recorded(record: Arc<Record>) -> Self {
+        Self {
+            value: Arc::clone(&record.value),
+            record: Some(record),
+        }
     }
 }
 
+// Loom's cell is another type, which the API does not name.
+#[cfg(not(tutti_param_loom))]
 impl From<Arc<AtomicF64>> for ParamCell {
-    fn from(c: Arc<AtomicF64>) -> Self {
-        Self(c)
+    fn from(value: Arc<AtomicF64>) -> Self {
+        Self {
+            value,
+            record: None,
+        }
     }
 }
 
+/// The bare number. A store to it is not reported by the [`bank`](crate::bank()) the cell is of.
+#[cfg(not(tutti_param_loom))]
 impl From<ParamCell> for Arc<AtomicF64> {
-    fn from(c: ParamCell) -> Self {
-        c.0
+    fn from(cell: ParamCell) -> Self {
+        cell.value
     }
 }
 
@@ -147,6 +178,8 @@ impl From<ParamCell> for Arc<AtomicF64> {
 /// is rather than in a `Param`.
 pub struct Param<V: ParamValue> {
     inner: Arc<AtomicF64>,
+    /// Set for a cell of a [`bank`](crate::bank()).
+    record: Option<Arc<Record>>,
     _value: PhantomData<fn() -> V>,
 }
 
@@ -156,6 +189,7 @@ impl<V: ParamValue> Param<V> {
     pub fn new(v: V) -> Self {
         Self {
             inner: Arc::new(AtomicF64::new(v.to_cell())),
+            record: None,
             _value: PhantomData,
         }
     }
@@ -201,7 +235,10 @@ impl<V: ParamValue> Param<V> {
     /// See [`Param`](Self#examples) for an example.
     #[inline]
     pub fn store(&self, v: V) {
-        self.inner.store(v.to_cell(), Ordering::Release);
+        match &self.record {
+            None => self.inner.store(v.to_cell(), Ordering::Release),
+            Some(record) => record.write(v.to_cell(), Ordering::Release),
+        }
     }
 
     /// Returns `true` if both share one value.
@@ -254,7 +291,18 @@ impl<V: ParamValue> Param<V> {
     #[inline]
     #[must_use]
     pub fn to_cell(&self) -> ParamCell {
-        ParamCell(Arc::clone(&self.inner))
+        ParamCell {
+            value: Arc::clone(&self.inner),
+            record: self.record.clone(),
+        }
+    }
+
+    pub(crate) fn recorded(record: Arc<Record>) -> Self {
+        Self {
+            inner: Arc::clone(&record.value),
+            record: Some(record),
+            _value: PhantomData,
+        }
     }
 }
 
@@ -263,6 +311,7 @@ impl<V: ParamValue> Clone for Param<V> {
     fn clone(&self) -> Self {
         Self {
             inner: Arc::clone(&self.inner),
+            record: self.record.clone(),
             _value: PhantomData,
         }
     }

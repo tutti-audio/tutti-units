@@ -19,7 +19,7 @@ private_intra_doc_links = "deny"
 
 # `cfg(docsrs)` (docs.rs) is set from outside the build.
 [workspace.lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(docsrs)', 'cfg(tutti_param_loom)'] }
 missing_docs = "warn"
 missing_debug_implementations = "deny"
 unreachable_pub = "deny"

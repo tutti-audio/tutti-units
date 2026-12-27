@@ -14,7 +14,7 @@ In the stack, `tutti-units` depends only on `tutti-rt-metrics` from tutti-rt, be
 
 `tutti-units` also depends on `libm` for its maths, so that a result does not depend on the platform; on `thiserror` for the error types; on `tutti-units-derive` for `#[derive(Unit)]`; on `bytemuck` for `#[derive(NoUninit)]` on the float types and `#[derive(Zeroable)]` on `Samples`, `Frame` and `FrameOffset`; and on `serde` behind its feature.
 
-Each of `tutti-param`, `tutti-music` and `tutti-tempo` uses only `tutti-units` of the crates here (`tutti-tempo`'s doctests use `tutti-music` as a dev-dependency), and the derive crate comes with them.
+Each of `tutti-param`, `tutti-music` and `tutti-tempo` uses only `tutti-units` of the crates here (`tutti-tempo`'s doctests use `tutti-music` as a dev-dependency), and the derive crate comes with them. `tutti-param`'s `notify` feature adds `tutti-rt-notify` from tutti-rt, and needs `std`.
 
 ## Checks
 
@@ -23,6 +23,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo clippy --workspace --all-targets --no-default-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
+CARGO_BUILD_RUSTFLAGS="--cfg tutti_param_loom" cargo test -p tutti-param --features notify --test bank_loom --release --locked
 cargo test -p tutti-units --no-default-features --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
 cargo deny check

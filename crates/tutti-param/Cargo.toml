@@ -19,6 +19,8 @@ default = []
 # `Serialize` and `Deserialize` for `ParamId` and `ParamRange`; a range reads back through its
 # checked constructors.
 serde = ["dep:serde"]
+# A write to a cell of a bank can wake its reader. It needs `std`.
+notify = ["dep:tutti-rt-notify"]
 
 [dependencies]
 # The cell is an atomic `f64`; the crate is `no_std` and uses core's atomics.
@@ -32,9 +34,22 @@ thiserror = { workspace = true }
 serde = { version = "1.0.200", optional = true, default-features = false, features = ["derive"] }
 # The unit a `Param` carries.
 tutti-units = { version = "0.1.0", path = "../tutti-units" }
+# `Notifier`, which a write may raise: the audio thread can do that without waiting.
+tutti-rt-notify = { git = "https://github.com/tutti-audio/tutti-rt", rev = "22c99620604a85db60f4042acb035b0eabaef97e", version = "0.1.0", optional = true }
 
 [dev-dependencies]
 serde_json = "1.0.100"
+# The tests of what the audio thread calls: an allocation there aborts.
+assert_no_alloc = { version = "1.1.2", default-features = false }
+
+# Under `--cfg tutti_param_loom` a bank's atomics are loom's, so `tests/bank_loom.rs` checks the
+# shipped protocol. Not `cfg(loom)`: a dependent's loom tests must get the ordinary crate.
+[target.'cfg(tutti_param_loom)'.dependencies]
+loom = "0.7"
+
+[[example]]
+name = "mixing_desk"
+required-features = ["notify"]
 
 [package.metadata.docs.rs]
 all-features = true
