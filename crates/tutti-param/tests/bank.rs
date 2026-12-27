@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicBool;
 use std::thread;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
-use tutti_param::{Controls, ParamList, ParamWrites, atomic_float::AtomicF64, bank};
+use tutti_param::{Controls, ParamBank, ParamList, ParamWrites, atomic_float::AtomicF64, bank};
 use tutti_units::{Hz, Normalized};
 
 #[global_allocator]
@@ -47,7 +47,9 @@ fn a_bank_with_no_cell_has_none() {
     let (params, mut writes) = bank([]);
     assert!(params.is_empty() && !params.has_writes());
     assert!(params.cell(0).is_none() && params.param::<Hz>(0).is_none());
-    assert!(!writes.follow(0, 1.0));
+    let stamp = writes.stamp();
+    assert!(!writes.follow(0, 1.0, stamp));
+    assert!(!writes.resend(0) && !writes.is_written(0));
     assert!(written(&mut writes).is_empty());
 }
 
@@ -77,32 +79,119 @@ fn every_handle_of_a_cell_writes_it_and_a_copy_does_not() {
     assert_eq!(params.cell(1).expect("a cell").load(Ordering::Acquire), 9.0);
 }
 
+fn store(params: &ParamBank, index: usize, value: f64) {
+    params
+        .cell(index)
+        .expect("a cell")
+        .store(value, Ordering::Release);
+}
+
+fn load(params: &ParamBank, index: usize) -> f64 {
+    params.cell(index).expect("a cell").load(Ordering::Acquire)
+}
+
+/// In banks of each depth, refused cells stay, are given by a later drain, and are not followed.
 #[test]
 fn a_refused_cell_stays_written() {
-    let (params, mut writes) = bank([0.0; 3]);
-    for index in 0..3 {
-        params
-            .cell(index)
-            .expect("a cell")
-            .store(1.0, Ordering::Release);
+    for len in [3, 65, 5000, 300_000] {
+        let (params, mut writes) = bank((0..len).map(|_| 0.0));
+        let at = [0, len / 2, len - 1];
+        for index in at {
+            store(&params, index, 1.0);
+        }
+        writes.drain(|_, _| false);
+        assert!(params.has_writes(), "{len}");
+        let stamp = writes.stamp();
+        for index in at {
+            assert!(writes.is_written(index));
+            assert!(!writes.follow(index, 0.5, stamp), "not accepted yet");
+        }
+        let mut given = written(&mut writes);
+        given.sort_by_key(|&(index, _)| index);
+        assert_eq!(given, at.map(|index| (index, 1.0)), "{len}");
+        assert!(!params.has_writes());
+        let stamp = writes.stamp();
+        assert!(writes.follow(len - 1, 0.5, stamp));
     }
-    writes.drain(|index, _| index != 1);
-    assert!(params.has_writes());
+}
+
+/// With room for as many as the first 128 cells that are written before each drain, the others
+/// still get through, also with one cell that is never accepted.
+#[test]
+fn cells_written_again_and_again_keep_no_other_out() {
+    let (params, mut writes) = bank((0..5000).map(|_| 0.0));
+    let rare = [150, 4096, 4999];
+    for index in rare {
+        store(&params, index, 1.0);
+    }
+    store(&params, 3, 1.0);
+    let mut sent = Vec::new();
+    for block in 0..4 {
+        for index in 0..128 {
+            store(&params, index, f64::from(block));
+        }
+        let mut room = 127;
+        writes.drain(|index, _| {
+            let is_taken = index != 7 && room > 0;
+            if is_taken {
+                room -= 1;
+                sent.push(index);
+            }
+            is_taken
+        });
+    }
+    for index in rare {
+        assert!(sent.contains(&index), "{index} was never sent");
+    }
+    assert!(writes.is_written(7));
+}
+
+/// An answer asked for before a value was accepted is too old for that cell, and for no other.
+#[test]
+fn an_answer_older_than_an_accepted_write_is_not_followed() {
+    let (params, mut writes) = bank([0.0, 0.0]);
+    let asked = writes.stamp();
+    store(&params, 0, 0.8);
+    assert_eq!(written(&mut writes), [(0, 0.8)]);
+    assert!(!writes.follow(0, 0.2, asked));
+    assert!(writes.follow(1, 0.2, asked));
+    assert_eq!((load(&params, 0), load(&params, 1)), (0.8, 0.2));
+    let again = writes.stamp();
+    assert!(writes.follow(0, 0.2, again), "asked since");
+}
+
+#[test]
+fn a_cell_is_sent_again_with_the_value_it_has() {
+    let (params, mut writes) = bank((0..100).map(|_| 0.0));
+    store(&params, 70, 0.5);
+    assert_eq!(written(&mut writes), [(70, 0.5)]);
+    let stamp = writes.stamp();
+    assert!(writes.follow(70, 0.75, stamp), "the device says");
+    assert!(writes.resend(70) && writes.resend(2) && !writes.resend(100));
+    assert!(params.has_writes() && writes.is_written(70) && writes.is_written(2));
+    let stamp = writes.stamp();
     assert!(
-        !writes.follow(1, 0.5),
-        "the app's value is not accepted yet"
+        !writes.follow(70, 0.1, stamp),
+        "a new device cannot say first"
     );
-    assert_eq!(written(&mut writes), [(1, 1.0)]);
-    assert!(writes.follow(1, 0.5));
+    writes.drain(|_, _| false);
+    assert_eq!(written(&mut writes), [(2, 0.0), (70, 0.75)]);
+    assert!(!params.has_writes() && !writes.is_written(70));
+
+    // A write meanwhile is what is sent.
+    writes.resend(70);
+    store(&params, 70, 0.25);
+    assert_eq!(written(&mut writes), [(70, 0.25)]);
 }
 
 #[test]
 fn following_is_no_write_and_an_unaccepted_write_wins() {
     let (params, mut writes) = bank([0.0, 0.0]);
     let [first, second] = [0, 1].map(|i| params.param::<Normalized>(i).expect("a cell"));
+    let stamp = writes.stamp();
     second.store(Normalized::MAX);
-    assert!(writes.follow(0, 0.5));
-    assert!(!writes.follow(1, 0.5));
+    assert!(writes.follow(0, 0.5, stamp));
+    assert!(!writes.follow(1, 0.5, stamp));
     assert_eq!(first.load().get(), 0.5);
     assert_eq!(second.load(), Normalized::MAX);
     assert_eq!(written(&mut writes), [(1, 1.0)]);
@@ -137,7 +226,7 @@ fn the_audio_thread_writes_drains_and_follows_without_allocating() {
     let _kept = {
         let (notifiers, tick) = tutti_rt_notify::Notifiers::new();
         let (notifier, listener) = notifiers.notifier();
-        params.add_notifier(notifier);
+        assert!(writes.set_notifier(notifier).is_ok());
         (notifiers, tick, listener)
     };
     let mut given = 0;
@@ -147,8 +236,13 @@ fn the_audio_thread_writes_drains_and_follows_without_allocating() {
             given += 1;
             true
         });
-        writes.follow(4999, 2.0);
+        let stamp = writes.stamp();
+        writes.follow(4999, 2.0, stamp);
         assert!(!params.has_writes());
+        writes.resend(4999);
+        assert!(writes.is_written(4999));
+        writes.drain(|_, _| false);
+        writes.drain(|_, _| true);
     });
     assert_eq!(given, 1);
 }
@@ -178,7 +272,8 @@ fn two_writers_and_a_reader_end_on_one_value() {
                     heard[index] = value;
                     true
                 });
-                writes.follow(7, -1.0);
+                let stamp = writes.stamp();
+                writes.follow(7, -1.0, stamp);
             }
         });
         for writer in writers {
@@ -204,7 +299,7 @@ fn two_writers_and_a_reader_end_on_one_value() {
 
 #[cfg(feature = "notify")]
 #[test]
-fn a_write_notifies_every_notifier_and_a_follow_none() {
+fn a_write_notifies_and_nothing_else_does() {
     use std::future::Future;
     use std::pin::pin;
     use std::task::{Context, Waker};
@@ -217,25 +312,21 @@ fn a_write_notifies_every_notifier_and_a_follow_none() {
 
     let (params, mut writes) = bank([0.0]);
     let (notifiers, _tick) = Notifiers::new();
-    let mut listeners: Vec<_> = (0..3)
-        .map(|_| {
-            let (notifier, listener) = notifiers.notifier();
-            params.add_notifier(notifier);
-            listener
-        })
-        .collect();
-    assert!(writes.follow(0, 1.0));
-    assert!(!listeners.iter_mut().any(is_notified));
-    params
-        .cell(0)
-        .expect("a cell")
-        .store(2.0, Ordering::Release);
-    assert!(listeners.iter_mut().all(is_notified));
+    let (notifier, mut first) = notifiers.notifier();
+    let (other, mut second) = notifiers.notifier();
+    assert!(writes.set_notifier(notifier).is_ok());
+    let given_back = writes.set_notifier(other).expect_err("one is set");
+    let stamp = writes.stamp();
+    assert!(writes.follow(0, 1.0, stamp));
+    assert!(!is_notified(&mut first));
+    store(&params, 0, 2.0);
+    assert!(is_notified(&mut first));
+    assert!(!is_notified(&mut second));
     writes.drain(|_, _| false);
-    assert!(
-        !listeners.iter_mut().any(is_notified),
-        "a refusal is no write"
-    );
+    writes.resend(0);
+    assert!(!is_notified(&mut first), "neither is a write");
+    given_back.notify();
+    assert!(is_notified(&mut second), "it came back whole");
 }
 
 /// Listing a bank as controls, as a plugin's parameters are listed.

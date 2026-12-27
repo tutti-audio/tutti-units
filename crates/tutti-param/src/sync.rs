@@ -1,19 +1,26 @@
-//! The atomics of a bank and of a param's cell, which loom's replace under `--cfg loom`.
+//! The atomics of a bank and of a param's cell, which loom's replace under
+//! `--cfg tutti_param_loom`, a cfg of this crate's own: a dependent's `--cfg loom` changes nothing
+//! here.
 
-#[cfg(not(loom))]
+#[cfg(not(tutti_param_loom))]
 pub(crate) use atomic_float::AtomicF64;
-#[cfg(not(loom))]
+#[cfg(not(tutti_param_loom))]
 pub(crate) use core::sync::atomic::AtomicU64;
 
-#[cfg(loom)]
+#[cfg(tutti_param_loom)]
 pub(crate) use loom::sync::atomic::AtomicU64;
 
+#[cfg(all(feature = "notify", not(tutti_param_loom)))]
+pub(crate) use core::sync::atomic::fence;
+#[cfg(all(feature = "notify", tutti_param_loom))]
+pub(crate) use loom::sync::atomic::fence;
+
 /// `atomic_float`'s type over a loom atomic.
-#[cfg(loom)]
+#[cfg(tutti_param_loom)]
 #[derive(Debug)]
 pub(crate) struct AtomicF64(AtomicU64);
 
-#[cfg(loom)]
+#[cfg(tutti_param_loom)]
 impl AtomicF64 {
     pub(crate) fn new(value: f64) -> Self {
         Self(AtomicU64::new(value.to_bits()))

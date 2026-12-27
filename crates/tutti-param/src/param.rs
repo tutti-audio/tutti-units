@@ -104,7 +104,7 @@ impl ParamCell {
 }
 
 // Loom's cell is another type, which the API does not name.
-#[cfg(not(loom))]
+#[cfg(not(tutti_param_loom))]
 impl From<Arc<AtomicF64>> for ParamCell {
     fn from(value: Arc<AtomicF64>) -> Self {
         Self {
@@ -115,7 +115,7 @@ impl From<Arc<AtomicF64>> for ParamCell {
 }
 
 /// The bare number. A store to it is not reported by the [`bank`](crate::bank()) the cell is of.
-#[cfg(not(loom))]
+#[cfg(not(tutti_param_loom))]
 impl From<ParamCell> for Arc<AtomicF64> {
     fn from(cell: ParamCell) -> Self {
         cell.value

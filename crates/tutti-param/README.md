@@ -90,12 +90,14 @@ fn main() {
     });
     assert_eq!(to_desk, [(7, 1.0)]);
 
-    assert!(changed.follow(12, 0.25)); // a hand moved fader 12
+    let now = changed.stamp();
+    assert!(changed.follow(12, 0.25, now)); // a hand moved fader 12
 }
 ```
 
 With the `notify` feature a change also wakes the thread that sends, so that it need not look by
-itself; [`examples/mixing_desk.rs`](examples/mixing_desk.rs) does that.
+itself; [`examples/mixing_desk.rs`](examples/mixing_desk.rs) does that. Every write counts, also
+of the value a setting had, and a change the sender had no room for is not notified again.
 
 The [documentation of the crate](https://github.com/tutti-audio/tutti-units/blob/main/crates/tutti-param/src/lib.rs)
 says which type to use for what. Build it with `cargo doc --open -p tutti-param`.

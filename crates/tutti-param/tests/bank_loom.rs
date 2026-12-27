@@ -1,7 +1,8 @@
 //! Every interleaving of a bank's writers with its reader.
 //!
-//! `CARGO_BUILD_RUSTFLAGS="--cfg loom" cargo test -p tutti-param --test bank_loom`
-#![cfg(loom)]
+//! `CARGO_BUILD_RUSTFLAGS="--cfg tutti_param_loom" cargo test -p tutti-param --features notify
+//! --test bank_loom`
+#![cfg(tutti_param_loom)]
 
 use core::sync::atomic::Ordering;
 
@@ -31,7 +32,8 @@ fn follow_against_a_write(before: f64, app: f64) {
         let (params, mut writes) = bank([before]);
         let writer = write(&params, 0, app);
         let mut heard = Vec::new();
-        writes.follow(0, 3.0);
+        let stamp = writes.stamp();
+        writes.follow(0, 3.0, stamp);
         drain(&mut writes, &mut heard);
         writer.join().expect("it writes");
         drain(&mut writes, &mut heard);
@@ -60,7 +62,8 @@ fn a_follow_after_a_drain_replaces_only_what_was_accepted() {
         let writer = write(&params, 0, 2.0);
         let mut heard = Vec::new();
         drain(&mut writes, &mut heard);
-        let has_followed = writes.follow(0, 3.0);
+        let stamp = writes.stamp();
+        let has_followed = writes.follow(0, 3.0, stamp);
         writer.join().expect("it writes");
         drain(&mut writes, &mut heard);
         assert_eq!(heard.last(), Some(&(0, 2.0)), "{heard:?}");
@@ -123,5 +126,66 @@ fn a_drain_leaves_a_later_write_in_the_cell() {
         drain(&mut writes, &mut Vec::new());
         writer.join().expect("it writes");
         assert_eq!(load(&params, 0), 2.0);
+    });
+}
+
+/// A drain that accepts nothing, over two levels, while a cell beside it is written.
+#[test]
+fn a_refusal_of_two_levels_loses_no_write() {
+    loom::model(|| {
+        let (params, mut writes) = bank((0..65).map(|_| 0.0));
+        params
+            .cell(64)
+            .expect("a cell")
+            .store(1.0, Ordering::Release);
+        let writer = write(&params, 0, 2.0);
+        writes.drain(|_, _| false);
+        writer.join().expect("it writes");
+        assert!(params.has_writes());
+        let mut heard = Vec::new();
+        drain(&mut writes, &mut heard);
+        heard.sort_by_key(|&(index, _)| index);
+        assert_eq!(heard, [(0, 2.0), (64, 1.0)]);
+    });
+}
+
+/// The reader follows a value and then sends the cell again, while the app writes.
+#[test]
+fn sending_again_loses_no_write() {
+    loom::model(|| {
+        let (params, mut writes) = bank([1.0]);
+        let writer = write(&params, 0, 2.0);
+        let mut heard = Vec::new();
+        let stamp = writes.stamp();
+        writes.follow(0, 3.0, stamp);
+        writes.resend(0);
+        drain(&mut writes, &mut heard);
+        writer.join().expect("it writes");
+        drain(&mut writes, &mut heard);
+        assert_eq!(heard.last(), Some(&(0, 2.0)), "{heard:?}");
+        assert_eq!(load(&params, 0), 2.0, "{heard:?}");
+    });
+}
+
+/// A write at the moment the reader sets its notifier: the reader sees it, or is woken.
+#[cfg(feature = "notify")]
+#[test]
+fn a_write_while_the_notifier_is_set_is_seen_or_notified() {
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Waker};
+    use tutti_rt_notify::Notifiers;
+
+    loom::model(|| {
+        let (params, writes) = bank([0.0]);
+        let (notifiers, _tick) = Notifiers::new();
+        let (notifier, mut listener) = notifiers.notifier();
+        let writer = write(&params, 0, 1.0);
+        assert!(writes.set_notifier(notifier).is_ok());
+        let is_seen = params.has_writes();
+        writer.join().expect("it writes");
+        let mut cx = Context::from_waker(Waker::noop());
+        let is_notified = pin!(listener.notified()).poll(&mut cx).is_ready();
+        assert!(is_seen || is_notified);
     });
 }

@@ -116,7 +116,7 @@ mod value;
 // `ParamCell`'s conversions name `atomic_float`'s type, so the dependency is part of this
 // crate's API.
 pub use atomic_float;
-pub use bank::{ParamBank, ParamWrites, bank};
+pub use bank::{ParamBank, ParamWrites, Stamp, bank};
 pub use controls::{Controls, NamedParam, ParamList};
 pub use id::ParamId;
 pub use key::ParamKey;

@@ -38,7 +38,7 @@ fn main() {
     let (params, mut writes) = bank((0..FADERS).map(|_| 0.0));
     let (notifiers, tick) = Notifiers::new();
     let (notifier, mut listener) = notifiers.notifier();
-    params.add_notifier(notifier);
+    assert!(writes.set_notifier(notifier).is_ok(), "the first");
     let ticking = tick.map(|tick| thread::spawn(move || tick.run()));
 
     // The thread that talks to the desk. With sound running, the audio thread would drain at the
@@ -68,7 +68,8 @@ fn main() {
 
     // A hand moves a third on the desk: the app sees it, and it is not sent back.
     let mut writes = serving.join().expect("it ends");
-    assert!(writes.follow(12, 0.25));
+    let stamp = writes.stamp();
+    assert!(writes.follow(12, 0.25, stamp));
     assert_eq!(fader(12).load().get(), 0.25);
     assert!(!params.has_writes());
     println!("sent to the desk what the app moved, and followed the hand");

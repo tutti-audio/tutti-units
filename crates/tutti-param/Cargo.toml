@@ -42,9 +42,9 @@ serde_json = "1.0.100"
 # The tests of what the audio thread calls: an allocation there aborts.
 assert_no_alloc = { version = "1.1.2", default-features = false }
 
-# Under `--cfg loom` a bank's atomics are loom's, so `tests/bank_loom.rs` checks the shipped
-# protocol.
-[target.'cfg(loom)'.dependencies]
+# Under `--cfg tutti_param_loom` a bank's atomics are loom's, so `tests/bank_loom.rs` checks the
+# shipped protocol. Not `cfg(loom)`: a dependent's loom tests must get the ordinary crate.
+[target.'cfg(tutti_param_loom)'.dependencies]
 loom = "0.7"
 
 [[example]]
