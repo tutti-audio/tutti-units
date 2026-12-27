@@ -22,6 +22,12 @@ jobs:
       # Without `metrics`, the default: a workspace build turns it on through a dev-dependency.
       - run: cargo clippy -p tutti-units --all-targets --no-default-features --locked
       - run: cargo test -p tutti-units --no-default-features --locked
+      # `tutti-param` alone, without `notify`: the `no_std` form of a bank.
+      - run: cargo test -p tutti-param --locked
+      # Every interleaving of a bank's writers with its reader.
+      - run: cargo test -p tutti-param --test bank_loom --release --locked
+        env:
+          RUSTFLAGS: --cfg loom -D warnings
       - run: cargo doc --workspace --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
