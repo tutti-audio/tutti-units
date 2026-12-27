@@ -192,6 +192,45 @@ impl Frame {
         let d = self.0.checked_sub(earlier.0)?;
         usize::try_from(d).ok().map(Samples::new)
     }
+
+    /// Returns how many frames `earlier` is before `self`, or zero if it is later.
+    ///
+    /// The result stops at the largest [`Samples`] of this target. If a wrong order is a mistake,
+    /// use [`checked_samples_since`](Self::checked_samples_since), which tells.
+    ///
+    /// # Examples
+    ///
+    /// How much is left until an event, which may be over:
+    ///
+    /// ```
+    /// use tutti_units::{Frame, Samples};
+    ///
+    /// let event = Frame::new(480);
+    /// assert_eq!(event.saturating_samples_since(Frame::new(400)), Samples::new(80));
+    /// assert_eq!(event.saturating_samples_since(Frame::new(500)), Samples::ZERO);
+    /// ```
+    #[inline]
+    #[must_use]
+    pub const fn saturating_samples_since(self, earlier: Frame) -> Samples {
+        Samples::saturating_from(self.0.saturating_sub(earlier.0))
+    }
+
+    /// Returns the frame that is `frames` earlier, or frame 0 if there is none.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tutti_units::{Frame, Samples};
+    ///
+    /// assert_eq!(Frame::new(480).saturating_sub(Samples::new(80)), Frame::new(400));
+    /// assert_eq!(Frame::new(480).saturating_sub(Samples::new(500)), Frame::ZERO);
+    /// ```
+    #[inline]
+    #[must_use]
+    pub const fn saturating_sub(self, frames: Samples) -> Frame {
+        // `usize` fits in `u64` on every target Rust supports.
+        Frame(self.0.saturating_sub(frames.get() as u64))
+    }
 }
 
 /// Returns the `Frame` that is `rhs` frames later, stopping at `u64::MAX` instead of wrapping.
