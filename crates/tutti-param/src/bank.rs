@@ -303,7 +303,9 @@ impl ParamWrites {
     /// next one it refused. So no cell waits for ever, also where values need different amounts of
     /// room and one needs more than there is, provided that each drain begins with the whole room
     /// and `accept` takes whatever still fits, also after it has refused one. A cell that fits is
-    /// then accepted within as many drains as there are cells being written.
+    /// then accepted within as many drains as there are cells being written. An `accept` that takes
+    /// nothing more once it has refused one breaks this: a value that never fits then keeps every
+    /// cell behind it waiting.
     ///
     /// Every write counts, also of the value the cell had: a node that stores each block is given
     /// each block. To send less, compare in `accept` with what was last sent.
@@ -449,7 +451,8 @@ impl ParamWrites {
     /// crossed one of the app's on the way stays in the cell while the other side has the app's.
     ///
     /// If [`follow`](Self::follow) then returns `false` and the cell is not
-    /// [written](Self::is_written), ask the other side for the value: the two may differ.
+    /// [written](Self::is_written), ask the other side for the value: the two may differ. (Ask only
+    /// for a cell that the bank has: for any other, `follow` always returns `false`.)
     ///
     /// ```
     /// use tutti_param::tutti_units::Normalized;
@@ -514,6 +517,9 @@ impl ParamWrites {
     /// every [stamp](Self::stamp) taken before too old. For when the other side is about to have
     /// all its values replaced, as by restoring a preset, which what the app wrote before must
     /// not come over.
+    ///
+    /// It does not call back what was drained already: let the other side catch up with that
+    /// first, or it applies those values over the restored ones.
     ///
     /// Call it before the restore, and keep the reader to yourself until the restore is done: a
     /// write of the app made meanwhile stays written, wins over what you then follow and is sent
@@ -583,8 +589,10 @@ impl ParamWrites {
     ///
     /// `false` means accepted (or [forgotten](Self::forget_writes)), not that the other side has
     /// applied it: let it catch up before you save its state. For the cells that are written
-    /// then, the saved state lacks the app's values: keep them with it, and after restoring the
-    /// saved state, send these cells, by storing the values into them again.
+    /// then, the saved state lacks the app's values: keep them with it. To load both again, call
+    /// [`forget_writes`](Self::forget_writes), store the kept values into their cells, and only
+    /// then restore the saved state. Stored after the restore, they would replace what the app
+    /// wrote during it.
     ///
     /// ```
     /// use tutti_param::tutti_units::Normalized;

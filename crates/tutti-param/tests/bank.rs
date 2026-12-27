@@ -531,3 +531,23 @@ fn a_bank_can_be_listed_by_name() {
         .store(0.25, Ordering::Release);
     assert_eq!(written(&mut writes), [(1, 0.25)]);
 }
+
+/// The course that `is_written` describes for a saved state and the values it lacks.
+#[test]
+fn a_write_during_a_restore_wins_over_a_kept_value() {
+    let (params, mut writes) = bank([0.0]);
+    let tone = params.param::<Hz>(0).unwrap();
+    let kept = 0.3;
+
+    writes.forget_writes();
+    tone.store(Hz::new(kept));
+    let mut device = 0.1; // the saved state is restored
+    tone.store(Hz::new(0.8)); // the app, meanwhile
+    let asked = writes.stamp();
+    assert!(!writes.follow(0, device, asked));
+    writes.drain(|_, value| {
+        device = value;
+        true
+    });
+    assert_eq!((device, tone.load().get()), (0.8, 0.8));
+}
