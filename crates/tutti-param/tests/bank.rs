@@ -1,13 +1,16 @@
 //! A bank: which cells are written, what follows, and what the audio thread may do.
 
 use core::sync::atomic::Ordering;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::thread;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
-use tutti_param::{Controls, ParamBank, ParamList, ParamWrites, atomic_float::AtomicF64, bank};
+use tutti_param::{
+    Controls, ParamBank, ParamList, ParamWrites, Stamp, atomic_float::AtomicF64, bank,
+};
 use tutti_units::{Hz, Normalized};
 
 #[global_allocator]
@@ -182,6 +185,187 @@ fn a_cell_is_sent_again_with_the_value_it_has() {
     writes.resend(70);
     store(&params, 70, 0.25);
     assert_eq!(written(&mut writes), [(70, 0.25)]);
+}
+
+/// A source of numbers that repeats from run to run.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, count: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % count as u64) as usize
+    }
+}
+
+/// Values need 1 to 4 places of 4, some 5. Every cell that fits is accepted within as many drains
+/// as there are cells being written, whatever is written again meanwhile.
+#[test]
+fn no_cell_that_fits_waits_for_ever() {
+    const ROOM: usize = 4;
+    for seed in 1..=2000 {
+        let mut random = Random(u64::wrapping_mul(seed, 0x9E37_79B9_7F4A_7C15));
+        let (params, mut writes) = bank((0..5000).map(|_| 0.0));
+        let cells: Vec<usize> = (0..2 + random.below(12))
+            .map(|_| match random.below(3) {
+                0 => random.below(5000),
+                _ => random.below(200),
+            })
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let sizes: BTreeMap<usize, usize> = cells
+            .iter()
+            .map(|&cell| (cell, 1 + random.below(ROOM + 1)))
+            .collect();
+        // How often each is written again: 0 is never, 1 before each drain.
+        let every: Vec<usize> = cells.iter().map(|_| random.below(4)).collect();
+        let mut waits = BTreeMap::new();
+        for &cell in &cells {
+            store(&params, cell, 1.0);
+            waits.insert(cell, 0);
+        }
+        for drain in 0..20 * cells.len() {
+            for (&cell, &every) in cells.iter().zip(&every) {
+                if every != 0 && random.below(every) == 0 {
+                    store(&params, cell, drain as f64);
+                    waits.entry(cell).or_insert(0);
+                }
+            }
+            let mut room = ROOM;
+            writes.drain(|cell, _| {
+                let is_taken = sizes[&cell] <= room;
+                if is_taken {
+                    room -= sizes[&cell];
+                    waits.remove(&cell);
+                }
+                is_taken
+            });
+            for (&cell, drains) in &mut waits {
+                *drains += 1;
+                assert!(
+                    sizes[&cell] > ROOM || *drains <= cells.len(),
+                    "seed {seed}: cell {cell} of {sizes:?} waits since {drains} drains"
+                );
+            }
+        }
+    }
+}
+
+enum ToDevice {
+    Set(usize, f64),
+    Done(Stamp),
+    Ask(usize, Stamp),
+}
+
+enum FromDevice {
+    Moved(usize, f64),
+    Done(Stamp),
+    Is(usize, f64, Stamp),
+}
+
+/// A device with knobs, and a queue each way. What it says unasked is followed with the stamp of
+/// the last drain it has answered for. However they cross, the cells end as the device does.
+#[test]
+fn a_device_followed_as_the_docs_say_ends_up_agreeing() {
+    const CELLS: usize = 3;
+    for seed in 1..=20_000 {
+        let mut random = Random(u64::wrapping_mul(seed, 0x9E37_79B9_7F4A_7C15));
+        let (params, mut writes) = bank([0.0; CELLS]);
+        let mut device = [0.0; CELLS];
+        let mut to_device = VecDeque::new();
+        let mut from_device = VecDeque::new();
+        let mut caught_up = writes.stamp();
+        let mut number = 0.0;
+        let mut steps = 0;
+        loop {
+            let is_over = steps >= 60;
+            if is_over && to_device.is_empty() && from_device.is_empty() && !params.has_writes() {
+                break;
+            }
+            steps += 1;
+            assert!(steps < 10_000, "seed {seed} does not come to rest");
+            number += 1.0;
+            match random.below(if is_over { 3 } else { 5 }) {
+                0 => {
+                    let mut is_sent = false;
+                    writes.drain(|cell, value| {
+                        to_device.push_back(ToDevice::Set(cell, value));
+                        is_sent = true;
+                        true
+                    });
+                    if is_sent {
+                        to_device.push_back(ToDevice::Done(writes.stamp()));
+                    }
+                }
+                1 => match to_device.pop_front() {
+                    Some(ToDevice::Set(cell, value)) => device[cell] = value,
+                    Some(ToDevice::Done(stamp)) => from_device.push_back(FromDevice::Done(stamp)),
+                    Some(ToDevice::Ask(cell, stamp)) => {
+                        from_device.push_back(FromDevice::Is(cell, device[cell], stamp));
+                    }
+                    None => {}
+                },
+                2 => {
+                    let said = match from_device.pop_front() {
+                        Some(FromDevice::Done(stamp)) => {
+                            caught_up = stamp;
+                            None
+                        }
+                        Some(FromDevice::Moved(cell, value)) => Some((cell, value, caught_up)),
+                        Some(FromDevice::Is(cell, value, asked)) => Some((cell, value, asked)),
+                        None => None,
+                    };
+                    if let Some((cell, value, since)) = said
+                        && !writes.follow(cell, value, since)
+                        && !writes.is_written(cell)
+                    {
+                        to_device.push_back(ToDevice::Ask(cell, writes.stamp()));
+                    }
+                }
+                3 => store(&params, random.below(CELLS), number),
+                _ => {
+                    let cell = random.below(CELLS);
+                    device[cell] = number;
+                    from_device.push_back(FromDevice::Moved(cell, number));
+                }
+            }
+        }
+        for (cell, &value) in device.iter().enumerate() {
+            assert_eq!(load(&params, cell), value, "seed {seed}, cell {cell}");
+        }
+    }
+}
+
+#[test]
+fn forgotten_writes_are_not_sent_and_old_stamps_are_too_old() {
+    let (params, mut writes) = bank((0..5000).map(|_| 0.0));
+    store(&params, 0, 1.0);
+    writes.resend(70);
+    store(&params, 4999, 1.0);
+    writes.drain(|_, _| false);
+    let before = writes.stamp();
+    writes.forget_writes();
+    assert!(!params.has_writes());
+    assert!([0, 70, 4999].iter().all(|&cell| !writes.is_written(cell)));
+    assert!(written(&mut writes).is_empty());
+    assert!(!writes.follow(0, 0.5, before));
+    assert!(!writes.follow(1, 0.5, before), "a cell never written too");
+    let after = writes.stamp();
+    assert!(writes.follow(0, 0.5, after));
+    store(&params, 1, 0.75);
+    assert_eq!(written(&mut writes), [(1, 0.75)]);
+}
+
+#[test]
+fn a_stamp_of_another_bank_is_refused() {
+    let (_first_params, first) = bank([0.0]);
+    let (params, mut second) = bank([0.0]);
+    assert!(!second.follow(0, 0.5, first.stamp()));
+    assert_eq!(load(&params, 0), 0.0);
+    let own = second.stamp();
+    assert!(second.follow(0, 0.5, own));
 }
 
 #[test]

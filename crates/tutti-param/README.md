@@ -73,7 +73,8 @@ fn main() {
 
 A *bank* is for many settings that something else needs to hear of, such as the faders of a
 mixing desk. Its one reader learns which were changed, and can follow what the desk says without
-sending it back:
+sending it back. A value the other side says unasked is followed with the stamp of the last moment
+it is known to have caught up with, never one taken as the value arrives:
 
 ```rust
 use tutti_param::bank;
@@ -90,8 +91,11 @@ fn main() {
     });
     assert_eq!(to_desk, [(7, 1.0)]);
 
-    let now = changed.stamp();
-    assert!(changed.follow(12, 0.25, now)); // a hand moved fader 12
+    let sent = changed.stamp(); // goes with the values; the desk gives it back once it has them
+
+    // A hand moves fader 12. What the desk says unasked is as new as what it last answered for.
+    let caught_up = sent;
+    assert!(changed.follow(12, 0.25, caught_up));
 }
 ```
 

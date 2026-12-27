@@ -19,6 +19,8 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
 use core::sync::atomic::Ordering;
+// Not loom's: it numbers the readers and is no part of the protocol.
+use core::sync::atomic::AtomicU64 as Counter;
 
 #[cfg(feature = "notify")]
 use crate::sync::fence;
@@ -26,6 +28,9 @@ use crate::sync::{AtomicF64, AtomicU64};
 use crate::{Param, ParamCell, ParamValue};
 
 const BITS: usize = u64::BITS as usize;
+
+/// The number of the next reader, which its stamps carry.
+static READERS: Counter = Counter::new(0);
 
 /// Creates a bank of one cell for each value of `values`, and the one reader of its writes.
 ///
@@ -103,6 +108,8 @@ pub fn bank(values: impl IntoIterator<Item = f64>) -> (ParamBank, ParamWrites) {
         accepted: alloc::vec![0; len].into(),
         drains: 0,
         start: 0,
+        reader: READERS.fetch_add(1, Ordering::Relaxed),
+        forgotten: 0,
     };
     (params, writes)
 }
@@ -224,7 +231,8 @@ impl fmt::Debug for ParamBank {
 /// # Real-time use
 ///
 /// [`drain`](Self::drain), [`follow`](Self::follow), [`resend`](Self::resend),
-/// [`stamp`](Self::stamp) and [`is_written`](Self::is_written) never lock, wait or allocate.
+/// [`forget_writes`](Self::forget_writes), [`stamp`](Self::stamp) and
+/// [`is_written`](Self::is_written) never lock, wait or allocate.
 ///
 /// # Examples
 ///
@@ -238,7 +246,7 @@ impl fmt::Debug for ParamBank {
 /// let (params, mut writes) = bank([440.0, 440.0]);
 /// let (first, second) = (params.param::<Hz>(0).unwrap(), params.param::<Hz>(1).unwrap());
 ///
-/// let stamp = writes.stamp(); // before reading what the device says
+/// let stamp = writes.stamp(); // the device is asked for its values
 /// second.store(Hz::new(100.0)); // the app
 /// assert!(writes.follow(0, 880.0, stamp)); // the device
 /// assert!(!writes.follow(1, 880.0, stamp)); // the app wins
@@ -258,14 +266,20 @@ pub struct ParamWrites {
     /// The number of the drain that last accepted each cell; 0 is none.
     accepted: Box<[u64]>,
     drains: u64,
-    /// Where the next drain begins: where the last one ran out of room.
+    /// Where the next drain begins.
     start: usize,
+    reader: u64,
+    /// A stamp from before this drain number is too old for every cell.
+    forgotten: u64,
 }
 
 /// A moment of a [`ParamWrites`], which [`follow`](ParamWrites::follow) is given: see
 /// [`stamp`](ParamWrites::stamp). It means something only to the reader it came from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Stamp(u64);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Stamp {
+    reader: u64,
+    drain: u64,
+}
 
 impl ParamWrites {
     /// Returns the bank whose writes these are.
@@ -282,9 +296,14 @@ impl ParamWrites {
     ///
     /// Where `accept` returns `false`, as when there is no room to send the value, the cell stays
     /// written and is given again by a later drain. **No notification comes for it**: the caller
-    /// has to drain again of its own accord. Cells are given in ascending order, beginning where
-    /// the last drain ran out of room and going round from there, so that cells written again and
-    /// again cannot keep others out.
+    /// has to drain again of its own accord.
+    ///
+    /// Cells are given in ascending order, going round from a starting point: the first cell the
+    /// last drain refused, or, if that one was the first it offered and it accepted others, the
+    /// next one it refused. So no cell waits for ever, also where values need different amounts of
+    /// room and one needs more than there is, provided that each drain begins with the whole room
+    /// and `accept` takes whatever still fits, also after it has refused one. A cell that fits is
+    /// then accepted within as many drains as there are cells being written.
     ///
     /// Every write counts, also of the value the cell had: a node that stores each block is given
     /// each block. To send less, compare in `accept` with what was last sent.
@@ -300,21 +319,30 @@ impl ParamWrites {
         self.drains += 1;
         let len = self.bank.len();
         let start = core::mem::take(&mut self.start);
-        // The first cell refused after the last one accepted.
-        let mut stopped = None;
+        let mut refused = [None; 2];
+        let mut is_first_offered_refused = None;
+        let mut has_accepted = false;
         for cells in [start..len, 0..start] {
             if !cells.is_empty() {
                 let top = self.bank.marks.above.len() - 1;
                 self.walk(top, 0, &cells, &mut |index, value, is_accepted| {
                     *is_accepted = accept(index, value);
-                    match is_accepted {
-                        true => stopped = None,
-                        false => stopped = stopped.or(Some(index)),
+                    is_first_offered_refused.get_or_insert(!*is_accepted);
+                    if *is_accepted {
+                        has_accepted = true;
+                    } else if let Some(free) = refused.iter_mut().find(|cell| cell.is_none()) {
+                        *free = Some(index);
                     }
                 });
             }
         }
-        self.start = stopped.unwrap_or(0);
+        // A cell that is refused with all the room there is gives its turn to the next.
+        let [first, second] = refused;
+        let next = match second {
+            Some(_) if is_first_offered_refused == Some(true) && has_accepted => second,
+            _ => first,
+        };
+        self.start = next.unwrap_or(0);
     }
 
     /// Goes down the set bits of the word `at` of `level` that lead to a cell of `cells`.
@@ -405,52 +433,120 @@ impl ParamWrites {
         }
     }
 
-    /// Returns the present moment, to give to [`follow`](Self::follow) with an answer.
+    /// Returns the present moment, to give to [`follow`](Self::follow) with a value: a value of a
+    /// cell that is accepted after the stamp makes that value too old for the cell.
     ///
-    /// Take it when you ask for a value, or before you read what has arrived unasked. A value of a
-    /// cell that is accepted after the stamp makes an answer for that cell too old.
+    /// Which stamp goes with a value says what the other side had seen when it spoke:
+    ///
+    /// - **A value you asked for**: the stamp taken as you asked, after sending what had been
+    ///   drained. Follow answers in the order you asked.
+    /// - **A value that comes unasked**, such as from a knob turned on a device: the stamp of the
+    ///   last moment the other side is known to have caught up with. That is the stamp taken
+    ///   after a drain, once the other side has answered for its values, as by saying that it has
+    ///   processed the block they were in. Take what it says in the order it says it.
+    ///
+    /// A stamp taken as an unasked value arrives is wrong: it never refuses, and a value that
+    /// crossed one of the app's on the way stays in the cell while the other side has the app's.
+    ///
+    /// If [`follow`](Self::follow) then returns `false` and the cell is not
+    /// [written](Self::is_written), ask the other side for the value: the two may differ.
     ///
     /// ```
     /// use tutti_param::tutti_units::Normalized;
     ///
     /// let (params, mut writes) = tutti_param::bank([0.0]);
-    /// let asked = writes.stamp(); // the device is asked, and will say 0.2
+    /// let gain = params.param::<Normalized>(0).expect("one");
+    /// let caught_up = writes.stamp(); // the device has all that was sent
     ///
-    /// params.param::<Normalized>(0).expect("one").store(Normalized::MAX);
-    /// writes.drain(|_, _| true); // sent to the device
+    /// gain.store(Normalized::MAX);
+    /// writes.drain(|_, _| true); // 1.0 is on its way
+    /// let sent = writes.stamp();
     ///
-    /// assert!(!writes.follow(0, 0.2, asked)); // the answer is too old
-    /// assert_eq!(params.param::<Normalized>(0).expect("one").load(), Normalized::MAX);
+    /// // A knob said 0.4 before the 1.0 got there.
+    /// assert!(!writes.follow(0, 0.4, caught_up));
+    /// assert!(!writes.is_written(0)); // so ask the device what it has
+    /// let asked = writes.stamp();
+    ///
+    /// let caught_up = sent; // the device answers for the 1.0
+    /// assert!(writes.follow(0, 1.0, asked)); // and then for the question
+    /// assert!(writes.follow(0, 0.4, caught_up)); // a knob turned after that
     /// ```
     #[must_use]
     pub fn stamp(&self) -> Stamp {
-        Stamp(self.drains)
+        Stamp {
+            reader: self.reader,
+            drain: self.drains,
+        }
     }
 
     /// Writes into the cell `index` a value that comes from elsewhere than the app, such as from
     /// the device that the drained values go to. It is not a write: no drain reports it and no
     /// notifier hears of it.
     ///
-    /// `since` is the [stamp](Self::stamp) of when the value was asked for. Returns `false`, and
-    /// leaves the cell, if the cell [is written](Self::is_written) and not yet accepted, if a
-    /// value of it was accepted after `since`, or if there is no such cell. A write made at the
-    /// same moment as this call wins: this call returns `true` or `false`, and the next drain
-    /// gives the app's value and puts it in the cell.
+    /// `since` is a [stamp](Self::stamp) that says what the other side had seen when it gave the
+    /// value; see there which one to take. Returns `false`, and leaves the cell:
     ///
-    /// A stamp cannot tell whether the other side had an accepted value before it spoke: a value
-    /// that it reports unasked may have crossed one on its way to it. Where that matters, ask it
-    /// again.
+    /// - if the cell [is written](Self::is_written) and not yet accepted: the app's value is on
+    ///   its way and wins;
+    /// - if a value of it was accepted after `since`, or [`forget_writes`](Self::forget_writes)
+    ///   was called after it: then ask the other side again;
+    /// - if `since` is another reader's, or there is no such cell.
     ///
-    /// See [`ParamWrites`](Self#examples) for an example.
+    /// A write made at the same moment as this call wins: this call returns `true` or `false`,
+    /// and the next drain gives the app's value and puts it in the cell.
+    ///
+    /// See [`ParamWrites`](Self#examples) and [`stamp`](Self::stamp) for examples.
     pub fn follow(&mut self, index: usize, value: f64, since: Stamp) -> bool {
         let Some(record) = self.bank.records.get(index) else {
             return false;
         };
-        if self.is_written(index) || self.accepted[index] > since.0 {
+        let is_too_old = since.reader != self.reader
+            || since.drain < self.forgotten
+            || self.accepted[index] > since.drain;
+        if is_too_old || self.is_written(index) {
             return false;
         }
         record.value.store(value, Ordering::Release);
         true
+    }
+
+    /// Forgets every write and [`resend`](Self::resend) that no drain has accepted, and makes
+    /// every [stamp](Self::stamp) taken before too old. For when the other side is about to have
+    /// all its values replaced, as by restoring a preset, which what the app wrote before must
+    /// not come over.
+    ///
+    /// Call it before the restore, and keep the reader to yourself until the restore is done: a
+    /// write of the app made meanwhile stays written, wins over what you then follow and is sent
+    /// by the next drain. (One that is drained before the restore is done is replaced by it, in
+    /// the cell too once you follow.)
+    ///
+    /// ```
+    /// use tutti_param::tutti_units::Normalized;
+    ///
+    /// let (params, mut writes) = tutti_param::bank([0.0, 0.0]);
+    /// let [gain, pan] = [0, 1].map(|i| params.param::<Normalized>(i).expect("two"));
+    /// gain.store(Normalized::MAX); // not sent yet, and the preset replaces it
+    ///
+    /// writes.forget_writes();
+    /// let mut device = [0.25, 0.5]; // the device restores a preset
+    /// pan.store(Normalized::MAX); // the app, meanwhile
+    ///
+    /// let asked = writes.stamp(); // ask for every value
+    /// for (index, value) in device.into_iter().enumerate() {
+    ///     writes.follow(index, value, asked);
+    /// }
+    /// writes.drain(|index, value| {
+    ///     device[index] = value;
+    ///     true
+    /// });
+    ///
+    /// assert_eq!(device, [0.25, 1.0]);
+    /// assert_eq!((gain.load().get(), pan.load().get()), (0.25, 1.0));
+    /// ```
+    pub fn forget_writes(&mut self) {
+        self.drain(|_, _| true);
+        self.drains += 1;
+        self.forgotten = self.drains;
     }
 
     /// Has the cell `index` given by a drain again, with the value it has now, as if the app had
@@ -483,9 +579,12 @@ impl ParamWrites {
     }
 
     /// Returns `true` if the cell `index` was written, or is to be [sent again](Self::resend),
-    /// and no drain has accepted it since: the other side may not have its value.
+    /// and no drain has accepted it since: the other side does not have its value.
     ///
-    /// Ask it before you save the other side's own state, and send such cells over it.
+    /// `false` means accepted (or [forgotten](Self::forget_writes)), not that the other side has
+    /// applied it: let it catch up before you save its state. For the cells that are written
+    /// then, the saved state lacks the app's values: keep them with it, and after restoring the
+    /// saved state, send these cells, by storing the values into them again.
     ///
     /// ```
     /// use tutti_param::tutti_units::Normalized;
