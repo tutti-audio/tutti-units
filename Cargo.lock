@@ -800,7 +800,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-metrics"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=22c99620604a85db60f4042acb035b0eabaef97e#22c99620604a85db60f4042acb035b0eabaef97e"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=0b51f4f6b169e93bce4f5d22303728229e34f1f4#0b51f4f6b169e93bce4f5d22303728229e34f1f4"
 dependencies = [
  "atomic",
  "bytemuck",
@@ -810,7 +810,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-notify"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=22c99620604a85db60f4042acb035b0eabaef97e#22c99620604a85db60f4042acb035b0eabaef97e"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=0b51f4f6b169e93bce4f5d22303728229e34f1f4#0b51f4f6b169e93bce4f5d22303728229e34f1f4"
 dependencies = [
  "loom",
  "tutti-rt-scope",
@@ -819,7 +819,7 @@ dependencies = [
 [[package]]
 name = "tutti-rt-scope"
 version = "0.1.0"
-source = "git+https://github.com/tutti-audio/tutti-rt?rev=22c99620604a85db60f4042acb035b0eabaef97e#22c99620604a85db60f4042acb035b0eabaef97e"
+source = "git+https://github.com/tutti-audio/tutti-rt?rev=0b51f4f6b169e93bce4f5d22303728229e34f1f4#0b51f4f6b169e93bce4f5d22303728229e34f1f4"
 
 [[package]]
 name = "tutti-tempo"

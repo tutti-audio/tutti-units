@@ -35,7 +35,7 @@ serde = { version = "1.0.200", optional = true, default-features = false, featur
 # The unit a `Param` carries.
 tutti-units = { version = "0.1.0", path = "../tutti-units" }
 # `Notifier`, which a write may raise: the audio thread can do that without waiting.
-tutti-rt-notify = { git = "https://github.com/tutti-audio/tutti-rt", rev = "22c99620604a85db60f4042acb035b0eabaef97e", version = "0.1.0", optional = true }
+tutti-rt-notify = { git = "https://github.com/tutti-audio/tutti-rt", rev = "0b51f4f6b169e93bce4f5d22303728229e34f1f4", version = "0.1.0", optional = true }
 
 [dev-dependencies]
 serde_json = "1.0.100"
