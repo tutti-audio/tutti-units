@@ -17,8 +17,8 @@ workspace = true
 [features]
 default = []
 # `Serialize` and `Deserialize` for `ParamId` and `ParamRange`; a range reads back through its
-# checked constructors.
-serde = ["dep:serde"]
+# checked constructors. The units, which are re-exported, have it too.
+serde = ["dep:serde", "tutti-units/serde"]
 # A write to a cell of a bank can wake its reader. It needs `std`.
 notify = ["dep:tutti-rt-notify"]
 
