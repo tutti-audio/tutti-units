@@ -2,7 +2,6 @@
 //! for people and as the number in a binary one.
 #![cfg(feature = "serde")]
 
-use serde::de::IntoDeserializer;
 use serde::de::value::{
     Error, F64Deserializer, I128Deserializer, MapDeserializer, StrDeserializer, U128Deserializer,
 };
@@ -108,7 +107,7 @@ fn no_other_text_is_a_level() {
 fn a_number_as_a_map_with_its_text_is_read() {
     let number = |key: &'static str, text: &'static str| {
         let map = MapDeserializer::<_, Error>::new([(key, text)].into_iter());
-        Db::deserialize(map.into_deserializer())
+        Db::deserialize(map)
     };
     let key = "$serde_json::private::Number";
     assert_eq!(number(key, "-6.5").unwrap(), Db::new(-6.5));
