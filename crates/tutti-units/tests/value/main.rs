@@ -12,6 +12,7 @@ mod finite;
 mod frequency;
 mod latency;
 mod level;
+mod level_serde;
 mod phase;
 mod pitch;
 mod position;

@@ -122,7 +122,8 @@
 //!   and `bytemuck` is re-exported.
 //! - `serde`: implements `Serialize` and `Deserialize` for the quantity types, except
 //!   [`RunningPhase`] and [`PhaseStep`], whose pages say why. Reading refuses a value outside
-//!   a type's range, and NaN or infinity for a float.
+//!   a type's range, and NaN or infinity for a float, except that a [`Db`] of negative
+//!   infinity, which is silence, is saved.
 //!
 //! The crate is `no_std`, does not allocate and has no unsafe code.
 #![forbid(unsafe_code)]

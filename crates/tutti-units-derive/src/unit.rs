@@ -72,6 +72,15 @@ fn unranged_form(target: Target) -> syn::Result<Form> {
 /// Checks the abilities against the form, and an `Atomic` against its raw.
 fn check(target: Target, form: Form, spec: &Spec) -> syn::Result<()> {
     for (ability, span) in &spec.abilities {
+        if matches!(ability, Ability::Serde(arguments) if arguments.negative_infinity)
+            && form != Form::Float
+        {
+            return Err(refusal(
+                *span,
+                target.ty,
+                "`negative_infinity` is for an `f64` unit with no range",
+            ));
+        }
         if !ability.fits(form) {
             let why = match form {
                 Form::Float => "a unit over `f64` is not a count",

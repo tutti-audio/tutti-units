@@ -84,7 +84,8 @@
 //!
 //! - `notify` (off by default): a write to a cell of a bank can wake its reader, through
 //!   `tutti-rt-notify`. It needs `std`.
-//! - `serde` (off by default): `Serialize` and `Deserialize` for [`ParamId`] and [`ParamRange`].
+//! - `serde` (off by default): `Serialize` and `Deserialize` for [`ParamId`], [`ParamRange`] and
+//!   the types of [`tutti_units`].
 //!
 //! Without `notify` the crate is `no_std`. It needs `alloc` and native 64-bit atomics, and has no
 //! `unsafe` code.
