@@ -504,14 +504,56 @@ fn a_serde_feature_gates_every_serde_impl_and_notes_it_for_docs_rs() {
     }
 }
 
-/// `Serde(..)` takes only `feature = "name"`, and once.
+/// `negative_infinity` is read with and without a feature, in either order, and every impl stays
+/// behind the feature.
 #[test]
-fn a_serde_argument_other_than_a_feature_is_refused() {
+fn negative_infinity_goes_with_a_serde_feature() {
+    for input in [
+        quote! {
+            #[unit(Serde(feature = "serde", negative_infinity))]
+            struct Level(f64);
+        },
+        quote! {
+            #[unit(Serde(negative_infinity, feature = "serde"))]
+            struct Level(f64);
+        },
+    ] {
+        let out = unit_out(input);
+        let cfg =
+            "# [cfg (feature = \"serde\")] # [cfg_attr (docsrs , doc (cfg (feature = \"serde\")))]";
+        assert_eq!(out.matches(cfg).count(), 2, "{out}");
+        assert!(out.contains("serialize_str (\"-inf\")"), "{out}");
+    }
+    let bare = unit_out(quote! {
+        #[unit(Serde(negative_infinity))]
+        struct Level(f64);
+    });
+    assert!(!bare.contains("cfg"), "{bare}");
+}
+
+/// A range states what a type holds, so a range-checked type takes no `negative_infinity`.
+#[test]
+fn negative_infinity_is_refused_beside_a_range() {
+    let refused = unit_refusal(quote! {
+        #[unit(range(min = 0.0, max = 1.0), Serde(negative_infinity))]
+        struct S(f64);
+    });
+    assert!(refused.contains("negative_infinity"), "{refused}");
+}
+
+/// `Serde(..)` takes each of its arguments once, and `Serde` is listed once.
+#[test]
+fn a_wrong_or_repeated_serde_argument_is_refused() {
     let wrong = unit_refusal(quote! {
         #[unit(Serde(flag = "x"))]
         struct S(f64);
     });
     assert!(wrong.contains("feature"), "{wrong}");
+    let repeated = unit_refusal(quote! {
+        #[unit(Serde(negative_infinity, negative_infinity))]
+        struct S(f64);
+    });
+    assert!(repeated.contains("negative_infinity"), "{repeated}");
     let twice = unit_refusal(quote! {
         #[unit(Serde, Serde(feature = "serde"))]
         struct S(f64);

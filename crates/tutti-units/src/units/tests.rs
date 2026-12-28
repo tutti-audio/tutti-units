@@ -152,13 +152,13 @@ fn a_float_unit_serializes_and_deserializes_refusing_nan_and_infinity() {
     use serde::Deserialize;
     use serde::de::IntoDeserializer;
     use serde::de::value::{Error, F64Deserializer};
-    let read = |raw: f64| Db::deserialize::<F64Deserializer<Error>>(raw.into_deserializer());
+    let read = |raw: f64| Hz::deserialize::<F64Deserializer<Error>>(raw.into_deserializer());
     assert!(read(f64::NAN).is_err());
-    assert!(serde_json::to_string(&Db::new(f64::NAN)).is_err());
+    assert!(serde_json::to_string(&Hz::new(f64::NAN)).is_err());
     assert!(read(f64::NEG_INFINITY).is_err());
     assert!(read(f64::INFINITY).is_err());
-    assert!(serde_json::to_string(&Db::new(f64::INFINITY)).is_err());
-    assert_eq!(read(-6.0).unwrap(), Db::new(-6.0));
+    assert!(serde_json::to_string(&Hz::new(f64::INFINITY)).is_err());
+    assert_eq!(read(-6.0).unwrap(), Hz::new(-6.0));
     assert_eq!(
         serde_json::from_str::<Seconds>(&serde_json::to_string(&Seconds::new(1.5)).unwrap())
             .unwrap(),

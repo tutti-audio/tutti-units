@@ -32,15 +32,24 @@ pub(crate) enum Ability {
     /// A count's saturating `+`, `+=` and `Sum`.
     Saturating,
     /// `Serialize` and `Deserialize`: a float's refusing NaN and infinity through `finite`, a
-    /// range-checked type's as its raw, read back through `TryFrom<Raw>`. `Serde(feature = "name")`
-    /// carries the cargo feature the impls are written under, as `#[cfg(feature = "name")]`; bare
-    /// `Serde` carries no `cfg`.
-    Serde(Option<LitStr>),
+    /// range-checked type's as its raw, read back through `TryFrom<Raw>`.
+    Serde(SerdeArguments),
     /// A float's check that it is `NoUninit` (a gauge's value) and `Count` of a count, both of
     /// `tutti-rt-metrics`.
     Atomic,
     /// `Unit::CIRCULAR` is true: the value is a position on a circle.
     Circular,
+}
+
+/// What `Serde(..)` states.
+#[derive(Default)]
+pub(crate) struct SerdeArguments {
+    /// The cargo feature the impls are written under, as `#[cfg(feature = "name")]`; without one
+    /// they carry no `cfg`.
+    pub(crate) feature: Option<LitStr>,
+    /// Negative infinity is a value of the type: it is saved and read, as the text `"-inf"` in a
+    /// format for people.
+    pub(crate) negative_infinity: bool,
 }
 
 /// Every ability's name as `#[unit(..)]` spells it, for the message of a misspelling.
@@ -62,7 +71,7 @@ impl Ability {
             ("Modular", None) => Self::Modular,
             ("Counted", None) => Self::Counted,
             ("Saturating", None) => Self::Saturating,
-            ("Serde", None) => Self::Serde(None),
+            ("Serde", None) => Self::Serde(SerdeArguments::default()),
             ("Atomic", None) => Self::Atomic,
             ("Circular", None) => Self::Circular,
             _ => return None,
@@ -385,7 +394,7 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
                 }
             }
         },
-        Ability::Serde(feature) => serde(target, form, feature.as_ref()),
+        Ability::Serde(arguments) => serde(target, form, arguments),
         Ability::Atomic => atomic(target, form),
         // Written into the `Unit` impl by `base`.
         Ability::Circular => quote! {},
@@ -394,18 +403,25 @@ pub(crate) fn write(target: Target, ability: &Ability, form: Form) -> TokenStrea
 
 /// `Serialize` and `Deserialize` of a unit: a range-checked type's raw, read back through its
 /// `TryFrom`, or a float's raw read back through `finite`, refusing NaN and infinity both ways.
-fn serde(target: Target, form: Form, feature: Option<&LitStr>) -> TokenStream2 {
+/// With `negative_infinity` a float accepts that one value too.
+fn serde(target: Target, form: Form, arguments: &SerdeArguments) -> TokenStream2 {
     // Under a feature each impl is `cfg`'d on it and noted on docs.rs; with none it carries no `cfg`.
-    let gate = feature.map_or_else(TokenStream2::new, |name| {
-        quote! {
-            #[cfg(feature = #name)]
-            #[cfg_attr(docsrs, doc(cfg(feature = #name)))]
-        }
-    });
+    let gate = arguments
+        .feature
+        .as_ref()
+        .map_or_else(TokenStream2::new, |name| {
+            quote! {
+                #[cfg(feature = #name)]
+                #[cfg_attr(docsrs, doc(cfg(feature = #name)))]
+            }
+        });
     if form == Form::Ranged {
         return serde_ranged(target, &gate);
     }
     let Target { ty, .. } = target;
+    if arguments.negative_infinity {
+        return serde_with_negative_infinity(target, &gate);
+    }
     let only_finite = format!("a {ty} is finite");
     quote! {
         /// Serializes the value as an `f64`.
@@ -439,6 +455,144 @@ fn serde(target: Target, form: Form, feature: Option<&LitStr>) -> TokenStream2 {
             ) -> ::core::result::Result<Self, D::Error> {
                 let raw = <f64 as ::serde::Deserialize>::deserialize(deserializer)?;
                 Self::finite(raw).ok_or_else(|| ::serde::de::Error::custom(#only_finite))
+            }
+        }
+    }
+}
+
+/// `Serialize` and `Deserialize` of a float for which negative infinity is a value, such as a
+/// level that can be silence. A format for people gets the text `"-inf"` for it, since JSON has no
+/// number for it; a binary format gets the number, and reads only a number, since it cannot say
+/// which of the two comes next. NaN and positive infinity are refused both ways.
+fn serde_with_negative_infinity(target: Target, gate: &TokenStream2) -> TokenStream2 {
+    let Target { ty, .. } = target;
+    let refused = format!("a {ty} is neither NaN nor positive infinity");
+    let expected = format!("a number or \"-inf\" for a {ty}");
+    quote! {
+        /// Serializes the value as an `f64`, and negative infinity as the text `"-inf"` in a
+        /// human-readable format.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error if the value is NaN or positive infinity.
+        #gate
+        impl ::serde::Serialize for #ty {
+            fn serialize<S: ::serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> ::core::result::Result<S::Ok, S::Error> {
+                if self.0.is_nan() || self.0 == f64::INFINITY {
+                    ::core::result::Result::Err(::serde::ser::Error::custom(#refused))
+                } else if self.0 == f64::NEG_INFINITY && serializer.is_human_readable() {
+                    serializer.serialize_str("-inf")
+                } else {
+                    serializer.serialize_f64(self.0)
+                }
+            }
+        }
+
+        /// Deserializes the value from an `f64`, or from the text `"-inf"` in a human-readable
+        /// format.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error if the input is neither, or is NaN or positive infinity.
+        #gate
+        impl<'de> ::serde::Deserialize<'de> for #ty {
+            fn deserialize<D: ::serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> ::core::result::Result<Self, D::Error> {
+                // With its feature `arbitrary_precision`, `serde_json` gives a number as a map
+                // of one entry: this key, and the number's text.
+                struct NumberMapKey;
+                impl<'de> ::serde::de::DeserializeSeed<'de> for NumberMapKey {
+                    type Value = bool;
+                    fn deserialize<D: ::serde::Deserializer<'de>>(
+                        self,
+                        deserializer: D,
+                    ) -> ::core::result::Result<bool, D::Error> {
+                        deserializer.deserialize_str(self)
+                    }
+                }
+                impl<'de> ::serde::de::Visitor<'de> for NumberMapKey {
+                    type Value = bool;
+                    fn expecting(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                        f.write_str(#expected)
+                    }
+                    fn visit_str<E: ::serde::de::Error>(self, key: &str) -> ::core::result::Result<bool, E> {
+                        ::core::result::Result::Ok(key == "$serde_json::private::Number")
+                    }
+                }
+
+                struct NumberMapText;
+                impl<'de> ::serde::de::DeserializeSeed<'de> for NumberMapText {
+                    type Value = f64;
+                    fn deserialize<D: ::serde::Deserializer<'de>>(
+                        self,
+                        deserializer: D,
+                    ) -> ::core::result::Result<f64, D::Error> {
+                        deserializer.deserialize_str(self)
+                    }
+                }
+                impl<'de> ::serde::de::Visitor<'de> for NumberMapText {
+                    type Value = f64;
+                    fn expecting(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                        f.write_str(#expected)
+                    }
+                    fn visit_str<E: ::serde::de::Error>(self, text: &str) -> ::core::result::Result<f64, E> {
+                        text.parse().map_err(E::custom)
+                    }
+                }
+
+                struct NumberOrNegativeInfinity;
+                impl<'de> ::serde::de::Visitor<'de> for NumberOrNegativeInfinity {
+                    type Value = f64;
+                    fn expecting(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                        f.write_str(#expected)
+                    }
+                    fn visit_f64<E: ::serde::de::Error>(self, number: f64) -> ::core::result::Result<f64, E> {
+                        ::core::result::Result::Ok(number)
+                    }
+                    fn visit_i64<E: ::serde::de::Error>(self, number: i64) -> ::core::result::Result<f64, E> {
+                        ::core::result::Result::Ok(number as f64)
+                    }
+                    fn visit_u64<E: ::serde::de::Error>(self, number: u64) -> ::core::result::Result<f64, E> {
+                        ::core::result::Result::Ok(number as f64)
+                    }
+                    fn visit_str<E: ::serde::de::Error>(self, text: &str) -> ::core::result::Result<f64, E> {
+                        if text == "-inf" {
+                            ::core::result::Result::Ok(f64::NEG_INFINITY)
+                        } else {
+                            ::core::result::Result::Err(E::invalid_value(
+                                ::serde::de::Unexpected::Str(text),
+                                &self,
+                            ))
+                        }
+                    }
+                    fn visit_map<A: ::serde::de::MapAccess<'de>>(
+                        self,
+                        mut map: A,
+                    ) -> ::core::result::Result<f64, A::Error> {
+                        match map.next_key_seed(NumberMapKey)? {
+                            ::core::option::Option::Some(true) => map.next_value_seed(NumberMapText),
+                            _ => ::core::result::Result::Err(::serde::de::Error::invalid_type(
+                                ::serde::de::Unexpected::Map,
+                                &self,
+                            )),
+                        }
+                    }
+                }
+
+                let raw = if deserializer.is_human_readable() {
+                    deserializer.deserialize_any(NumberOrNegativeInfinity)?
+                } else {
+                    <f64 as ::serde::Deserialize>::deserialize(deserializer)?
+                };
+                if raw.is_nan() || raw == f64::INFINITY {
+                    ::core::result::Result::Err(::serde::de::Error::custom(#refused))
+                } else {
+                    ::core::result::Result::Ok(Self(raw))
+                }
             }
         }
     }

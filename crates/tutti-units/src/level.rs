@@ -22,6 +22,13 @@ use crate::{Seconds, Unit};
 /// assert_eq!(Db::UNITY.to_amplitude(), Amplitude::UNITY);
 /// ```
 ///
+/// # Silence
+///
+/// Negative infinity is a level: that of silence, as [`from_amplitude`](Db::from_amplitude) gives
+/// for an amplitude of zero. With the `serde` feature it is saved and read like any other level, as
+/// the text `"-inf"` in a human-readable format such as JSON and as the number in a binary one.
+/// NaN and positive infinity are refused both ways. `Db::finite` refuses silence too.
+///
 /// # Arithmetic
 ///
 /// `Db` can be compared, added, subtracted and negated.
@@ -31,7 +38,7 @@ use crate::{Seconds, Unit};
 /// multiply.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Unit, bytemuck::NoUninit)]
-#[unit(Serde(feature = "serde"))]
+#[unit(Serde(feature = "serde", negative_infinity))]
 #[unit(Ordered, Bounded, Additive, Signed, Atomic)]
 pub struct Db(f64);
 // dB is logarithmic, so cascaded gain stages ADD — unlike `Beat + Beat`, this

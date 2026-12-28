@@ -116,7 +116,7 @@ use quote::quote;
 /// | `Ratio` | `Self / Self`, giving an `f64` |
 /// | `Modular` | `Rem` |
 /// | `Affine(Dur)` | for a position: `Self - Self` giving `Dur`, `Self + Dur` and `Self - Dur` with the `*Assign` forms, and no `Self + Self`; `Dur` is a tuple struct whose field is visible here |
-/// | `Serde` | `Serialize` and `Deserialize` as an `f64`; NaN and infinity are refused both ways |
+/// | `Serde` | `Serialize` and `Deserialize` as an `f64`; NaN and infinity are refused both ways (see below for a type that holds negative infinity) |
 /// | `Atomic` | a compile-time check that the type is `NoUninit`, the bound of a `tutti_rt_metrics::gauge` value |
 /// | `Circular` | sets `Unit::CIRCULAR`, for an angle on a circle, so that a move between two values takes the shorter way round |
 ///
@@ -127,6 +127,13 @@ use quote::quote;
 ///
 /// `Serde(feature = "serde")` puts `#[cfg(feature = "serde")]` on every generated serde impl, and
 /// tells docs.rs to show the feature.
+///
+/// `Serde(negative_infinity)` is for a type that holds negative infinity as a value, as a level in
+/// decibels does for silence. That value is saved too: as the text `"-inf"` in a human-readable
+/// format, since JSON has no number for it, and as the number in a binary one. NaN and positive
+/// infinity stay refused. Both arguments go together:
+/// `Serde(feature = "serde", negative_infinity)`. A range states what a type holds, so a type with
+/// `range(..)` takes no `negative_infinity`.
 ///
 /// ## `Atomic`
 ///
