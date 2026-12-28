@@ -83,12 +83,22 @@ fn parse_serde_arguments(
     let mut arguments = SerdeArguments::default();
     let content;
     parenthesized!(content in meta.input);
+    if content.is_empty() {
+        return Err(refusal(meta.path.span(), ty, SERDE_ARGUMENTS_MESSAGE));
+    }
     while !content.is_empty() {
         let key: Ident = content.parse()?;
         if key == "feature" && arguments.feature.is_none() {
             content.parse::<syn::Token![=]>()?;
             arguments.feature = Some(content.parse()?);
         } else if key == "negative_infinity" && !arguments.negative_infinity {
+            if content.peek(syn::Token![=]) {
+                return Err(refusal(
+                    key.span(),
+                    ty,
+                    "`negative_infinity` takes no value",
+                ));
+            }
             arguments.negative_infinity = true;
         } else {
             return Err(refusal(key.span(), ty, SERDE_ARGUMENTS_MESSAGE));

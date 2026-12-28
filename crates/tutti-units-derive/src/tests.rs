@@ -541,6 +541,24 @@ fn negative_infinity_is_refused_beside_a_range() {
     assert!(refused.contains("negative_infinity"), "{refused}");
 }
 
+/// Empty parentheses say nothing, and `negative_infinity` is a word of its own.
+#[test]
+fn a_serde_argument_list_without_sense_has_its_own_message() {
+    let empty = unit_refusal(quote! {
+        #[unit(Serde())]
+        struct S(f64);
+    });
+    assert!(empty.contains("`Serde(..)` takes"), "{empty}");
+    let valued = unit_refusal(quote! {
+        #[unit(Serde(negative_infinity = true))]
+        struct S(f64);
+    });
+    assert!(
+        valued.contains("`negative_infinity` takes no value"),
+        "{valued}"
+    );
+}
+
 /// `Serde(..)` takes each of its arguments once, and `Serde` is listed once.
 #[test]
 fn a_wrong_or_repeated_serde_argument_is_refused() {

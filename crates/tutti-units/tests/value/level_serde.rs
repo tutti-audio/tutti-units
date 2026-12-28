@@ -3,7 +3,9 @@
 #![cfg(feature = "serde")]
 
 use serde::de::IntoDeserializer;
-use serde::de::value::{Error, F64Deserializer, MapDeserializer, StrDeserializer};
+use serde::de::value::{
+    Error, F64Deserializer, I128Deserializer, MapDeserializer, StrDeserializer, U128Deserializer,
+};
 use serde::{Deserialize, Serialize};
 use tutti_units::{Amplitude, Db};
 
@@ -46,8 +48,54 @@ fn nan_and_positive_infinity_are_refused_both_ways() {
 }
 
 #[test]
+fn a_finite_number_as_text_is_a_level() {
+    for (text, level) in [("-6.5", -6.5), ("-6", -6.0), ("0", 0.0), ("1e1", 10.0)] {
+        let read = Db::deserialize(StrDeserializer::<Error>::new(text)).unwrap();
+        assert_eq!(read, Db::new(level), "{text:?}");
+    }
+    assert_eq!(
+        serde_json::from_str::<Db>(r#""-6""#).unwrap(),
+        Db::new(-6.0)
+    );
+}
+
+#[test]
+fn a_query_string_is_read() {
+    #[derive(Deserialize)]
+    struct Query {
+        level: Db,
+    }
+
+    for (query, level) in [("level=-6.5", Db::new(-6.5)), ("level=-inf", silence())] {
+        let read: Query = serde_urlencoded::from_str(query).unwrap();
+        assert_eq!(read.level, level, "{query}");
+    }
+    assert!(serde_urlencoded::from_str::<Query>("level=inf").is_err());
+}
+
+#[test]
+fn an_integer_of_128_bits_is_read() {
+    let signed = Db::deserialize(I128Deserializer::<Error>::new(-6));
+    assert_eq!(signed.unwrap(), Db::new(-6.0));
+    let unsigned = Db::deserialize(U128Deserializer::<Error>::new(6));
+    assert_eq!(unsigned.unwrap(), Db::new(6.0));
+}
+
+#[test]
 fn no_other_text_is_a_level() {
-    for text in ["inf", "+inf", "nan", "NaN", "-Inf", "-6.0", ""] {
+    for text in [
+        "inf",
+        "+inf",
+        "nan",
+        "NaN",
+        "-Inf",
+        "-infinity",
+        "1e999",
+        "-1e999",
+        "-6 dB",
+        " -6",
+        "",
+    ] {
         assert!(
             Db::deserialize(StrDeserializer::<Error>::new(text)).is_err(),
             "{text:?} was read"
@@ -64,7 +112,10 @@ fn a_number_as_a_map_with_its_text_is_read() {
     };
     let key = "$serde_json::private::Number";
     assert_eq!(number(key, "-6.5").unwrap(), Db::new(-6.5));
+    assert_eq!(number(key, "-inf").unwrap(), silence());
+    // A number too large to hold is not silence.
     assert!(number(key, "1e999").is_err());
+    assert!(number(key, "-1e999").is_err());
     assert!(number("decibels", "-6.5").is_err());
 }
 

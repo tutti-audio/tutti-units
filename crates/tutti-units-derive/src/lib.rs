@@ -131,7 +131,8 @@ use quote::quote;
 /// `Serde(negative_infinity)` is for a type that holds negative infinity as a value, as a level in
 /// decibels does for silence. That value is saved too: as the text `"-inf"` in a human-readable
 /// format, since JSON has no number for it, and as the number in a binary one. NaN and positive
-/// infinity stay refused. Both arguments go together:
+/// infinity stay refused. In a human-readable format a finite number is also read from a text, for
+/// the formats that have every value as a text. Both arguments can be given together:
 /// `Serde(feature = "serde", negative_infinity)`. A range states what a type holds, so a type with
 /// `range(..)` takes no `negative_infinity`.
 ///

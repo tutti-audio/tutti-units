@@ -29,6 +29,10 @@ use crate::{Seconds, Unit};
 /// the text `"-inf"` in a human-readable format such as JSON and as the number in a binary one.
 /// NaN and positive infinity are refused both ways. `Db::finite` refuses silence too.
 ///
+/// A human-readable format may also give a level as a text, such as `"-6.5"`, as those of query
+/// strings, environment variables and XML attributes do. It is read from an XML attribute, but not
+/// from an XML element: what an XML format hands over for an element is a map, which is refused.
+///
 /// # Arithmetic
 ///
 /// `Db` can be compared, added, subtracted and negated.

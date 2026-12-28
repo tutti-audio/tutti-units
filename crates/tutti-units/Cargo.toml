@@ -47,6 +47,8 @@ tutti-test-support = { path = "../../testing/tutti-test-support" }
 serde_json = "1.0.100"
 # A binary format, for what is saved differently in one.
 postcard = { version = "1", default-features = false, features = ["alloc"] }
+# A format in which every value is a text.
+serde_urlencoded = "0.7.1"
 
 [package.metadata.docs.rs]
 all-features = true

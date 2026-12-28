@@ -491,12 +491,12 @@ fn serde_with_negative_infinity(target: Target, gate: &TokenStream2) -> TokenStr
             }
         }
 
-        /// Deserializes the value from an `f64`, or from the text `"-inf"` in a human-readable
-        /// format.
+        /// Deserializes the value from an `f64`, or, in a human-readable format, from a text:
+        /// `"-inf"` or a finite number.
         ///
         /// # Errors
         ///
-        /// Returns an error if the input is neither, or is NaN or positive infinity.
+        /// Returns an error if the input is none of these, or is NaN or positive infinity.
         #gate
         impl<'de> ::serde::Deserialize<'de> for #ty {
             fn deserialize<D: ::serde::Deserializer<'de>>(
@@ -531,16 +531,7 @@ fn serde_with_negative_infinity(target: Target, gate: &TokenStream2) -> TokenStr
                         self,
                         deserializer: D,
                     ) -> ::core::result::Result<f64, D::Error> {
-                        deserializer.deserialize_str(self)
-                    }
-                }
-                impl<'de> ::serde::de::Visitor<'de> for NumberMapText {
-                    type Value = f64;
-                    fn expecting(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                        f.write_str(#expected)
-                    }
-                    fn visit_str<E: ::serde::de::Error>(self, text: &str) -> ::core::result::Result<f64, E> {
-                        text.parse().map_err(E::custom)
+                        deserializer.deserialize_str(NumberOrNegativeInfinity)
                     }
                 }
 
@@ -559,14 +550,26 @@ fn serde_with_negative_infinity(target: Target, gate: &TokenStream2) -> TokenStr
                     fn visit_u64<E: ::serde::de::Error>(self, number: u64) -> ::core::result::Result<f64, E> {
                         ::core::result::Result::Ok(number as f64)
                     }
+                    fn visit_i128<E: ::serde::de::Error>(self, number: i128) -> ::core::result::Result<f64, E> {
+                        ::core::result::Result::Ok(number as f64)
+                    }
+                    fn visit_u128<E: ::serde::de::Error>(self, number: u128) -> ::core::result::Result<f64, E> {
+                        ::core::result::Result::Ok(number as f64)
+                    }
+                    // A text is "-inf" or a finite number: some formats have every value as a
+                    // text. No other text gives an infinity, not even a number too large to hold.
                     fn visit_str<E: ::serde::de::Error>(self, text: &str) -> ::core::result::Result<f64, E> {
                         if text == "-inf" {
-                            ::core::result::Result::Ok(f64::NEG_INFINITY)
-                        } else {
-                            ::core::result::Result::Err(E::invalid_value(
+                            return ::core::result::Result::Ok(f64::NEG_INFINITY);
+                        }
+                        match text.parse::<f64>() {
+                            ::core::result::Result::Ok(number) if number.is_finite() => {
+                                ::core::result::Result::Ok(number)
+                            }
+                            _ => ::core::result::Result::Err(E::invalid_value(
                                 ::serde::de::Unexpected::Str(text),
                                 &self,
-                            ))
+                            )),
                         }
                     }
                     fn visit_map<A: ::serde::de::MapAccess<'de>>(
