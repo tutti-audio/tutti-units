@@ -30,8 +30,8 @@ use crate::{Seconds, Unit};
 /// NaN and positive infinity are refused both ways. `Db::finite` refuses silence too.
 ///
 /// A human-readable format may also give a level as a text, such as `"-6.5"`, as those of query
-/// strings, environment variables and XML attributes do. It is read from an XML attribute, but not
-/// from an XML element: what an XML format hands over for an element is a map, which is refused.
+/// strings, environment variables and XML attributes do. The text has no spaces around the number. A
+/// level that is an XML element of its own cannot be read.
 ///
 /// # Arithmetic
 ///
