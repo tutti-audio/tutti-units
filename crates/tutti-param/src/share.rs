@@ -63,17 +63,34 @@ pub enum ShareError {
     InBank,
 }
 
+/// Why [`ParamCell::store_if_unchanged`] could not answer: the cell is one of a
+/// [`bank`](crate::bank()).
+///
+/// A cell of a bank has two numbers, its value and the one the app stored last, and they change
+/// one after the other. So there is no one step that stores only where nobody else has. Store to
+/// it with [`store`](ParamCell::store), and order your values against the user's where you keep
+/// them.
+///
+/// ```
+/// use tutti_param::BankCellError;
+///
+/// let (params, _writes) = tutti_param::bank([0.5]);
+/// let knob = params.cell(0).expect("one cell");
+/// assert_eq!(knob.store_if_unchanged(knob.seen(), 1.0), Err(BankCellError));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("the cell is in a bank")]
+pub struct BankCellError;
+
 /// What a [`ParamCell`] was seen to have, to give to
 /// [`store_if_unchanged`](ParamCell::store_if_unchanged).
 ///
-/// It remembers numbers, bit for bit, and not which cell they came from. [`ParamCell::seen`]
+/// It remembers a number, bit for bit, and not which cell it came from. [`ParamCell::seen`]
 /// makes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SeenValue {
     /// The bits a load returned.
-    pub(crate) cell_bits: u64,
-    /// For a cell of a bank, the bits the app stored last; else the same as `cell_bits`.
-    pub(crate) app_bits: u64,
+    bits: u64,
 }
 
 impl ParamCell {
@@ -207,43 +224,30 @@ impl ParamCell {
     ///
     /// let cutoff = Param::new(Hz::new(440.0)).to_cell();
     /// let seen = cutoff.seen();
-    /// assert!(cutoff.store_if_unchanged(seen, 880.0));
+    /// assert_eq!(cutoff.store_if_unchanged(seen, 880.0), Ok(true));
     /// assert_eq!(cutoff.load(Ordering::Acquire), 880.0);
     /// ```
     #[must_use]
     pub fn seen(&self) -> SeenValue {
-        let root = self.root_cell();
-        match &root.record {
-            None => {
-                let bits = root.storage.value.load(Ordering::Acquire).to_bits();
-                SeenValue {
-                    cell_bits: bits,
-                    app_bits: bits,
-                }
-            }
-            Some(record) => record.seen(),
+        SeenValue {
+            bits: self.load(Ordering::Acquire).to_bits(),
         }
     }
 
-    /// Stores `value` if nobody has stored since [`seen`](Self::seen), and returns `true` if it
-    /// did.
+    /// Stores `value` if nobody has stored since [`seen`](Self::seen): `Ok(true)` if it did,
+    /// `Ok(false)` if the cell was left as it is.
     ///
     /// Use it to change a setting you read a while ago, such as when loading a preset, without
-    /// writing over a knob that the user has turned meanwhile. It never locks or allocates.
+    /// writing over a knob that the user has turned meanwhile. It is one compare and swap: it
+    /// never locks, waits or allocates.
     ///
     /// Values are compared bit for bit, so `-0.0` is not `0.0`. A store of the very number that
     /// was seen is not noticed.
     ///
-    /// # Cells of a bank
+    /// # Errors
     ///
-    /// It returns `false` if the app has stored, or the reader has
-    /// [followed](crate::ParamWrites::follow) a value, since [`seen`](Self::seen), and the cell
-    /// then has what they left in it. `true` means the value is a write, which a drain gives. The
-    /// reader may be given the cell after `false` too.
-    ///
-    /// A store that another thread makes while this call runs can be written over by it, and so
-    /// can one that was not yet finished when [`seen`](Self::seen) ran. The cell may then read
-    /// the stored number until the next drain, which leaves `value` in it.
+    /// [`BankCellError`] for a cell of a [`bank`](crate::bank()), or one that
+    /// [follows](Self::share_with) such a cell. Nothing is stored.
     ///
     /// ```
     /// use core::sync::atomic::Ordering;
@@ -254,24 +258,21 @@ impl ParamCell {
     ///
     /// let seen = cutoff.seen();
     /// cutoff.store(2_000.0, Ordering::Release); // the user turns the knob
-    /// assert!(!cutoff.store_if_unchanged(seen, 880.0));
+    /// assert_eq!(cutoff.store_if_unchanged(seen, 880.0), Ok(false));
     /// assert_eq!(cutoff.load(Ordering::Acquire), 2_000.0);
     /// ```
-    pub fn store_if_unchanged(&self, seen: SeenValue, value: f64) -> bool {
+    pub fn store_if_unchanged(&self, seen: SeenValue, value: f64) -> Result<bool, BankCellError> {
         let root = self.root_cell();
-        match &root.record {
-            None => root
-                .storage
-                .value
-                .compare_exchange(
-                    f64::from_bits(seen.cell_bits),
-                    value,
-                    Ordering::AcqRel,
-                    Ordering::Relaxed,
-                )
-                .is_ok(),
-            Some(record) => record.write_if_unchanged(seen, value),
+        if root.record.is_some() {
+            return Err(BankCellError);
         }
+        let has_stored = root.storage.value.compare_exchange(
+            f64::from_bits(seen.bits),
+            value,
+            Ordering::AcqRel,
+            Ordering::Relaxed,
+        );
+        Ok(has_stored.is_ok())
     }
 }
 

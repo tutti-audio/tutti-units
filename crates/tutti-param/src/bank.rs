@@ -13,9 +13,6 @@
 //! app at the same moment may be under it, so a drain puts the app's value back in the cell of
 //! every write it gives out. Each write sets its bit after it stores, and only the reader drains,
 //! so a drain that comes after a follow finds the bit of any write the follow covered.
-//!
-//! [`store_if_unchanged`](ParamCell::store_if_unchanged) is a write that swaps the app's value
-//! and then the cell's, each only from what was seen, and gives way where the second fails.
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -29,7 +26,7 @@ use crate::share::CellStorage;
 #[cfg(feature = "notify")]
 use crate::sync::fence;
 use crate::sync::{AtomicF64, AtomicU64};
-use crate::{Param, ParamCell, ParamValue, SeenValue};
+use crate::{Param, ParamCell, ParamValue};
 
 const BITS: usize = u64::BITS as usize;
 
@@ -237,8 +234,7 @@ impl fmt::Debug for ParamBank {
 ///
 /// [`drain`](Self::drain), [`follow`](Self::follow), [`resend`](Self::resend),
 /// [`forget_writes`](Self::forget_writes), [`stamp`](Self::stamp) and
-/// [`is_written`](Self::is_written) and [`is_newer`](Self::is_newer) never lock, wait or
-/// allocate.
+/// [`is_written`](Self::is_written) never lock, wait or allocate.
 ///
 /// # Examples
 ///
@@ -504,55 +500,19 @@ impl ParamWrites {
     /// A write made at the same moment as this call wins: this call returns `true` or `false`,
     /// and the next drain gives the app's value and puts it in the cell.
     ///
-    /// To ask only whether it would refuse, use [`is_newer`](Self::is_newer).
-    ///
     /// See [`ParamWrites`](Self#examples) and [`stamp`](Self::stamp) for examples.
     pub fn follow(&mut self, index: usize, value: f64, since: Stamp) -> bool {
         let Some(record) = self.bank.records.get(index) else {
             return false;
         };
-        if self.is_newer(index, since) {
+        let is_too_old = since.reader != self.reader
+            || since.drain < self.forgotten
+            || self.accepted[index] > since.drain;
+        if is_too_old || self.is_written(index) {
             return false;
         }
         record.value.value.store(value, Ordering::Release);
         true
-    }
-
-    /// Returns `true` if the app's value of the cell `index` may be newer than what was known at
-    /// the stamp `than`.
-    ///
-    /// Use it to choose between a value from elsewhere and the app's, without changing the cell:
-    /// it is `true` exactly where [`follow`](Self::follow) with that stamp would refuse a cell of
-    /// the bank. That is where:
-    ///
-    /// - the cell [is written](Self::is_written) and not yet accepted;
-    /// - a value of it was accepted after the stamp;
-    /// - [`forget_writes`](Self::forget_writes) was called after the stamp. Then it is `true` for
-    ///   every cell, also one that was never written;
-    /// - the stamp is another reader's.
-    ///
-    /// Returns `false` for a cell the bank does not have, although `follow` refuses that too.
-    ///
-    /// ```
-    /// use tutti_param::tutti_units::Normalized;
-    ///
-    /// let (params, mut writes) = tutti_param::bank([0.0, 0.0]);
-    /// let saved = writes.stamp(); // the device's state is saved
-    /// params.param::<Normalized>(1).expect("two").store(Normalized::MAX);
-    ///
-    /// assert!(!writes.is_newer(0, saved)); // the saved value of this cell is good
-    /// assert!(writes.is_newer(1, saved)); // this one was set since
-    /// writes.drain(|_, _| true);
-    /// assert!(writes.is_newer(1, saved)); // accepted, and still newer than the stamp
-    /// assert!(!writes.is_newer(2, saved)); // no such cell
-    /// ```
-    #[must_use]
-    pub fn is_newer(&self, index: usize, than: Stamp) -> bool {
-        index < self.bank.len()
-            && (than.reader != self.reader
-                || than.drain < self.forgotten
-                || self.accepted[index] > than.drain
-                || self.is_written(index))
     }
 
     /// Forgets every write and [`resend`](Self::resend) that no drain has accepted, and makes
@@ -740,7 +700,9 @@ impl fmt::Debug for ParamWrites {
 
 /// One cell of a bank.
 ///
-/// The cell's value and the app's are two words, changed one after the other. One word for both
+/// The cell's value and the app's are two words, changed one after the other, so nothing can
+/// tell which of two stores made at once is the newer, and
+/// [`store_if_unchanged`](ParamCell::store_if_unchanged) refuses these cells. One word for both
 /// would make each change one step, but there is no room: both are `f64`. As two `f32`s, 0.1
 /// reads back as 0.10000000149, 20000.1 Hz as 20000.099609 and 3600.000000001 s as 3600.0, and
 /// a `load` must return what was stored. Two `f64`s need a 128-bit atomic, which the standard
@@ -756,9 +718,8 @@ pub(crate) struct Record {
 impl Record {
     /// What the app wrote last, put back into the cell if a follow wrote over it.
     fn put_back(&self) -> f64 {
-        // In this order, the app's value is never older than what the cell is seen to have: a
-        // write stores it first. So a write that comes now is not written over. Where
-        // `write_if_unchanged` gives way, its mark brings what was put back to the next drain.
+        // In this order, the app's value is never older than what the cell is seen to hold: a
+        // write stores it first. So a write that comes now is not written over.
         let cell = self.value.value.load(Ordering::Acquire);
         let app = self.app.load(Ordering::Acquire);
         if cell.to_bits() != app.to_bits() {
@@ -771,89 +732,14 @@ impl Record {
         app
     }
 
-    pub(crate) fn seen(&self) -> SeenValue {
-        SeenValue {
-            cell_bits: self.value.value.load(Ordering::Acquire).to_bits(),
-            app_bits: self.app.load(Ordering::Acquire).to_bits(),
-        }
-    }
-
-    /// A write of the app that is made only if the cell and the app's value are as `seen`.
-    ///
-    /// The app's value first, as a `write` stores it, from what was seen: the drain copies that
-    /// word to the cell, so a write of another number made since refuses this one. Then the cell,
-    /// from what was seen. Where the cell has moved, a follow or a write came in between, and this
-    /// gives way: the app's value goes back to what the cell has now, not to what was seen, which
-    /// is older. So a write made whole between any two steps stays, also one of the app's old
-    /// number, which the first swap cannot tell from no write.
-    ///
-    /// Nothing is waited for and nothing is tried twice.
-    #[inline]
-    pub(crate) fn write_if_unchanged(&self, seen: SeenValue, value: f64) -> bool {
-        self.write_if_unchanged_in_steps(seen, value, || {})
-    }
-
-    /// [`write_if_unchanged`](Self::write_if_unchanged), calling `between` after each step but the
-    /// last, so that a test can write there.
-    #[inline]
-    fn write_if_unchanged_in_steps(
-        &self,
-        seen: SeenValue,
-        value: f64,
-        mut between: impl FnMut(),
-    ) -> bool {
-        // A look, so that a call that finds the cell moved changes nothing.
-        if self.value.value.load(Ordering::Acquire).to_bits() != seen.cell_bits {
-            return false;
-        }
-        between();
-        let app = f64::from_bits(seen.app_bits);
-        if self
-            .app
-            .compare_exchange(app, value, Ordering::AcqRel, Ordering::Relaxed)
-            .is_err()
-        {
-            return false;
-        }
-        between();
-        let cell = f64::from_bits(seen.cell_bits);
-        let has_stored = match self.value.value.compare_exchange(
-            cell,
-            value,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        ) {
-            Ok(_) => true,
-            // A drain has copied the app's value, ours, or somebody stored the same.
-            Err(now) if now.to_bits() == value.to_bits() => true,
-            Err(now) => {
-                // Refused where a write has stored the app's value since: that one stays.
-                let _ = self
-                    .app
-                    .compare_exchange(value, now, Ordering::AcqRel, Ordering::Relaxed);
-                false
-            }
-        };
-        between();
-        // Also where this gave way: a drain may have taken an earlier mark and given our value.
-        self.mark_written();
-        has_stored
-    }
-
-    /// Tells the reader of a store that has been made.
-    #[inline]
-    fn mark_written(&self) {
-        self.marks.mark(self.index);
-        #[cfg(feature = "notify")]
-        self.marks.notifier.notify();
-    }
-
     /// A write of the app.
     #[inline]
     pub(crate) fn write(&self, value: f64, order: Ordering) {
         self.app.store(value, Ordering::Release);
         self.value.value.store(value, order);
-        self.mark_written();
+        self.marks.mark(self.index);
+        #[cfg(feature = "notify")]
+        self.marks.notifier.notify();
     }
 }
 
@@ -924,49 +810,6 @@ impl Listening {
             && let Some(notifier) = self.notifier.get()
         {
             notifier.notify();
-        }
-    }
-}
-
-#[cfg(all(test, not(tutti_param_loom)))]
-mod tests {
-    use core::sync::atomic::Ordering;
-
-    use crate::bank;
-
-    /// The app writes, all of it, between two steps of a `write_if_unchanged`, after the reader
-    /// followed a value. The write stays, also where it is the number the app's value had
-    /// before the follow, which the swap of that value cannot tell from no write. (The number
-    /// the cell was seen to have, 3.0 here, is not noticed, as documented.)
-    #[test]
-    fn a_write_made_between_two_steps_stays() {
-        for app in [1.0, 2.0, 4.0] {
-            for step in 0..3 {
-                let (params, mut writes) = bank([1.0]);
-                let cell = params.cell(0).expect("a cell");
-                let stamp = writes.stamp();
-                assert!(writes.follow(0, 3.0, stamp));
-                let seen = cell.seen();
-                let record = cell.record.as_deref().expect("of a bank");
-
-                let mut at = 0;
-                let has_stored = record.write_if_unchanged_in_steps(seen, 2.0, || {
-                    if at == step {
-                        cell.store(app, Ordering::Release);
-                    }
-                    at += 1;
-                });
-
-                let case = (app, step, has_stored);
-                assert_eq!(cell.load(Ordering::Acquire), app, "{case:?}");
-                let mut given = None;
-                writes.drain(|_, value| {
-                    given = Some(value);
-                    true
-                });
-                assert_eq!(given, Some(app), "{case:?}");
-                assert_eq!(cell.load(Ordering::Acquire), app, "{case:?}");
-            }
         }
     }
 }

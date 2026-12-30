@@ -3,7 +3,7 @@
 use core::sync::atomic::Ordering;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
-use tutti_param::{Param, ParamBank, ParamCell, ParamWrites, ShareError, bank};
+use tutti_param::{BankCellError, Param, ParamBank, ParamCell, ParamWrites, ShareError, bank};
 use tutti_units::{Hz, Pan};
 
 #[global_allocator]
@@ -127,10 +127,6 @@ fn a_cell_of_a_bank_cannot_follow_but_can_be_followed() {
     // Its stores are writes of the bank's cell.
     outside.store(4.0, Ordering::Release);
     assert_eq!(drained(&mut writes), [(0, 4.0)]);
-    let seen = outside.seen();
-    assert!(outside.store_if_unchanged(seen, 5.0));
-    assert_eq!(drained(&mut writes), [(0, 5.0)]);
-
     // And what the reader follows is read through it.
     let stamp = writes.stamp();
     assert!(writes.follow(0, 6.0, stamp));
@@ -141,21 +137,21 @@ fn a_cell_of_a_bank_cannot_follow_but_can_be_followed() {
 fn a_value_is_stored_only_where_nobody_stored_since_it_was_seen() {
     let cutoff = cell(1.0);
     let seen = cutoff.seen();
-    assert!(cutoff.store_if_unchanged(seen, 2.0));
+    assert_eq!(cutoff.store_if_unchanged(seen, 2.0), Ok(true));
     assert_eq!(load(&cutoff), 2.0);
     // Its own store counts.
-    assert!(!cutoff.store_if_unchanged(seen, 3.0));
+    assert_eq!(cutoff.store_if_unchanged(seen, 3.0), Ok(false));
     assert_eq!(load(&cutoff), 2.0);
 
     let seen = cutoff.seen();
     cutoff.store(4.0, Ordering::Release);
-    assert!(!cutoff.store_if_unchanged(seen, 3.0));
+    assert_eq!(cutoff.store_if_unchanged(seen, 3.0), Ok(false));
     assert_eq!(load(&cutoff), 4.0);
 
     // The same number again is not noticed.
     let seen = cutoff.seen();
     cutoff.store(4.0, Ordering::Release);
-    assert!(cutoff.store_if_unchanged(seen, 3.0));
+    assert_eq!(cutoff.store_if_unchanged(seen, 3.0), Ok(true));
 }
 
 #[test]
@@ -163,18 +159,12 @@ fn what_was_seen_is_compared_bit_for_bit() {
     let number = cell(0.0);
     let seen = number.seen();
     number.store(-0.0, Ordering::Release);
-    assert!(!number.store_if_unchanged(seen, 1.0));
+    assert_eq!(number.store_if_unchanged(seen, 1.0), Ok(false));
 
     number.store(f64::NAN, Ordering::Release);
     let seen = number.seen();
-    assert!(number.store_if_unchanged(seen, 1.0));
+    assert_eq!(number.store_if_unchanged(seen, 1.0), Ok(true));
     assert_eq!(load(&number), 1.0);
-
-    let (params, _writes) = bank([f64::NAN]);
-    let number = bank_cell(&params, 0);
-    let seen = number.seen();
-    assert!(number.store_if_unchanged(seen, -0.0));
-    assert_eq!(load(&number).to_bits(), (-0.0_f64).to_bits());
 }
 
 #[test]
@@ -184,103 +174,29 @@ fn a_follower_sees_and_stores_at_the_root() {
     let seen = follower.seen();
     assert_eq!(seen, root.seen());
     root.store(3.0, Ordering::Release);
-    assert!(!follower.store_if_unchanged(seen, 4.0));
+    assert_eq!(follower.store_if_unchanged(seen, 4.0), Ok(false));
     let seen = root.seen();
-    assert!(follower.store_if_unchanged(seen, 4.0));
+    assert_eq!(follower.store_if_unchanged(seen, 4.0), Ok(true));
     assert_eq!(load(&root), 4.0);
 }
 
+/// A cell of a bank has two numbers and no one step over both, so it is not asked: the call says
+/// so, also through a follower, and stores nothing.
 #[test]
-fn a_store_if_unchanged_into_a_bank_is_a_write() {
+fn a_cell_of_a_bank_refuses_a_store_if_unchanged() {
     let (params, mut writes) = bank([1.0]);
     let knob = bank_cell(&params, 0);
-    let seen = knob.seen();
-    assert!(knob.store_if_unchanged(seen, 2.0));
-    assert!(writes.is_written(0) && params.has_writes());
-    assert_eq!(drained(&mut writes), [(0, 2.0)]);
-    assert_eq!(load(&knob), 2.0);
-}
-
-#[test]
-fn a_store_if_unchanged_into_a_bank_loses_to_the_app_and_to_a_follow() {
-    let (params, mut writes) = bank([1.0]);
-    let knob = bank_cell(&params, 0);
-
-    let seen = knob.seen();
-    knob.store(2.0, Ordering::Release);
-    assert!(!knob.store_if_unchanged(seen, 3.0));
-    assert_eq!(drained(&mut writes), [(0, 2.0)]);
-    assert_eq!(load(&knob), 2.0);
-
-    // The other side turns its own knob: no write of the app, and still a change.
-    let seen = knob.seen();
-    let stamp = writes.stamp();
-    assert!(writes.follow(0, 4.0, stamp));
-    assert!(!knob.store_if_unchanged(seen, 3.0));
-    assert_eq!(load(&knob), 4.0);
-    assert!(!writes.is_written(0) && drained(&mut writes).is_empty());
-
-    // Seen after the follow, where the cell and the app's value differ.
-    let seen = knob.seen();
-    assert!(knob.store_if_unchanged(seen, 5.0));
-    assert_eq!(drained(&mut writes), [(0, 5.0)]);
-    assert_eq!(load(&knob), 5.0);
-}
-
-/// The reader followed 3.0 and the app then stored that number: nothing of it shows in the cell,
-/// and `false` must still leave the cell as the app did.
-#[test]
-fn a_refused_store_if_unchanged_leaves_nothing_of_its_value() {
-    let (params, mut writes) = bank([1.0]);
-    let knob = bank_cell(&params, 0);
-    let stamp = writes.stamp();
-    assert!(writes.follow(0, 3.0, stamp));
-    let seen = knob.seen();
-    knob.store(3.0, Ordering::Release);
-
-    assert!(!knob.store_if_unchanged(seen, 2.0));
-    assert_eq!(load(&knob), 3.0);
-    assert_eq!(drained(&mut writes), [(0, 3.0)]);
-    assert_eq!(load(&knob), 3.0);
-}
-
-#[test]
-fn is_newer_is_true_where_a_follow_would_refuse() {
-    let (params, mut writes) = bank([0.0; 3]);
-    let (_other_params, other_writes) = bank([0.0; 3]);
-    let early = writes.stamp();
-    let check = |writes: &mut ParamWrites, index, stamp, expected: bool| {
-        assert_eq!(writes.is_newer(index, stamp), expected, "cell {index}");
-        assert_eq!(writes.follow(index, 0.5, stamp), !expected, "cell {index}");
-    };
-
-    check(&mut writes, 0, early, false);
-    // Another reader's stamp.
-    check(&mut writes, 0, other_writes.stamp(), true);
-    // Written and not accepted, at any stamp.
-    bank_cell(&params, 1).store(1.0, Ordering::Release);
-    check(&mut writes, 1, early, true);
-    // Accepted after the stamp; not after a later one.
-    drained(&mut writes);
-    check(&mut writes, 1, early, true);
-    let late = writes.stamp();
-    check(&mut writes, 1, late, false);
-    // To be sent again.
-    writes.resend(2);
-    check(&mut writes, 2, late, true);
-    drained(&mut writes);
-    // Forgotten after the stamp: every cell, also one never written.
-    let before = writes.stamp();
-    writes.forget_writes();
-    check(&mut writes, 0, before, true);
-    let after = writes.stamp();
-    check(&mut writes, 0, after, false);
-
-    // No such cell: not newer, and not followed.
-    for stamp in [early, after, other_writes.stamp()] {
-        assert!(!writes.is_newer(3, stamp));
-        assert!(!writes.follow(3, 0.5, stamp));
+    let follower = cell(0.0);
+    follower.share_with(&knob).expect("free");
+    for handle in [&knob, &follower] {
+        assert_eq!(
+            handle.store_if_unchanged(handle.seen(), 2.0),
+            Err(BankCellError)
+        );
+        assert_eq!(load(handle), 1.0);
     }
+    assert!(!params.has_writes());
+    assert!(drained(&mut writes).is_empty());
 }
 
 #[test]
@@ -292,10 +208,13 @@ fn what_the_audio_thread_may_do_does_not_allocate() {
     assert_no_alloc(|| {
         follower.store(2.0, Ordering::Release);
         assert_eq!(load(&follower), 2.0);
-        assert!(follower.store_if_unchanged(follower.seen(), 3.0));
-        assert!(plain.store_if_unchanged(plain.seen(), 3.0));
+        assert_eq!(
+            follower.store_if_unchanged(follower.seen(), 3.0),
+            Err(BankCellError)
+        );
+        assert_eq!(plain.store_if_unchanged(plain.seen(), 3.0), Ok(true));
         let stamp = writes.stamp();
-        assert!(writes.is_newer(0, stamp));
+        assert!(!writes.follow(0, 4.0, stamp));
         writes.drain(|_, _| true);
     });
 }
