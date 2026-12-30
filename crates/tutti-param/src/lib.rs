@@ -45,6 +45,10 @@
 //! - [`bank`](bank()): many cells of which a reader learns which were written, such as the
 //!   thousands of parameters of a device or a plugin.
 //!
+//! To have one value under two names, such as a knob of an instrument that is also a knob of a
+//! filter inside it, use [`Param::share_with`]. To change a value only if nobody else has since
+//! you read it, use [`ParamCell::store_if_unchanged`], which a cell of a bank refuses.
+//!
 //! To name a parameter:
 //!
 //! - [`ParamKey`]: a name that knows which unit it takes.
@@ -110,19 +114,18 @@ mod id;
 mod key;
 mod param;
 mod range;
+mod share;
 mod stepped;
 mod sync;
 mod value;
 
-// `ParamCell`'s conversions name `atomic_float`'s type, so the dependency is part of this
-// crate's API.
-pub use atomic_float;
 pub use bank::{ParamBank, ParamWrites, Stamp, bank};
 pub use controls::{Controls, NamedParam, ParamList};
 pub use id::ParamId;
 pub use key::ParamKey;
 pub use param::{Param, ParamCell};
 pub use range::{OutOfRange, ParamRange, RangeError};
+pub use share::{BankCellError, SeenValue, ShareError};
 pub use stepped::Stepped;
 pub use tutti_units;
 pub use tutti_units_derive::{Controls, Stepped};

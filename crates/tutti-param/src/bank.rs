@@ -22,6 +22,7 @@ use core::sync::atomic::Ordering;
 // Not loom's: it numbers the readers and is no part of the protocol.
 use core::sync::atomic::AtomicU64 as Counter;
 
+use crate::share::CellStorage;
 #[cfg(feature = "notify")]
 use crate::sync::fence;
 use crate::sync::{AtomicF64, AtomicU64};
@@ -91,7 +92,7 @@ pub fn bank(values: impl IntoIterator<Item = f64>) -> (ParamBank, ParamWrites) {
         .enumerate()
         .map(|(index, &value)| {
             Arc::new(Record {
-                value: Arc::new(AtomicF64::new(value)),
+                value: Arc::new(CellStorage::new(value)),
                 app: AtomicF64::new(value),
                 marks: Arc::clone(&marks),
                 index,
@@ -119,9 +120,10 @@ pub fn bank(values: impl IntoIterator<Item = f64>) -> (ParamBank, ParamWrites) {
 /// A store to one of them, or to a clone of it, is a *write*, which the bank's [`ParamWrites`]
 /// reports. A clone of the bank is the same bank.
 ///
-/// Two ways lead out of a bank, and writes through them are not reported:
-/// [`Param::make_unique`] and [`ParamCell::to_unshared`] make a new cell that is in no bank, and
-/// the `Arc<AtomicF64>` that a [`ParamCell`] converts into is the bare number.
+/// [`Param::make_unique`] and [`ParamCell::to_unshared`] make a new cell that is in no bank, so
+/// stores to it are not reported. A cell of no bank that is made to
+/// [share](ParamCell::share_with) the value of one of these is the other way round: its stores are
+/// writes of that cell.
 ///
 /// # Real-time use
 ///
@@ -423,7 +425,7 @@ impl ParamWrites {
             let value = if taken.app & bit != 0 {
                 record.put_back()
             } else {
-                record.value.load(Ordering::Acquire)
+                record.value.value.load(Ordering::Acquire)
             };
             let mut is_accepted = false;
             give(index, value, &mut is_accepted);
@@ -509,7 +511,7 @@ impl ParamWrites {
         if is_too_old || self.is_written(index) {
             return false;
         }
-        record.value.store(value, Ordering::Release);
+        record.value.value.store(value, Ordering::Release);
         true
     }
 
@@ -697,8 +699,16 @@ impl fmt::Debug for ParamWrites {
 }
 
 /// One cell of a bank.
+///
+/// The cell's value and the app's are two words, changed one after the other, so nothing can
+/// tell which of two stores made at once is the newer, and
+/// [`store_if_unchanged`](ParamCell::store_if_unchanged) refuses these cells. One word for both
+/// would make each change one step, but there is no room: both are `f64`. As two `f32`s, 0.1
+/// reads back as 0.10000000149, 20000.1 Hz as 20000.099609 and 3600.000000001 s as 3600.0, and
+/// a `load` must return what was stored. Two `f64`s need a 128-bit atomic, which the standard
+/// library has not and which is a lock on some processors.
 pub(crate) struct Record {
-    pub(crate) value: Arc<AtomicF64>,
+    pub(crate) value: Arc<CellStorage>,
     /// What the app wrote last, which a follow does not change.
     app: AtomicF64,
     marks: Arc<Marks>,
@@ -710,13 +720,14 @@ impl Record {
     fn put_back(&self) -> f64 {
         // In this order, the app's value is never older than what the cell is seen to hold: a
         // write stores it first. So a write that comes now is not written over.
-        let cell = self.value.load(Ordering::Acquire);
+        let cell = self.value.value.load(Ordering::Acquire);
         let app = self.app.load(Ordering::Acquire);
         if cell.to_bits() != app.to_bits() {
             // Lost to a write made now, which its own mark brings to the next drain.
-            let _ = self
-                .value
-                .compare_exchange(cell, app, Ordering::AcqRel, Ordering::Relaxed);
+            let _ =
+                self.value
+                    .value
+                    .compare_exchange(cell, app, Ordering::AcqRel, Ordering::Relaxed);
         }
         app
     }
@@ -725,7 +736,7 @@ impl Record {
     #[inline]
     pub(crate) fn write(&self, value: f64, order: Ordering) {
         self.app.store(value, Ordering::Release);
-        self.value.store(value, order);
+        self.value.value.store(value, order);
         self.marks.mark(self.index);
         #[cfg(feature = "notify")]
         self.marks.notifier.notify();

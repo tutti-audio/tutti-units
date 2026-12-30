@@ -23,7 +23,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo clippy --workspace --all-targets --no-default-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
-CARGO_BUILD_RUSTFLAGS="--cfg tutti_param_loom" cargo test -p tutti-param --features notify --test bank_loom --release --locked
+CARGO_BUILD_RUSTFLAGS="--cfg tutti_param_loom" cargo test -p tutti-param --features notify --test bank_loom --test share_loom --release --locked
 cargo test -p tutti-units --no-default-features --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
 cargo deny check

@@ -25,7 +25,7 @@ jobs:
       # `tutti-param` alone, without `notify`: the `no_std` form of a bank.
       - run: cargo test -p tutti-param --locked
       # Every interleaving of a bank's writers with its reader.
-      - run: cargo test -p tutti-param --features notify --test bank_loom --release --locked
+      - run: cargo test -p tutti-param --features notify --test bank_loom --test share_loom --release --locked
         env:
           RUSTFLAGS: --cfg tutti_param_loom -D warnings
       - run: cargo doc --workspace --no-deps --locked

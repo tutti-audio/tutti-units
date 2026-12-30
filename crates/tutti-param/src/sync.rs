@@ -5,10 +5,10 @@
 #[cfg(not(tutti_param_loom))]
 pub(crate) use atomic_float::AtomicF64;
 #[cfg(not(tutti_param_loom))]
-pub(crate) use core::sync::atomic::AtomicU64;
+pub(crate) use core::sync::atomic::{AtomicU8, AtomicU64};
 
 #[cfg(tutti_param_loom)]
-pub(crate) use loom::sync::atomic::AtomicU64;
+pub(crate) use loom::sync::atomic::{AtomicU8, AtomicU64};
 
 #[cfg(all(feature = "notify", not(tutti_param_loom)))]
 pub(crate) use core::sync::atomic::fence;
