@@ -14,8 +14,8 @@
 //! every write it gives out. Each write sets its bit after it stores, and only the reader drains,
 //! so a drain that comes after a follow finds the bit of any write the follow covered.
 //!
-//! [`store_if_unchanged`](ParamCell::store_if_unchanged) is a write that swaps the cell's value
-//! and then the app's, each only from what was seen.
+//! [`store_if_unchanged`](ParamCell::store_if_unchanged) is a write that swaps the app's value
+//! and then the cell's, each only from what was seen, and gives way where the second fails.
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -739,6 +739,12 @@ impl fmt::Debug for ParamWrites {
 }
 
 /// One cell of a bank.
+///
+/// The cell's value and the app's are two words, changed one after the other. One word for both
+/// would make each change one step, but there is no room: both are `f64`. As two `f32`s, 0.1
+/// reads back as 0.10000000149, 20000.1 Hz as 20000.099609 and 3600.000000001 s as 3600.0, and
+/// a `load` must return what was stored. Two `f64`s need a 128-bit atomic, which the standard
+/// library has not and which is a lock on some processors.
 pub(crate) struct Record {
     pub(crate) value: Arc<CellStorage>,
     /// What the app wrote last, which a follow does not change.
@@ -750,10 +756,9 @@ pub(crate) struct Record {
 impl Record {
     /// What the app wrote last, put back into the cell if a follow wrote over it.
     fn put_back(&self) -> f64 {
-        // In this order, the app's value is never older than what a `write` is seen to have left
-        // in the cell, which stores it first. So a write that comes now is not written over.
-        // `write_if_unchanged` stores the cell first: what is put back over that one, its mark,
-        // made after both stores, brings to the next drain.
+        // In this order, the app's value is never older than what the cell is seen to have: a
+        // write stores it first. So a write that comes now is not written over. Where
+        // `write_if_unchanged` gives way, its mark brings what was put back to the next drain.
         let cell = self.value.value.load(Ordering::Acquire);
         let app = self.app.load(Ordering::Acquire);
         if cell.to_bits() != app.to_bits() {
@@ -775,28 +780,64 @@ impl Record {
 
     /// A write of the app that is made only if the cell and the app's value are as `seen`.
     ///
-    /// The cell first, then the app's value: the other way, a swap of the app's value would have
-    /// to be undone where the cell's fails, and the undo can put an old value over a `write` of
-    /// the same number made between. Here nothing is undone. Where only the cell is swapped, a
-    /// `write` came between, and the mark has the next drain copy its value to the cell.
+    /// The app's value first, as a `write` stores it, from what was seen: the drain copies that
+    /// word to the cell, so a write of another number made since refuses this one. Then the cell,
+    /// from what was seen. Where the cell has moved, a follow or a write came in between, and this
+    /// gives way: the app's value goes back to what the cell has now, not to what was seen, which
+    /// is older. So a write made whole between any two steps stays, also one of the app's old
+    /// number, which the first swap cannot tell from no write.
+    ///
+    /// Nothing is waited for and nothing is tried twice.
+    #[inline]
     pub(crate) fn write_if_unchanged(&self, seen: SeenValue, value: f64) -> bool {
-        let cell = f64::from_bits(seen.cell_bits);
+        self.write_if_unchanged_in_steps(seen, value, || {})
+    }
+
+    /// [`write_if_unchanged`](Self::write_if_unchanged), calling `between` after each step but the
+    /// last, so that a test can write there.
+    #[inline]
+    fn write_if_unchanged_in_steps(
+        &self,
+        seen: SeenValue,
+        value: f64,
+        mut between: impl FnMut(),
+    ) -> bool {
+        // A look, so that a call that finds the cell moved changes nothing.
+        if self.value.value.load(Ordering::Acquire).to_bits() != seen.cell_bits {
+            return false;
+        }
+        between();
+        let app = f64::from_bits(seen.app_bits);
         if self
-            .value
-            .value
-            .compare_exchange(cell, value, Ordering::AcqRel, Ordering::Relaxed)
+            .app
+            .compare_exchange(app, value, Ordering::AcqRel, Ordering::Relaxed)
             .is_err()
         {
             return false;
         }
-        let app = f64::from_bits(seen.app_bits);
-        let is_app_unchanged = self
-            .app
-            .compare_exchange(app, value, Ordering::AcqRel, Ordering::Relaxed)
-            .is_ok();
-        // After both swaps, so that a drain that takes this mark sees both.
+        between();
+        let cell = f64::from_bits(seen.cell_bits);
+        let has_stored = match self.value.value.compare_exchange(
+            cell,
+            value,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => true,
+            // A drain has copied the app's value, ours, or somebody stored the same.
+            Err(now) if now.to_bits() == value.to_bits() => true,
+            Err(now) => {
+                // Refused where a write has stored the app's value since: that one stays.
+                let _ = self
+                    .app
+                    .compare_exchange(value, now, Ordering::AcqRel, Ordering::Relaxed);
+                false
+            }
+        };
+        between();
+        // Also where this gave way: a drain may have taken an earlier mark and given our value.
         self.mark_written();
-        is_app_unchanged
+        has_stored
     }
 
     /// Tells the reader of a store that has been made.
@@ -883,6 +924,49 @@ impl Listening {
             && let Some(notifier) = self.notifier.get()
         {
             notifier.notify();
+        }
+    }
+}
+
+#[cfg(all(test, not(tutti_param_loom)))]
+mod tests {
+    use core::sync::atomic::Ordering;
+
+    use crate::bank;
+
+    /// The app writes, all of it, between two steps of a `write_if_unchanged`, after the reader
+    /// followed a value. The write stays, also where it is the number the app's value had
+    /// before the follow, which the swap of that value cannot tell from no write. (The number
+    /// the cell was seen to have, 3.0 here, is not noticed, as documented.)
+    #[test]
+    fn a_write_made_between_two_steps_stays() {
+        for app in [1.0, 2.0, 4.0] {
+            for step in 0..3 {
+                let (params, mut writes) = bank([1.0]);
+                let cell = params.cell(0).expect("a cell");
+                let stamp = writes.stamp();
+                assert!(writes.follow(0, 3.0, stamp));
+                let seen = cell.seen();
+                let record = cell.record.as_deref().expect("of a bank");
+
+                let mut at = 0;
+                let has_stored = record.write_if_unchanged_in_steps(seen, 2.0, || {
+                    if at == step {
+                        cell.store(app, Ordering::Release);
+                    }
+                    at += 1;
+                });
+
+                let case = (app, step, has_stored);
+                assert_eq!(cell.load(Ordering::Acquire), app, "{case:?}");
+                let mut given = None;
+                writes.drain(|_, value| {
+                    given = Some(value);
+                    true
+                });
+                assert_eq!(given, Some(app), "{case:?}");
+                assert_eq!(cell.load(Ordering::Acquire), app, "{case:?}");
+            }
         }
     }
 }

@@ -80,9 +80,10 @@ impl ParamCell {
     /// Makes this cell share the value of `other` from now on.
     ///
     /// Use it to have one setting under two names, such as a knob of a whole instrument that is
-    /// also the knob of a filter inside it. Every handle of this cell then reads and stores the
-    /// value of `other`, clones made before the call too. The value this cell had is gone. It
-    /// cannot be undone.
+    /// also the knob of a filter inside it. This cell then *follows* `other`: every handle of it
+    /// reads and stores the value of `other`, clones made before the call too. (That is another
+    /// thing than [`ParamWrites::follow`](crate::ParamWrites::follow).) The value this cell had is
+    /// gone. It cannot be undone.
     ///
     /// Call it before anything plays or uses this cell, and do all sharing from one thread. Where
     /// two threads share at once, a call can return [`ShareError::AlreadyShared`] although
@@ -233,17 +234,16 @@ impl ParamCell {
     /// Values are compared bit for bit, so `-0.0` is not `0.0`. A store of the very number that
     /// was seen is not noticed.
     ///
-    /// A [`store`](Self::store) made at the same moment as this call, from another thread, can be
-    /// lost to it: one that was half way when [`seen`](Self::seen) or this call ran.
-    ///
     /// # Cells of a bank
     ///
     /// It returns `false` if the app has stored, or the reader has
-    /// [followed](crate::ParamWrites::follow) a value, since [`seen`](Self::seen). `true` means
-    /// the value is a write, which a drain gives.
+    /// [followed](crate::ParamWrites::follow) a value, since [`seen`](Self::seen), and the cell
+    /// then has what they left in it. `true` means the value is a write, which a drain gives. The
+    /// reader may be given the cell after `false` too.
     ///
-    /// Where `false` is returned for a cell of a bank, the reader may still be given the cell,
-    /// with the app's value.
+    /// A store that another thread makes while this call runs can be written over by it, and so
+    /// can one that was not yet finished when [`seen`](Self::seen) ran. The cell may then read
+    /// the stored number until the next drain, which leaves `value` in it.
     ///
     /// ```
     /// use core::sync::atomic::Ordering;

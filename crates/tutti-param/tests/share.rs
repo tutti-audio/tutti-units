@@ -227,6 +227,23 @@ fn a_store_if_unchanged_into_a_bank_loses_to_the_app_and_to_a_follow() {
     assert_eq!(load(&knob), 5.0);
 }
 
+/// The reader followed 3.0 and the app then stored that number: nothing of it shows in the cell,
+/// and `false` must still leave the cell as the app did.
+#[test]
+fn a_refused_store_if_unchanged_leaves_nothing_of_its_value() {
+    let (params, mut writes) = bank([1.0]);
+    let knob = bank_cell(&params, 0);
+    let stamp = writes.stamp();
+    assert!(writes.follow(0, 3.0, stamp));
+    let seen = knob.seen();
+    knob.store(3.0, Ordering::Release);
+
+    assert!(!knob.store_if_unchanged(seen, 2.0));
+    assert_eq!(load(&knob), 3.0);
+    assert_eq!(drained(&mut writes), [(0, 3.0)]);
+    assert_eq!(load(&knob), 3.0);
+}
+
 #[test]
 fn is_newer_is_true_where_a_follow_would_refuse() {
     let (params, mut writes) = bank([0.0; 3]);

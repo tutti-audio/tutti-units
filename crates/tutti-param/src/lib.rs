@@ -47,7 +47,7 @@
 //!
 //! To have one value under two names, such as a knob of an instrument that is also a knob of a
 //! filter inside it, use [`Param::share_with`]. To change a value only if nobody else has since
-//! you read it, use [`ParamCell::store_if_unchanged`].
+//! you read it, use [`ParamCell::store_if_unchanged`]; the same number stored again is not noticed.
 //!
 //! To name a parameter:
 //!

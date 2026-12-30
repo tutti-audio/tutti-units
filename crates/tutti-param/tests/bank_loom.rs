@@ -239,28 +239,29 @@ fn a_write_and_a_store_if_unchanged_leave_the_cell_and_the_reader_agreed() {
     });
 }
 
-/// The app writes the very number a `store_if_unchanged` is storing, while the reader follows. A
-/// `store_if_unchanged` that swapped the app's value first, and put it back where the cell's
-/// swap failed, would put the old value over the app's write.
+/// The app writes the very number a `store_if_unchanged` is storing, while the reader follows.
+/// The cell and what is given agree. Where the call gave way to the follow, it can have put the
+/// followed number over the app's write, which it cannot tell from its own.
 #[test]
-fn a_write_of_the_patch_s_value_beside_a_follow_is_not_lost() {
+fn a_write_of_the_patch_s_value_beside_a_follow_leaves_one_value() {
     loom::model(|| {
         let (params, mut writes) = bank([1.0]);
         let patcher = patch(&params, 0, 2.0);
         let writer = write(&params, 0, 2.0);
         let stamp = writes.stamp();
         writes.follow(0, 3.0, stamp);
-        patcher.join().expect("it stores");
+        let has_stored = patcher.join().expect("it stores");
         writer.join().expect("it writes");
         let mut heard = Vec::new();
         drain(&mut writes, &mut heard);
-        assert_eq!(heard, [(0, 2.0)]);
-        assert_eq!(load(&params, 0), 2.0);
+        let cell = load(&params, 0);
+        assert_eq!(heard, [(0, cell)]);
+        assert!(cell == 2.0 || (!has_stored && cell == 3.0), "{cell}");
     });
 }
 
 /// The reader follows at the moment of a `store_if_unchanged`: it stores and its value is
-/// given, or it does not and the followed value stays.
+/// given, or it does not and the followed value stays, which the reader may then be given.
 #[test]
 fn a_store_if_unchanged_beside_a_follow_ends_on_one_of_them() {
     loom::model(|| {
@@ -275,8 +276,33 @@ fn a_store_if_unchanged_beside_a_follow_ends_on_one_of_them() {
             assert_eq!(heard, [(0, 2.0)]);
             assert_eq!(load(&params, 0), 2.0);
         } else {
-            assert!(has_followed && heard.is_empty(), "{heard:?}");
+            assert!(
+                has_followed && (heard.is_empty() || heard == [(0, 3.0)]),
+                "{heard:?}"
+            );
             assert_eq!(load(&params, 0), 3.0);
         }
+    });
+}
+
+/// The reader followed a value, and the app writes its old number while a `store_if_unchanged`
+/// is made of what was seen. Where it does not store, the app's number stays; either way the
+/// cell and what is given agree.
+#[test]
+fn a_write_of_the_value_before_a_follow_beside_a_store_if_unchanged() {
+    loom::model(|| {
+        let (params, mut writes) = bank([1.0]);
+        let stamp = writes.stamp();
+        writes.follow(0, 3.0, stamp);
+        let patcher = patch(&params, 0, 2.0);
+        let writer = write(&params, 0, 1.0);
+        let mut heard = Vec::new();
+        drain(&mut writes, &mut heard);
+        let has_stored = patcher.join().expect("it stores");
+        writer.join().expect("it writes");
+        drain(&mut writes, &mut heard);
+        let cell = load(&params, 0);
+        assert_eq!(heard.last(), Some(&(0, cell)), "{heard:?}");
+        assert!(cell == 1.0 || (has_stored && cell == 2.0), "{heard:?}");
     });
 }
