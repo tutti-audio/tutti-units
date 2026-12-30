@@ -189,3 +189,94 @@ fn a_write_while_the_notifier_is_set_is_seen_or_notified() {
         assert!(is_seen || is_notified);
     });
 }
+
+fn patch(params: &ParamBank, index: usize, value: f64) -> thread::JoinHandle<bool> {
+    let cell = params.cell(index).expect("a cell");
+    let seen = cell.seen();
+    thread::spawn(move || cell.store_if_unchanged(seen, value))
+}
+
+/// A drain of a write that is waiting puts the app's value in the cell while a
+/// `store_if_unchanged` is between its two swaps.
+#[test]
+fn a_store_if_unchanged_during_a_drain_is_given() {
+    loom::model(|| {
+        let (params, mut writes) = bank([0.0]);
+        params
+            .cell(0)
+            .expect("a cell")
+            .store(1.0, Ordering::Release);
+        let patcher = patch(&params, 0, 2.0);
+        let mut heard = Vec::new();
+        drain(&mut writes, &mut heard);
+        assert!(patcher.join().expect("it stores"), "{heard:?}");
+        drain(&mut writes, &mut heard);
+        assert_eq!(heard.last(), Some(&(0, 2.0)), "{heard:?}");
+        assert_eq!(load(&params, 0), 2.0, "{heard:?}");
+    });
+}
+
+/// The app writes while a `store_if_unchanged` is made of what was seen before. Where it does not
+/// store, the app's value stays; either way the cell and what is given agree.
+///
+/// The app's value stays also where it does store, as it came after what was seen, and the test
+/// cannot ask for that: loom 0.7 lets a compare and swap read a value that another thread's plain
+/// store has already replaced, and then lets the swap's value be the last one.
+#[test]
+fn a_write_and_a_store_if_unchanged_leave_the_cell_and_the_reader_agreed() {
+    loom::model(|| {
+        let (params, mut writes) = bank([1.0]);
+        let patcher = patch(&params, 0, 2.0);
+        let writer = write(&params, 0, 3.0);
+        let mut heard = Vec::new();
+        drain(&mut writes, &mut heard);
+        let has_stored = patcher.join().expect("it stores");
+        writer.join().expect("it writes");
+        drain(&mut writes, &mut heard);
+        let cell = load(&params, 0);
+        assert_eq!(heard.last(), Some(&(0, cell)), "{heard:?}");
+        assert!(cell == 3.0 || (has_stored && cell == 2.0), "{heard:?}");
+    });
+}
+
+/// The app writes the very number a `store_if_unchanged` is storing, while the reader follows. A
+/// `store_if_unchanged` that swapped the app's value first, and put it back where the cell's
+/// swap failed, would put the old value over the app's write.
+#[test]
+fn a_write_of_the_patch_s_value_beside_a_follow_is_not_lost() {
+    loom::model(|| {
+        let (params, mut writes) = bank([1.0]);
+        let patcher = patch(&params, 0, 2.0);
+        let writer = write(&params, 0, 2.0);
+        let stamp = writes.stamp();
+        writes.follow(0, 3.0, stamp);
+        patcher.join().expect("it stores");
+        writer.join().expect("it writes");
+        let mut heard = Vec::new();
+        drain(&mut writes, &mut heard);
+        assert_eq!(heard, [(0, 2.0)]);
+        assert_eq!(load(&params, 0), 2.0);
+    });
+}
+
+/// The reader follows at the moment of a `store_if_unchanged`: it stores and its value is
+/// given, or it does not and the followed value stays.
+#[test]
+fn a_store_if_unchanged_beside_a_follow_ends_on_one_of_them() {
+    loom::model(|| {
+        let (params, mut writes) = bank([1.0]);
+        let patcher = patch(&params, 0, 2.0);
+        let stamp = writes.stamp();
+        let has_followed = writes.follow(0, 3.0, stamp);
+        let has_stored = patcher.join().expect("it stores");
+        let mut heard = Vec::new();
+        drain(&mut writes, &mut heard);
+        if has_stored {
+            assert_eq!(heard, [(0, 2.0)]);
+            assert_eq!(load(&params, 0), 2.0);
+        } else {
+            assert!(has_followed && heard.is_empty(), "{heard:?}");
+            assert_eq!(load(&params, 0), 3.0);
+        }
+    });
+}

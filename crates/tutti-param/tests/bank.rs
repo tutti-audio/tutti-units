@@ -3,14 +3,11 @@
 use core::sync::atomic::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::thread;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
-use tutti_param::{
-    Controls, ParamBank, ParamList, ParamWrites, Stamp, atomic_float::AtomicF64, bank,
-};
+use tutti_param::{Controls, ParamBank, ParamList, ParamWrites, Stamp, bank};
 use tutti_units::{Hz, Normalized};
 
 #[global_allocator]
@@ -76,10 +73,7 @@ fn every_handle_of_a_cell_writes_it_and_a_copy_does_not() {
     unique.make_unique();
     unique.store(Hz::new(9.0));
     param.to_cell().to_unshared().store(9.0, Ordering::Release);
-    let bare: Arc<AtomicF64> = params.cell(1).expect("a cell").into();
-    bare.store(9.0, Ordering::Release);
     assert!(written(&mut writes).is_empty());
-    assert_eq!(params.cell(1).expect("a cell").load(Ordering::Acquire), 9.0);
 }
 
 fn store(params: &ParamBank, index: usize, value: f64) {

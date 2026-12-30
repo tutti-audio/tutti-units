@@ -8,6 +8,7 @@ Turn a knob while sound is playing, without clicks from a stalled audio thread.
 - Change a setting in one part of a program and read it in the part that makes the sound.
 - Each setting knows its unit, so a frequency cannot be given a volume.
 - Switches and modes work like knobs.
+- Make two settings one, such as a knob of an instrument and the knob of a filter inside it.
 - List the settings of a synth or an effect by name, for an editor or a saved project.
 - Learn which of thousands of settings were changed, to send only those to a device or a plugin.
 

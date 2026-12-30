@@ -789,6 +789,7 @@ dependencies = [
  "atomic_float",
  "libm",
  "loom",
+ "once_cell",
  "serde",
  "serde_json",
  "thiserror",

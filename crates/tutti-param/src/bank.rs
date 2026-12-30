@@ -13,6 +13,9 @@
 //! app at the same moment may be under it, so a drain puts the app's value back in the cell of
 //! every write it gives out. Each write sets its bit after it stores, and only the reader drains,
 //! so a drain that comes after a follow finds the bit of any write the follow covered.
+//!
+//! [`store_if_unchanged`](ParamCell::store_if_unchanged) is a write that swaps the cell's value
+//! and then the app's, each only from what was seen.
 
 use alloc::boxed::Box;
 use alloc::sync::Arc;
@@ -22,10 +25,11 @@ use core::sync::atomic::Ordering;
 // Not loom's: it numbers the readers and is no part of the protocol.
 use core::sync::atomic::AtomicU64 as Counter;
 
+use crate::share::CellStorage;
 #[cfg(feature = "notify")]
 use crate::sync::fence;
 use crate::sync::{AtomicF64, AtomicU64};
-use crate::{Param, ParamCell, ParamValue};
+use crate::{Param, ParamCell, ParamValue, SeenValue};
 
 const BITS: usize = u64::BITS as usize;
 
@@ -91,7 +95,7 @@ pub fn bank(values: impl IntoIterator<Item = f64>) -> (ParamBank, ParamWrites) {
         .enumerate()
         .map(|(index, &value)| {
             Arc::new(Record {
-                value: Arc::new(AtomicF64::new(value)),
+                value: Arc::new(CellStorage::new(value)),
                 app: AtomicF64::new(value),
                 marks: Arc::clone(&marks),
                 index,
@@ -119,9 +123,10 @@ pub fn bank(values: impl IntoIterator<Item = f64>) -> (ParamBank, ParamWrites) {
 /// A store to one of them, or to a clone of it, is a *write*, which the bank's [`ParamWrites`]
 /// reports. A clone of the bank is the same bank.
 ///
-/// Two ways lead out of a bank, and writes through them are not reported:
-/// [`Param::make_unique`] and [`ParamCell::to_unshared`] make a new cell that is in no bank, and
-/// the `Arc<AtomicF64>` that a [`ParamCell`] converts into is the bare number.
+/// [`Param::make_unique`] and [`ParamCell::to_unshared`] make a new cell that is in no bank, so
+/// stores to it are not reported. A cell of no bank that is made to
+/// [share](ParamCell::share_with) the value of one of these is the other way round: its stores are
+/// writes of that cell.
 ///
 /// # Real-time use
 ///
@@ -232,7 +237,8 @@ impl fmt::Debug for ParamBank {
 ///
 /// [`drain`](Self::drain), [`follow`](Self::follow), [`resend`](Self::resend),
 /// [`forget_writes`](Self::forget_writes), [`stamp`](Self::stamp) and
-/// [`is_written`](Self::is_written) never lock, wait or allocate.
+/// [`is_written`](Self::is_written) and [`is_newer`](Self::is_newer) never lock, wait or
+/// allocate.
 ///
 /// # Examples
 ///
@@ -423,7 +429,7 @@ impl ParamWrites {
             let value = if taken.app & bit != 0 {
                 record.put_back()
             } else {
-                record.value.load(Ordering::Acquire)
+                record.value.value.load(Ordering::Acquire)
             };
             let mut is_accepted = false;
             give(index, value, &mut is_accepted);
@@ -498,19 +504,55 @@ impl ParamWrites {
     /// A write made at the same moment as this call wins: this call returns `true` or `false`,
     /// and the next drain gives the app's value and puts it in the cell.
     ///
+    /// To ask only whether it would refuse, use [`is_newer`](Self::is_newer).
+    ///
     /// See [`ParamWrites`](Self#examples) and [`stamp`](Self::stamp) for examples.
     pub fn follow(&mut self, index: usize, value: f64, since: Stamp) -> bool {
         let Some(record) = self.bank.records.get(index) else {
             return false;
         };
-        let is_too_old = since.reader != self.reader
-            || since.drain < self.forgotten
-            || self.accepted[index] > since.drain;
-        if is_too_old || self.is_written(index) {
+        if self.is_newer(index, since) {
             return false;
         }
-        record.value.store(value, Ordering::Release);
+        record.value.value.store(value, Ordering::Release);
         true
+    }
+
+    /// Returns `true` if the app's value of the cell `index` may be newer than what was known at
+    /// the stamp `than`.
+    ///
+    /// Use it to choose between a value from elsewhere and the app's, without changing the cell:
+    /// it is `true` exactly where [`follow`](Self::follow) with that stamp would refuse a cell of
+    /// the bank. That is where:
+    ///
+    /// - the cell [is written](Self::is_written) and not yet accepted;
+    /// - a value of it was accepted after the stamp;
+    /// - [`forget_writes`](Self::forget_writes) was called after the stamp. Then it is `true` for
+    ///   every cell, also one that was never written;
+    /// - the stamp is another reader's.
+    ///
+    /// Returns `false` for a cell the bank does not have, although `follow` refuses that too.
+    ///
+    /// ```
+    /// use tutti_param::tutti_units::Normalized;
+    ///
+    /// let (params, mut writes) = tutti_param::bank([0.0, 0.0]);
+    /// let saved = writes.stamp(); // the device's state is saved
+    /// params.param::<Normalized>(1).expect("two").store(Normalized::MAX);
+    ///
+    /// assert!(!writes.is_newer(0, saved)); // the saved value of this cell is good
+    /// assert!(writes.is_newer(1, saved)); // this one was set since
+    /// writes.drain(|_, _| true);
+    /// assert!(writes.is_newer(1, saved)); // accepted, and still newer than the stamp
+    /// assert!(!writes.is_newer(2, saved)); // no such cell
+    /// ```
+    #[must_use]
+    pub fn is_newer(&self, index: usize, than: Stamp) -> bool {
+        index < self.bank.len()
+            && (than.reader != self.reader
+                || than.drain < self.forgotten
+                || self.accepted[index] > than.drain
+                || self.is_written(index))
     }
 
     /// Forgets every write and [`resend`](Self::resend) that no drain has accepted, and makes
@@ -698,7 +740,7 @@ impl fmt::Debug for ParamWrites {
 
 /// One cell of a bank.
 pub(crate) struct Record {
-    pub(crate) value: Arc<AtomicF64>,
+    pub(crate) value: Arc<CellStorage>,
     /// What the app wrote last, which a follow does not change.
     app: AtomicF64,
     marks: Arc<Marks>,
@@ -708,27 +750,69 @@ pub(crate) struct Record {
 impl Record {
     /// What the app wrote last, put back into the cell if a follow wrote over it.
     fn put_back(&self) -> f64 {
-        // In this order, the app's value is never older than what the cell is seen to hold: a
-        // write stores it first. So a write that comes now is not written over.
-        let cell = self.value.load(Ordering::Acquire);
+        // In this order, the app's value is never older than what a `write` is seen to have left
+        // in the cell, which stores it first. So a write that comes now is not written over.
+        // `write_if_unchanged` stores the cell first: what is put back over that one, its mark,
+        // made after both stores, brings to the next drain.
+        let cell = self.value.value.load(Ordering::Acquire);
         let app = self.app.load(Ordering::Acquire);
         if cell.to_bits() != app.to_bits() {
             // Lost to a write made now, which its own mark brings to the next drain.
-            let _ = self
-                .value
-                .compare_exchange(cell, app, Ordering::AcqRel, Ordering::Relaxed);
+            let _ =
+                self.value
+                    .value
+                    .compare_exchange(cell, app, Ordering::AcqRel, Ordering::Relaxed);
         }
         app
+    }
+
+    pub(crate) fn seen(&self) -> SeenValue {
+        SeenValue {
+            cell_bits: self.value.value.load(Ordering::Acquire).to_bits(),
+            app_bits: self.app.load(Ordering::Acquire).to_bits(),
+        }
+    }
+
+    /// A write of the app that is made only if the cell and the app's value are as `seen`.
+    ///
+    /// The cell first, then the app's value: the other way, a swap of the app's value would have
+    /// to be undone where the cell's fails, and the undo can put an old value over a `write` of
+    /// the same number made between. Here nothing is undone. Where only the cell is swapped, a
+    /// `write` came between, and the mark has the next drain copy its value to the cell.
+    pub(crate) fn write_if_unchanged(&self, seen: SeenValue, value: f64) -> bool {
+        let cell = f64::from_bits(seen.cell_bits);
+        if self
+            .value
+            .value
+            .compare_exchange(cell, value, Ordering::AcqRel, Ordering::Relaxed)
+            .is_err()
+        {
+            return false;
+        }
+        let app = f64::from_bits(seen.app_bits);
+        let is_app_unchanged = self
+            .app
+            .compare_exchange(app, value, Ordering::AcqRel, Ordering::Relaxed)
+            .is_ok();
+        // After both swaps, so that a drain that takes this mark sees both.
+        self.mark_written();
+        is_app_unchanged
+    }
+
+    /// Tells the reader of a store that has been made.
+    #[inline]
+    fn mark_written(&self) {
+        self.marks.mark(self.index);
+        #[cfg(feature = "notify")]
+        self.marks.notifier.notify();
     }
 
     /// A write of the app.
     #[inline]
     pub(crate) fn write(&self, value: f64, order: Ordering) {
         self.app.store(value, Ordering::Release);
-        self.value.store(value, order);
-        self.marks.mark(self.index);
-        #[cfg(feature = "notify")]
-        self.marks.notifier.notify();
+        self.value.value.store(value, order);
+        self.mark_written();
     }
 }
 
